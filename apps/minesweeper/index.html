@@ -72,6 +72,7 @@ body{background:var(--bg);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;col
       <option value="e">Experte 30×16</option>
     </select>
     <button id="fm" aria-pressed="false" title="Fahnen-Modus für Touch">⚑ Fahne</button>
+    <button id="snd" title="Ton an/aus">🔊</button>
   </div>
   <div class="frame">
     <div class="head">
@@ -89,7 +90,7 @@ body{background:var(--bg);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;col
 
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '1.3';
+const APP_VERSION = '1.4';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;
@@ -144,8 +145,31 @@ function reveal(i){
 function lose(i){over=true;boomAt=i;clearInterval(timer);face.textContent="😵";document.getElementById("info").textContent="Boom! Versuch es nochmal.";
   // Die anderen Minen tauchen nacheinander auf – je weiter weg, desto später
   var bx=i%W,by=(i/W)|0;
-  for(var j=0;j<W*H;j++)if(mine[j]&&!flag[j]){var d=Math.hypot(j%W-bx,((j/W)|0)-by);fx[j]=["mn",j===i?0:200+d*60]}
+  for(var j=0;j<W*H;j++)if(mine[j]&&!flag[j]){var d=Math.hypot(j%W-bx,((j/W)|0)-by);fx[j]=["mn",j===i?0:200+d*60];if(j!==i)SND.puff((200+d*60)/1000)}
   boom=true}
+// --- Geräusche: alle werden im Code "gebaut", keine Sound-Dateien nötig ---
+var ac=null,tonAn=true;try{tonAn=localStorage.getItem("ms-ton")!=="aus"}catch(x){}
+function audio(){ // erst nach dem ersten Antippen erlaubt (iPhone/iPad)
+  if(!tonAn)return null;
+  if(!ac){var A=window.AudioContext||window.webkitAudioContext;if(!A)return null;ac=new A()}
+  if(ac.state==="suspended")ac.resume();return ac}
+// Ein Ton: Welle, Start- und End-Tonhöhe, Länge, Lautstärke, Start (Sekunden ab jetzt)
+function ton(typ,f1,f2,dauer,laut,ab){var a=audio();if(!a)return;var t0=a.currentTime+(ab||0);
+  var o=a.createOscillator(),g=a.createGain();o.type=typ;o.frequency.setValueAtTime(f1,t0);o.frequency.exponentialRampToValueAtTime(f2,t0+dauer);
+  g.gain.setValueAtTime(laut,t0);g.gain.exponentialRampToValueAtTime(.001,t0+dauer);o.connect(g).connect(a.destination);o.start(t0);o.stop(t0+dauer+.05)}
+// Rauschen (wie "Pschhh") durch einen Filter, der immer dumpfer wird
+function rauschen(dauer,laut,hell,ab){var a=audio();if(!a)return;var t0=a.currentTime+(ab||0);
+  var n=a.sampleRate*dauer|0,buf=a.createBuffer(1,n,a.sampleRate),d=buf.getChannelData(0);for(var k=0;k<n;k++)d[k]=Math.random()*2-1;
+  var s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();s.buffer=buf;f.type="lowpass";
+  f.frequency.setValueAtTime(hell,t0);f.frequency.exponentialRampToValueAtTime(80,t0+dauer);
+  g.gain.setValueAtTime(laut,t0);g.gain.exponentialRampToValueAtTime(.001,t0+dauer);s.connect(f).connect(g).connect(a.destination);s.start(t0)}
+var SND={
+  klick:function(viele){ton("square",viele?700:1100,viele?350:800,.05,.08)},  // Feld aufdecken
+  fahne:function(an){an?ton("sine",500,900,.12,.25):ton("sine",700,300,.1,.2)}, // Fahne rein/raus
+  knall:function(){rauschen(1.6,1,4000);ton("sine",140,35,.8,.9);rauschen(.15,.6,8000)}, // BUMM!
+  puff:function(ab){rauschen(.35,.25,1500,ab)},                                  // kleine Minen danach
+  sieg:function(){[523,659,784,1047].forEach(function(f,k){ton("triangle",f,f,.25,.25,k*.12)});ton("triangle",1047,1568,.5,.2,.5)}
+};
 // Haptik: Android kann vibrieren. Das iPhone (ab iOS 18) nicht – aber ein
 // unsichtbarer Schalter macht beim Umlegen ein kleines "Klick" in der Hand.
 var hapLbl=document.createElement("label");hapLbl.style.display="none";hapLbl.setAttribute("aria-hidden","true");
@@ -157,7 +181,7 @@ function haptic(n,ms){ // n = wie oft es klickt, ms = Pause dazwischen
 // Explosion: Fenster wackelt, Feuerball und Rauchwolken steigen auf
 function explode(i){
   var win=document.querySelector(".win");win.classList.remove("shake");void win.offsetWidth;win.classList.add("shake");
-  haptic(4,90);
+  haptic(4,90);SND.knall();
   if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
   var c=grid.querySelector('[data-i="'+i+'"]');if(!c)return;
   var r=c.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,cs=c.offsetWidth;
@@ -174,7 +198,7 @@ function explode(i){
 function checkWin(){
   var n=0;for(var i=0;i<W*H;i++)if(open[i])n++;
   if(n===W*H-M){over=won=true;clearInterval(timer);face.textContent="😎";
-    for(var j=0;j<W*H;j++)if(mine[j]){flag[j]=true;fx[j]=["yay",(j%W+((j/W)|0))*40]}left=0;face.classList.add("hop");haptic(2,150);
+    for(var j=0;j<W*H;j++)if(mine[j]){flag[j]=true;fx[j]=["yay",(j%W+((j/W)|0))*40]}left=0;face.classList.add("hop");haptic(2,150);SND.sieg();
     var k=document.getElementById("lvl").value,nb_=best(k,time);
     document.getElementById("info").textContent="Gewonnen in "+time+" s"+(nb_?" – neue Bestzeit!":".")}
 }
@@ -188,12 +212,12 @@ function act(i){
     ns.forEach(function(a){if(!flag[a]&&!open[a]){if(mine[a]){open[a]=true;lose(a)}else reveal(a)}});
   }else if(mine[i]){open[i]=true;lose(i)}
   else reveal(i);
-  if(!over)checkWin();
+  if(!over){var neu=Object.keys(fx).length;if(neu)SND.klick(neu>1);checkWin()}
   render();
 }
 function toggleFlag(i){
   if(over||open[i])return;
-  flag[i]=!flag[i];left+=flag[i]?-1:1;if(flag[i])fx[i]=["fl",0];haptic(1);render();
+  flag[i]=!flag[i];left+=flag[i]?-1:1;if(flag[i])fx[i]=["fl",0];haptic(1);SND.fahne(flag[i]);render();
 }
 function render(){
   var h="";
@@ -213,7 +237,7 @@ function render(){
 }
 // Eingabe
 var lp=null,fired=false,downI=-1;
-grid.addEventListener("pointerdown",function(e){
+grid.addEventListener("pointerdown",function(e){audio(); // Ton freischalten (iPhone braucht dafür ein Antippen)
   var c=e.target.closest(".c");if(!c)return;
   downI=+c.dataset.i;fired=false;
   if(e.button===2){fired=true;toggleFlag(downI);return}
@@ -232,6 +256,8 @@ grid.addEventListener("pointerleave",end);
 grid.addEventListener("contextmenu",function(e){e.preventDefault()});
 face.onclick=init;
 document.getElementById("lvl").onchange=init;
+var sb=document.getElementById("snd");sb.textContent=tonAn?"🔊":"🔇";
+sb.onclick=function(){tonAn=!tonAn;this.textContent=tonAn?"🔊":"🔇";try{localStorage.setItem("ms-ton",tonAn?"an":"aus")}catch(x){}if(tonAn)SND.fahne(true)};
 document.getElementById("fm").onclick=function(){flagMode=!flagMode;this.setAttribute("aria-pressed",flagMode)};
 init();
 })();
