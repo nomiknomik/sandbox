@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Minesweeper">
+<meta name="theme-color" content="#008080">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Minesweeper</title>
+<style>
+/* Plan: Windows-95-Optik, graue Fase, rote LED-Zähler; Layout: zentriertes Fenster, Brett scrollt bei Expert horizontal */
+:root{--bg:#008080;--face:#c0c0c0;--hi:#fff;--lo:#808080;--dk:#404040;--led:#ff2a1a;--ink:#000;--cell:28px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b3d3d}}
+:root[data-theme="dark"]{--bg:#0b3d3d}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;display:flex;justify-content:center;padding:calc(52px + env(safe-area-inset-top)) 8px calc(32px + env(safe-area-inset-bottom));box-sizing:border-box}
+/* Knopf zurück ins Portal + Version unten rechts */
+#portal{position:fixed;top:calc(8px + env(safe-area-inset-top));left:10px;padding:8px 12px;border-radius:12px;background:#0004;color:#fff;text-decoration:none;font-size:15px}
+#version{position:fixed;bottom:calc(2px + env(safe-area-inset-bottom));right:4px;padding:8px;font-size:12px;color:#fffb;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.win{background:var(--face);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);box-shadow:1px 1px 0 #000;max-width:100%;align-self:flex-start}
+.title{background:linear-gradient(90deg,#000080,#1084d0);color:#fff;font-weight:700;font-size:13px;padding:3px 6px}
+.menu{display:flex;gap:4px;flex-wrap:wrap;padding:4px 6px;font-size:13px}
+.menu button,.menu select{font:inherit;font-size:13px;background:var(--face);color:var(--ink);border:2px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);padding:2px 8px;cursor:pointer}
+.menu button[aria-pressed="true"]{border-color:var(--dk) var(--hi) var(--hi) var(--dk);background:#d8d8d8}
+.menu button:focus-visible,.menu select:focus-visible,.face:focus-visible{outline:2px dotted #000;outline-offset:-5px}
+.frame{margin:6px;padding:6px;border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px;margin-bottom:6px;border:2px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo)}
+.led{background:#000;color:var(--led);font:700 26px/1 "Courier New",monospace;padding:2px 4px;min-width:46px;text-align:center;border:1px solid var(--lo);font-variant-numeric:tabular-nums;letter-spacing:1px}
+.face{width:40px;height:40px;font-size:24px;line-height:1;background:var(--face);border:3px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);cursor:pointer;padding:0}
+.face:active{border-color:var(--dk) var(--hi) var(--hi) var(--dk)}
+.scroll{overflow-x:auto;max-width:calc(100vw - 56px);touch-action:pan-x pan-y}
+#grid{display:grid;border:3px solid;border-color:var(--lo) var(--hi) var(--hi) var(--lo);width:max-content;touch-action:manipulation}
+.c{width:var(--cell);height:var(--cell);box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:700 calc(var(--cell)*.62)/1 "Courier New",monospace;background:var(--face);border:3px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);cursor:pointer}
+.c.o{border:1px solid var(--lo);cursor:default;background:var(--face)}
+.c.boom{background:#f00}
+.n1{color:#0000ff}.n2{color:#008000}.n3{color:#ff0000}.n4{color:#000080}.n5{color:#800000}.n6{color:#008080}.n7{color:#000}.n8{color:#808080}
+.info{font-size:12px;padding:2px 8px 8px;min-height:16px}
+</style>
+<div class="win">
+  <div class="title">Minesweeper</div>
+  <div class="menu">
+    <select id="lvl" aria-label="Schwierigkeit">
+      <option value="b">Anfänger 9×9</option>
+      <option value="i">Fortgeschritten 16×16</option>
+      <option value="e">Experte 30×16</option>
+    </select>
+    <button id="fm" aria-pressed="false" title="Fahnen-Modus für Touch">⚑ Fahne</button>
+  </div>
+  <div class="frame">
+    <div class="head">
+      <div class="led" id="mc">010</div>
+      <button class="face" id="face" aria-label="Neues Spiel">🙂</button>
+      <div class="led" id="tm">000</div>
+    </div>
+    <div class="scroll"><div id="grid" role="grid" aria-label="Minenfeld"></div></div>
+  </div>
+  <div class="info" id="info">Linksklick: aufdecken. Rechtsklick oder langes Drücken: Fahne.</div>
+</div>
+
+<a id="portal" href="../../">🕹 Alle Spiele</a>
+<div id="version"></div>
+
+<script>
+// Bei jeder Änderung hochzählen (und CACHE in sw.js).
+const APP_VERSION = '1.0';
+// Version unten rechts antippen = nach Update suchen.
+const versionEl = document.getElementById('version');
+versionEl.textContent = 'v' + APP_VERSION;
+versionEl.onclick = async () => {
+  const zeig = (text, ms) => { versionEl.textContent = text; if (ms) setTimeout(() => versionEl.textContent = 'v' + APP_VERSION, ms); };
+  zeig('suche Update …');
+  try {
+    const t = await (await fetch('index.html?u=' + Date.now(), { cache: 'no-store' })).text();
+    const neu = (t.match(/APP_VERSION = '([^']+)'/) || [])[1];
+    if (!neu || neu === APP_VERSION) return zeig('✓ aktuell (v' + APP_VERSION + ')', 2500);
+    zeig('lade v' + neu + ' …');
+    const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration();
+    if (reg) await reg.update().catch(() => {});
+    await new Promise(r => setTimeout(r, 1200));
+    location.replace(location.pathname + '?v=' + encodeURIComponent(neu));
+  } catch { zeig('offline – v' + APP_VERSION, 2500); }
+};
+// Offline-Fähigkeit
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+// --- Das Spiel ---
+(function(){
+var LV={b:[9,9,10],i:[16,16,40],e:[30,16,99]};
+var W,H,M,mine,num,open,flag,started,over,won,time,timer,left,boomAt,flagMode=false;
+var grid=document.getElementById("grid"),face=document.getElementById("face");
+function pad(n){n=Math.max(-99,Math.min(999,n));return n<0?"-"+("0"+(-n)).slice(-2):("00"+n).slice(-3)}
+function nb(i){var x=i%W,y=(i/W)|0,r=[];for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;var a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<W&&b<H)r.push(b*W+a)}return r}
+function best(k,v){try{var o=JSON.parse(localStorage.getItem("ms-best")||"{}");if(v!=null){if(!o[k]||v<o[k]){o[k]=v;localStorage.setItem("ms-best",JSON.stringify(o));return true}return false}return o[k]}catch(e){return v!=null?false:null}}
+function init(){
+  var k=document.getElementById("lvl").value,c=LV[k];W=c[0];H=c[1];M=c[2];
+  var n=W*H;mine=new Array(n).fill(false);num=new Array(n).fill(0);open=new Array(n).fill(false);flag=new Array(n).fill(false);
+  started=false;over=false;won=false;time=0;left=M;boomAt=-1;clearInterval(timer);
+  grid.style.gridTemplateColumns="repeat("+W+",var(--cell))";
+  face.textContent="🙂";
+  var b=best(k);document.getElementById("info").textContent=b?"Bestzeit: "+b+" s":"Linksklick: aufdecken. Rechtsklick oder langes Drücken: Fahne.";
+  render();
+}
+function place(safe){
+  var ban={};ban[safe]=1;nb(safe).forEach(function(i){ban[i]=1});
+  var pool=[];for(var i=0;i<W*H;i++)if(!ban[i])pool.push(i);
+  for(var j=pool.length-1;j>0;j--){var r=Math.floor(Math.random()*(j+1)),t=pool[j];pool[j]=pool[r];pool[r]=t}
+  for(var m=0;m<M;m++)mine[pool[m]]=true;
+  for(var q=0;q<W*H;q++)num[q]=nb(q).filter(function(a){return mine[a]}).length;
+}
+function reveal(i){
+  var st=[i];
+  while(st.length){var c=st.pop();if(open[c]||flag[c])continue;open[c]=true;
+    if(num[c]===0&&!mine[c])nb(c).forEach(function(a){if(!open[a])st.push(a)})}
+}
+function lose(i){over=true;boomAt=i;clearInterval(timer);face.textContent="😵";document.getElementById("info").textContent="Boom! Versuch es nochmal."}
+function checkWin(){
+  var n=0;for(var i=0;i<W*H;i++)if(open[i])n++;
+  if(n===W*H-M){over=won=true;clearInterval(timer);face.textContent="😎";
+    for(var j=0;j<W*H;j++)if(mine[j])flag[j]=true;left=0;
+    var k=document.getElementById("lvl").value,nb_=best(k,time);
+    document.getElementById("info").textContent="Gewonnen in "+time+" s"+(nb_?" – neue Bestzeit!":".")}
+}
+function act(i){
+  if(over||flag[i])return;
+  if(!started){started=true;place(i);timer=setInterval(function(){time=Math.min(999,time+1);document.getElementById("tm").textContent=pad(time)},1000)}
+  if(open[i]){ // Chord
+    if(num[i]===0)return;
+    var ns=nb(i),f=ns.filter(function(a){return flag[a]}).length;
+    if(f!==num[i])return;
+    ns.forEach(function(a){if(!flag[a]&&!open[a]){if(mine[a]){open[a]=true;lose(a)}else reveal(a)}});
+  }else if(mine[i]){open[i]=true;lose(i)}
+  else reveal(i);
+  if(!over)checkWin();
+  render();
+}
+function toggleFlag(i){
+  if(over||open[i])return;
+  flag[i]=!flag[i];left+=flag[i]?-1:1;render();
+}
+function render(){
+  var h="";
+  for(var i=0;i<W*H;i++){
+    var cls="c",t="";
+    if(over&&!won&&mine[i]&&!flag[i]){cls+=" o"+(i===boomAt?" boom":"");t="💣"}
+    else if(over&&!won&&flag[i]&&!mine[i]){cls+=" o";t="❌"}
+    else if(flag[i])t="🚩";
+    else if(open[i]){cls+=" o";if(num[i]){cls+=" n"+num[i];t=num[i]}}
+    h+='<div class="'+cls+'" data-i="'+i+'" role="gridcell">'+t+'</div>';
+  }
+  grid.innerHTML=h;
+  document.getElementById("mc").textContent=pad(left);
+  document.getElementById("tm").textContent=pad(time);
+}
+// Eingabe
+var lp=null,fired=false,downI=-1;
+grid.addEventListener("pointerdown",function(e){
+  var c=e.target.closest(".c");if(!c)return;
+  downI=+c.dataset.i;fired=false;
+  if(e.button===2){fired=true;toggleFlag(downI);return}
+  if(e.button===0&&!over)face.textContent="😮";
+  if(e.pointerType==="touch"){clearTimeout(lp);lp=setTimeout(function(){fired=true;if(navigator.vibrate)try{navigator.vibrate(20)}catch(x){}toggleFlag(downI)},450)}
+});
+function end(){clearTimeout(lp);if(!over)face.textContent="🙂"}
+grid.addEventListener("pointerup",function(e){
+  clearTimeout(lp);
+  var c=e.target.closest(".c");if(!over)face.textContent="🙂";
+  if(!c||fired||e.button!==0||+c.dataset.i!==downI)return;
+  if(flagMode)toggleFlag(downI);else act(downI);
+});
+grid.addEventListener("pointercancel",end);
+grid.addEventListener("pointerleave",end);
+grid.addEventListener("contextmenu",function(e){e.preventDefault()});
+face.onclick=init;
+document.getElementById("lvl").onchange=init;
+document.getElementById("fm").onclick=function(){flagMode=!flagMode;this.setAttribute("aria-pressed",flagMode)};
+init();
+})();
+</script>
+</body>
+</html>

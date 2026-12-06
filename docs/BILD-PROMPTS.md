@@ -255,3 +255,16 @@ Small orange cat ears on top of the letter "K", a thin pink mouse tail curling f
 Leave a generous transparent margin around everything, nothing cut off. No other text.
 ```
 Datei danach: `apps/koshki-myshki/logo.webp` (ersetzt auf dem Titelbildschirm den Text-Titel).
+
+## Minesweeper – App-Icon  (offen, Platzhalter „M“)
+```
+Create a square 1024x1024 app icon, full-bleed background, no rounded corners, no text.
+Style: high-quality voxel / 3D pixel-art (Minecraft-like), toy-like, chunky, soft lighting from
+the top left, subtle gloss. Palette: midnight #151923, orange #FF7A24, cyan #47D7E8,
+green #527A45, sandstone #D8C49A.
+Subject: one big round cartoon sea-mine / bomb with a little red flag stuck next to it,
+sitting on a few raised grey tiles.
+Background: simple teal (#008080) gradient.
+One clear silhouette, readable at 60 px, no letters, no numbers, kid-friendly.
+Own original design, not from any existing game.
+```
