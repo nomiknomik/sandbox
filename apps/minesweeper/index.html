@@ -57,6 +57,9 @@ body{background:var(--bg);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;col
 /* Wackeln bei der Explosion */
 .win.shake{animation:shake .6s cubic-bezier(.36,.07,.19,.97)}
 @keyframes shake{10%,90%{transform:translate(-2px,1px)}20%,80%{transform:translate(4px,-2px) rotate(.5deg)}30%,50%,70%{transform:translate(-8px,3px) rotate(-1deg)}40%,60%{transform:translate(8px,-3px) rotate(1deg)}}
+/* Konfetti beim Gewinnen: fliegt hoch, dreht sich und fällt runter */
+.konf{position:fixed;pointer-events:none;z-index:10;width:var(--w);height:var(--h);background:var(--c);border-radius:2px;animation:konf var(--t) cubic-bezier(.2,.6,.4,1) forwards}
+@keyframes konf{0%{transform:translate(0,0) rotate(0)}30%{transform:translate(calc(var(--dx)*.5),var(--up)) rotate(calc(var(--r)*.3))}100%{transform:translate(var(--dx),110vh) rotate(var(--r));opacity:.9}}
 /* Rauch und Feuerball */
 .puff{position:fixed;pointer-events:none;border-radius:50%;z-index:9;transform:translate(-50%,-50%) scale(.3);animation:puff var(--t) ease-out forwards}
 @keyframes puff{0%{opacity:.95}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(var(--s))}}
@@ -90,7 +93,7 @@ body{background:var(--bg);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;col
 
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '1.4';
+const APP_VERSION = '1.5';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;
@@ -178,6 +181,17 @@ function haptic(n,ms){ // n = wie oft es klickt, ms = Pause dazwischen
   if(navigator.vibrate){var m=[];for(var k=0;k<n;k++)m.push(40,ms||80);try{navigator.vibrate(m)}catch(x){}return}
   for(var j=0;j<n;j++)setTimeout(function(){hapLbl.click()},j*(ms||80));
 }
+// Konfetti: bunte Schnipsel schießen vom Smiley hoch und regnen herunter
+function konfetti(){
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  var r=face.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+  var farben=["#ff3d3d","#ffb800","#2ecc40","#1e90ff","#b10dc9","#ff69b4","#00e5ff"];
+  for(var k=0;k<120;k++){
+    var p=document.createElement("div");p.className="konf";
+    var t=2200+Math.random()*1800,d=Math.random()*400;
+    p.style.cssText="left:"+x+"px;top:"+y+"px;--c:"+farben[k%farben.length]+";--w:"+(6+Math.random()*6)+"px;--h:"+(8+Math.random()*10)+"px;--dx:"+((Math.random()-.5)*innerWidth*1.2)+"px;--up:"+(-120-Math.random()*260)+"px;--r:"+((Math.random()-.5)*1440)+"deg;--t:"+t+"ms;animation-delay:"+d+"ms";
+    document.body.appendChild(p);(function(p){setTimeout(function(){p.remove()},t+d+100)})(p)}
+}
 // Explosion: Fenster wackelt, Feuerball und Rauchwolken steigen auf
 function explode(i){
   var win=document.querySelector(".win");win.classList.remove("shake");void win.offsetWidth;win.classList.add("shake");
@@ -198,7 +212,7 @@ function explode(i){
 function checkWin(){
   var n=0;for(var i=0;i<W*H;i++)if(open[i])n++;
   if(n===W*H-M){over=won=true;clearInterval(timer);face.textContent="😎";
-    for(var j=0;j<W*H;j++)if(mine[j]){flag[j]=true;fx[j]=["yay",(j%W+((j/W)|0))*40]}left=0;face.classList.add("hop");haptic(2,150);SND.sieg();
+    for(var j=0;j<W*H;j++)if(mine[j]){flag[j]=true;fx[j]=["yay",(j%W+((j/W)|0))*40]}left=0;face.classList.add("hop");haptic(2,150);SND.sieg();konfetti();
     var k=document.getElementById("lvl").value,nb_=best(k,time);
     document.getElementById("info").textContent="Gewonnen in "+time+" s"+(nb_?" – neue Bestzeit!":".")}
 }
