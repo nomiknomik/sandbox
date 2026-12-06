@@ -14,7 +14,7 @@
 <title>Minesweeper</title>
 <style>
 /* Plan: Windows-95-Optik, graue Fase, rote LED-Zähler; Layout: zentriertes Fenster, Brett scrollt bei Expert horizontal */
-:root{--bg:#008080;--face:#c0c0c0;--hi:#fff;--lo:#808080;--dk:#404040;--led:#ff2a1a;--ink:#000;--cell:28px}
+:root{--bg:#008080;--face:#c0c0c0;--hi:#fff;--lo:#808080;--dk:#404040;--led:#ff2a1a;--ink:#000;--cell:36px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b3d3d}}
 :root[data-theme="dark"]{--bg:#0b3d3d}
 html,body{margin:0;min-height:100%}
@@ -43,6 +43,23 @@ body{background:var(--bg);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;col
 .c{width:var(--cell);height:var(--cell);box-sizing:border-box;display:flex;align-items:center;justify-content:center;font:700 calc(var(--cell)*.62)/1 "Courier New",monospace;background:var(--face);border:3px solid;border-color:var(--hi) var(--dk) var(--dk) var(--hi);cursor:pointer}
 .c.o{border:1px solid var(--lo);cursor:default;background:var(--face)}
 .c.boom{background:#f00}
+/* Animationen: neu aufgedeckt, Fahne, Mine, Sieg */
+.c.pop{animation:pop .28s ease-out both}
+@keyframes pop{0%{transform:scale(.4);opacity:.2}70%{transform:scale(1.12)}100%{transform:scale(1);opacity:1}}
+.c.fl{animation:flag .35s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes flag{0%{transform:translateY(-60%) scale(.3) rotate(-30deg);opacity:0}100%{transform:none;opacity:1}}
+.c.mn{animation:mine .4s ease-out both}
+@keyframes mine{0%{transform:scale(0) rotate(-90deg)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
+.c.yay{animation:yay .6s ease-in-out both}
+@keyframes yay{0%,100%{transform:none}40%{transform:translateY(-35%) scale(1.25)}}
+.face.hop{animation:hop .5s ease-out}
+@keyframes hop{30%{transform:translateY(-8px) scale(1.15)}}
+/* Wackeln bei der Explosion */
+.win.shake{animation:shake .6s cubic-bezier(.36,.07,.19,.97)}
+@keyframes shake{10%,90%{transform:translate(-2px,1px)}20%,80%{transform:translate(4px,-2px) rotate(.5deg)}30%,50%,70%{transform:translate(-8px,3px) rotate(-1deg)}40%,60%{transform:translate(8px,-3px) rotate(1deg)}}
+/* Rauch und Feuerball */
+.puff{position:fixed;pointer-events:none;border-radius:50%;z-index:9;transform:translate(-50%,-50%) scale(.3);animation:puff var(--t) ease-out forwards}
+@keyframes puff{0%{opacity:.95}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(var(--s))}}
 .n1{color:#0000ff}.n2{color:#008000}.n3{color:#ff0000}.n4{color:#000080}.n5{color:#800000}.n6{color:#008080}.n7{color:#000}.n8{color:#808080}
 .info{font-size:12px;padding:2px 8px 8px;min-height:16px}
 </style>
@@ -72,7 +89,7 @@ body{background:var(--bg);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;col
 
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '1.1';
+const APP_VERSION = '1.2';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;
@@ -96,7 +113,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 // --- Das Spiel ---
 (function(){
 var LV={b:[9,9,10],i:[16,16,40],e:[30,16,99]};
-var W,H,M,mine,num,open,flag,started,over,won,time,timer,left,boomAt,flagMode=false;
+var W,H,M,mine,num,open,flag,started,over,won,time,timer,left,boomAt,flagMode=false,fx={},boom=false;
 var grid=document.getElementById("grid"),face=document.getElementById("face");
 function pad(n){n=Math.max(-99,Math.min(999,n));return n<0?"-"+("0"+(-n)).slice(-2):("00"+n).slice(-3)}
 function nb(i){var x=i%W,y=(i/W)|0,r=[];for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;var a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<W&&b<H)r.push(b*W+a)}return r}
@@ -106,7 +123,7 @@ function init(){
   var n=W*H;mine=new Array(n).fill(false);num=new Array(n).fill(0);open=new Array(n).fill(false);flag=new Array(n).fill(false);
   started=false;over=false;won=false;time=0;left=M;boomAt=-1;clearInterval(timer);
   grid.style.gridTemplateColumns="repeat("+W+",var(--cell))";
-  face.textContent="🙂";
+  face.textContent="🙂";face.classList.remove("hop");fx={};
   var b=best(k);document.getElementById("info").textContent=b?"Bestzeit: "+b+" s":"Linksklick: aufdecken. Rechtsklick oder langes Drücken: Fahne.";
   render();
 }
@@ -118,15 +135,38 @@ function place(safe){
   for(var q=0;q<W*H;q++)num[q]=nb(q).filter(function(a){return mine[a]}).length;
 }
 function reveal(i){
-  var st=[i];
-  while(st.length){var c=st.pop();if(open[c]||flag[c])continue;open[c]=true;
-    if(num[c]===0&&!mine[c])nb(c).forEach(function(a){if(!open[a])st.push(a)})}
+  // Breitensuche: Felder nah am Klick zuerst -> Welle
+  var q=[[i,0]];
+  while(q.length){var e=q.shift(),c=e[0];if(open[c]||flag[c])continue;open[c]=true;
+    fx[c]=["pop",Math.min(e[1],25)*25];
+    if(num[c]===0&&!mine[c])nb(c).forEach(function(a){if(!open[a])q.push([a,e[1]+1])})}
 }
-function lose(i){over=true;boomAt=i;clearInterval(timer);face.textContent="😵";document.getElementById("info").textContent="Boom! Versuch es nochmal."}
+function lose(i){over=true;boomAt=i;clearInterval(timer);face.textContent="😵";document.getElementById("info").textContent="Boom! Versuch es nochmal.";
+  // Die anderen Minen tauchen nacheinander auf – je weiter weg, desto später
+  var bx=i%W,by=(i/W)|0;
+  for(var j=0;j<W*H;j++)if(mine[j]&&!flag[j]){var d=Math.hypot(j%W-bx,((j/W)|0)-by);fx[j]=["mn",j===i?0:200+d*60]}
+  boom=true}
+// Explosion: Fenster wackelt, Feuerball und Rauchwolken steigen auf
+function explode(i){
+  var win=document.querySelector(".win");win.classList.remove("shake");void win.offsetWidth;win.classList.add("shake");
+  if(navigator.vibrate)try{navigator.vibrate([60,40,120])}catch(x){}
+  if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  var c=grid.querySelector('[data-i="'+i+'"]');if(!c)return;
+  var r=c.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,cs=c.offsetWidth;
+  function puff(col,size,dx,dy,s,t,delay){
+    var p=document.createElement("div");p.className="puff";
+    p.style.cssText="left:"+x+"px;top:"+y+"px;width:"+size+"px;height:"+size+"px;background:"+col+";--dx:"+dx+"px;--dy:"+dy+"px;--s:"+s+";--t:"+t+"ms;animation-delay:"+delay+"ms";
+    document.body.appendChild(p);setTimeout(function(){p.remove()},t+delay+50)}
+  // Feuerball
+  for(var k=0;k<6;k++){var a=Math.random()*6.28;puff("radial-gradient(#fff6a0,#ff9a1f 45%,#ff3d00 70%,transparent 72%)",cs*1.2,Math.cos(a)*cs,Math.sin(a)*cs,2.2,450,k*30)}
+  // Rauch: graue Wolken, die nach oben steigen
+  for(var m=0;m<14;m++){var g=90+Math.random()*80|0;
+    puff("radial-gradient(rgba("+g+","+g+","+g+",.9),rgba("+g+","+g+","+g+",0) 70%)",cs*(1+Math.random()),(Math.random()-.5)*cs*4,-cs*(2+Math.random()*4),3+Math.random()*2,1400+Math.random()*900,150+m*60)}
+}
 function checkWin(){
   var n=0;for(var i=0;i<W*H;i++)if(open[i])n++;
   if(n===W*H-M){over=won=true;clearInterval(timer);face.textContent="😎";
-    for(var j=0;j<W*H;j++)if(mine[j])flag[j]=true;left=0;
+    for(var j=0;j<W*H;j++)if(mine[j]){flag[j]=true;fx[j]=["yay",(j%W+((j/W)|0))*40]}left=0;face.classList.add("hop");
     var k=document.getElementById("lvl").value,nb_=best(k,time);
     document.getElementById("info").textContent="Gewonnen in "+time+" s"+(nb_?" – neue Bestzeit!":".")}
 }
@@ -145,7 +185,7 @@ function act(i){
 }
 function toggleFlag(i){
   if(over||open[i])return;
-  flag[i]=!flag[i];left+=flag[i]?-1:1;render();
+  flag[i]=!flag[i];left+=flag[i]?-1:1;if(flag[i])fx[i]=["fl",0];render();
 }
 function render(){
   var h="";
@@ -155,9 +195,11 @@ function render(){
     else if(over&&!won&&flag[i]&&!mine[i]){cls+=" o";t="❌"}
     else if(flag[i])t="🚩";
     else if(open[i]){cls+=" o";if(num[i]){cls+=" n"+num[i];t=num[i]}}
-    h+='<div class="'+cls+'" data-i="'+i+'" role="gridcell">'+t+'</div>';
+    var f=fx[i],st="";if(f){cls+=" "+f[0];if(f[1])st=' style="animation-delay:'+f[1]+'ms"'}
+    h+='<div class="'+cls+'" data-i="'+i+'" role="gridcell"'+st+'>'+t+'</div>';
   }
-  grid.innerHTML=h;
+  grid.innerHTML=h;fx={};
+  if(boom){boom=false;explode(boomAt)}
   document.getElementById("mc").textContent=pad(left);
   document.getElementById("tm").textContent=pad(time);
 }
