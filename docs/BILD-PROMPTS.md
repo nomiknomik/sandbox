@@ -256,7 +256,7 @@ Leave a generous transparent margin around everything, nothing cut off. No other
 ```
 Datei danach: `apps/koshki-myshki/logo.webp` (ersetzt auf dem Titelbildschirm den Text-Titel).
 
-## Minesweeper – App-Icon  (offen, Platzhalter „M“)
+## Minesweeper – App-Icon  ✅ eingebaut (Minesweeper v1.1)
 ```
 Create a square 1024x1024 app icon, full-bleed background, no rounded corners, no text.
 Style: high-quality voxel / 3D pixel-art (Minecraft-like), toy-like, chunky, soft lighting from
