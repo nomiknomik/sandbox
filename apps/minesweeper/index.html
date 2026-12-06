@@ -89,7 +89,7 @@ body{background:var(--bg);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;col
 
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '1.2';
+const APP_VERSION = '1.3';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;
@@ -146,10 +146,18 @@ function lose(i){over=true;boomAt=i;clearInterval(timer);face.textContent="😵"
   var bx=i%W,by=(i/W)|0;
   for(var j=0;j<W*H;j++)if(mine[j]&&!flag[j]){var d=Math.hypot(j%W-bx,((j/W)|0)-by);fx[j]=["mn",j===i?0:200+d*60]}
   boom=true}
+// Haptik: Android kann vibrieren. Das iPhone (ab iOS 18) nicht – aber ein
+// unsichtbarer Schalter macht beim Umlegen ein kleines "Klick" in der Hand.
+var hapLbl=document.createElement("label");hapLbl.style.display="none";hapLbl.setAttribute("aria-hidden","true");
+var hapIn=document.createElement("input");hapIn.type="checkbox";hapIn.setAttribute("switch","");hapLbl.appendChild(hapIn);document.body.appendChild(hapLbl);
+function haptic(n,ms){ // n = wie oft es klickt, ms = Pause dazwischen
+  if(navigator.vibrate){var m=[];for(var k=0;k<n;k++)m.push(40,ms||80);try{navigator.vibrate(m)}catch(x){}return}
+  for(var j=0;j<n;j++)setTimeout(function(){hapLbl.click()},j*(ms||80));
+}
 // Explosion: Fenster wackelt, Feuerball und Rauchwolken steigen auf
 function explode(i){
   var win=document.querySelector(".win");win.classList.remove("shake");void win.offsetWidth;win.classList.add("shake");
-  if(navigator.vibrate)try{navigator.vibrate([60,40,120])}catch(x){}
+  haptic(4,90);
   if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;
   var c=grid.querySelector('[data-i="'+i+'"]');if(!c)return;
   var r=c.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,cs=c.offsetWidth;
@@ -166,7 +174,7 @@ function explode(i){
 function checkWin(){
   var n=0;for(var i=0;i<W*H;i++)if(open[i])n++;
   if(n===W*H-M){over=won=true;clearInterval(timer);face.textContent="😎";
-    for(var j=0;j<W*H;j++)if(mine[j]){flag[j]=true;fx[j]=["yay",(j%W+((j/W)|0))*40]}left=0;face.classList.add("hop");
+    for(var j=0;j<W*H;j++)if(mine[j]){flag[j]=true;fx[j]=["yay",(j%W+((j/W)|0))*40]}left=0;face.classList.add("hop");haptic(2,150);
     var k=document.getElementById("lvl").value,nb_=best(k,time);
     document.getElementById("info").textContent="Gewonnen in "+time+" s"+(nb_?" – neue Bestzeit!":".")}
 }
@@ -185,7 +193,7 @@ function act(i){
 }
 function toggleFlag(i){
   if(over||open[i])return;
-  flag[i]=!flag[i];left+=flag[i]?-1:1;if(flag[i])fx[i]=["fl",0];render();
+  flag[i]=!flag[i];left+=flag[i]?-1:1;if(flag[i])fx[i]=["fl",0];haptic(1);render();
 }
 function render(){
   var h="";
@@ -210,7 +218,7 @@ grid.addEventListener("pointerdown",function(e){
   downI=+c.dataset.i;fired=false;
   if(e.button===2){fired=true;toggleFlag(downI);return}
   if(e.button===0&&!over)face.textContent="😮";
-  if(e.pointerType==="touch"){clearTimeout(lp);lp=setTimeout(function(){fired=true;if(navigator.vibrate)try{navigator.vibrate(20)}catch(x){}toggleFlag(downI)},450)}
+  if(e.pointerType==="touch"){clearTimeout(lp);lp=setTimeout(function(){fired=true;toggleFlag(downI)},450)}
 });
 function end(){clearTimeout(lp);if(!over)face.textContent="🙂"}
 grid.addEventListener("pointerup",function(e){
