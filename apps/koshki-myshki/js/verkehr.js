@@ -125,32 +125,49 @@ export class Verkehr {
 }
 
 // ---------- Aussehen ----------
+// Reifen mit runder Kante, Felge mit fünf Speichen
+const reifenGeo = new T.LatheGeometry([[0.2, -0.1], [0.3, -0.115], [0.33, -0.08], [0.335, 0], [0.33, 0.08], [0.3, 0.115], [0.2, 0.1]].map(q => new T.Vector2(...q)), 32);
+const felgenGeo = T.mergeGeometries([new T.CylinderGeometry(0.21, 0.21, 0.16, 28), new T.TorusGeometry(0.2, 0.018, 8, 32).rotateX(Math.PI / 2).translate(0, 0.1, 0), new T.TorusGeometry(0.2, 0.018, 8, 32).rotateX(Math.PI / 2).translate(0, -0.1, 0), new T.CylinderGeometry(0.05, 0.05, 0.23, 16),
+  ...[0, 1, 2, 3, 4].map(i => new T.BoxGeometry(0.05, 0.215, 0.19).translate(0, 0, 0.1).rotateY(i * 1.2566))]);
+const lacke = {};
+const lackMat = f => lacke[f] || (lacke[f] = new T.MeshPhysicalMaterial({ color: f, roughness: 0.45, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.06 }));
 function baueAuto(art, farbe) {
-  const wurzel = new T.Group(), lack = mat(farbe, { r: 0.35, m: 0.3 });
+  const wurzel = new T.Group(), lack = lackMat(farbe);
   const add = (geo, m, x, y, z) => { const me = new T.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; wurzel.add(me); return me; };
   const L = art === 'auto' ? 4 : 5, B = 1.8;
   const glas = mat('#2C3E50', { r: 0.1, m: 0.5 });
+  // Seitenansicht als Umriss zeichnen (vorne = +z) und zu einem Auto „ausziehen“
+  const zieh = (punkte, breite, rund, m) => {
+    const k = new T.Shape(); punkte.forEach(([z, y, cz, cy], i) => i ? (cz === undefined ? k.lineTo(z, y) : k.quadraticCurveTo(cz, cy, z, y)) : k.moveTo(z, y));
+    const geo = new T.ExtrudeGeometry(k, { depth: breite - 2 * rund, bevelEnabled: true, bevelSize: rund, bevelThickness: rund, bevelSegments: 4, curveSegments: 8 }).translate(0, 0, -(breite - 2 * rund) / 2).rotateY(-Math.PI / 2);
+    return add(geo, m, 0, 0, 0);
+  };
+  const dunkel = mat('#26282C', { r: 0.7 }), chrom = mat('#E3E6E8', { m: 0.95, r: 0.15 });
   if (art === 'auto') {
-    add(new T.RoundedBoxGeometry(B, 0.65, L, 2, 0.12), lack, 0, 0.62, 0);
-    add(new T.RoundedBoxGeometry(B - 0.2, 0.55, 2.1, 2, 0.12), lack, 0, 1.2, -0.25);
-    add(new T.BoxGeometry(B - 0.16, 0.42, 2.0), glas, 0, 1.2, -0.25);
+    zieh([[-1.88, 0.42], [-1.9, 0.86, -1.95, 0.6], [-1.72, 0.93, -1.86, 0.92], [0.75, 0.95], [1.62, 0.8, 1.3, 0.9], [1.88, 0.6, 1.88, 0.76], [1.86, 0.36], [-1.8, 0.34]], B, 0.09, lack);
+    zieh([[-1.55, 0.92], [-1.18, 1.36, -1.42, 1.3], [0.05, 1.4, -0.6, 1.45], [0.92, 0.94, 0.35, 1.34]], B - 0.26, 0.06, glas);
+    zieh([[-1.2, 1.37], [-0.55, 1.47, -1.0, 1.46], [0.08, 1.4, -0.2, 1.47]], B - 0.3, 0.05, lack);
+    for (const z of [-0.52, -1.12]) for (const x of [-1, 1]) { const st = add(new T.BoxGeometry(0.03, 0.5, 0.09), lack, x * (B / 2 - 0.1), 1.16, z); st.rotation.x = z < -1 ? 0.35 : 0; }
+    for (const x of [-1, 1]) { add(new T.RoundedBoxGeometry(0.16, 0.12, 0.1, 3, 0.04), lack, x * (B / 2 + 0.04), 1.02, 0.62); for (const z of [0.05, -0.85]) add(new T.CapsuleGeometry(0.014, 0.13, 4, 8).rotateX(Math.PI / 2), chrom, x * (B / 2 + 0.005), 0.84, z); }
   } else {
-    add(new T.RoundedBoxGeometry(B, 1.6, L, 2, 0.12), lack, 0, 1.1, -0.3);
-    add(new T.RoundedBoxGeometry(B, 0.9, 1.3, 2, 0.12), lack, 0, 0.75, L / 2 - 0.65);
-    add(new T.BoxGeometry(B - 0.12, 0.5, 0.06), glas, 0, 1.45, L / 2 - 1.28).rotation.x = -0.2;
-    add(new T.BoxGeometry(B + 0.02, 0.4, L - 1.6), mat('#FFFFFF', { r: 0.5 }), 0, 1.25, -0.4);
+    zieh([[-2.42, 0.42], [-2.42, 1.86, -2.46, 1.1], [-2.3, 1.98, -2.42, 1.98], [1.0, 1.98], [1.72, 1.12, 1.4, 1.95], [2.3, 0.9, 2.2, 1.05], [2.38, 0.42, 2.42, 0.7]], B, 0.09, lack);
+    zieh([[0.35, 1.18], [0.35, 1.78], [0.98, 1.8], [1.6, 1.18, 1.32, 1.72]], B + 0.02, 0.01, glas);
+    const wind = add(new T.PlaneGeometry(B - 0.3, 0.82), glas, 0, 1.52, 1.545); wind.rotation.x = -0.66;
+    add(new T.BoxGeometry(B + 0.012, 0.34, 2.3), mat('#FFFFFF', { r: 0.4 }), 0, 1.3, -1.1);
   }
+  add(new T.RoundedBoxGeometry(B - 0.08, 0.16, L - 0.14, 3, 0.05), dunkel, 0, 0.36, 0);
+  add(new T.RoundedBoxGeometry(0.62, 0.12, 0.05, 3, 0.02), dunkel, 0, 0.58, L / 2 - 0.03); add(new T.BoxGeometry(0.44, 0.1, 0.012), mat('#F8F8F2', { r: 0.4 }), 0, 0.46, L / 2);
   const front = L / 2 - 0.02;
   for (const s of [-0.6, 0.6]) {
-    add(new T.BoxGeometry(0.32, 0.14, 0.06), mat('#FFF7D0', { e: 0xFFF2B0, ei: 1.2 }), s, 0.72, front);
+    add(new T.SphereGeometry(0.12, 20, 14).scale(1.35, 0.85, 0.5), mat('#FFF7D0', { e: 0xFFF2B0, ei: 1.1, r: 0.1 }), s, 0.66, front - 0.02);
   }
   const bremse = add(new T.BoxGeometry(1.4, 0.1, 0.05), new T.MeshStandardMaterial({ color: '#C0392B', emissive: 0xFF2020, emissiveIntensity: 0.4 }), 0, 0.75, -L / 2 + 0.01);
   const raeder = [];
   const reifen = mat('#1E1E22', { r: 0.9 }), felge = mat('#D0D3D6', { m: 0.7, r: 0.3 });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const r = new T.Group(); r.position.set(sx * (B / 2 - 0.05), 0.33, sz * (L / 2 - 0.8)); wurzel.add(r);
-    const rr = new T.Mesh(new T.CylinderGeometry(0.33, 0.33, 0.24, 14), reifen); rr.rotation.z = Math.PI / 2; rr.castShadow = true; r.add(rr);
-    const ff = new T.Mesh(new T.CylinderGeometry(0.16, 0.16, 0.26, 8), felge); ff.rotation.z = Math.PI / 2; r.add(ff);
+    const rr = new T.Mesh(reifenGeo, reifen); rr.rotation.z = Math.PI / 2; rr.castShadow = true; r.add(rr);
+    const ff = new T.Mesh(felgenGeo, felge); ff.rotation.z = Math.PI / 2; r.add(ff);
     raeder.push(r);
   }
   return { wurzel, raeder, bremse };

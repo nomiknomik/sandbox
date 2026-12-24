@@ -3,8 +3,9 @@
 import * as THREE from '../vendor/three.js';
 import { mergeGeometries } from '../vendor/three.js';
 import { KATALOG, OEFFNUNG } from './katalog.js';
-import { baueObjekt, mat } from './modelle.js';
-import { textur } from './texturen.js';
+import { baueObjekt, mat, holzmat, faltenstoff } from './modelle.js';
+import { belag, wandbelag } from './texturen.js';
+import { meterUV, laengste } from './formen.js';
 
 const T = THREE;
 const DECKE = 0.2;      // толщина пола/потолка
@@ -13,7 +14,8 @@ export function baueHaus(haus, scene, world, R) {
   const statisch = new T.Group();        // всё неподвижное – потом склеим для скорости
   const extra = new T.Group();           // прозрачное (стекло, вода) и анимированное
   scene.add(statisch, extra);
-  const anim = [], dyn = [], kratz = new Map(), lampen = [], aquarien = [];
+  const anim = [], dyn = [], kratz = new Map(), lampen = [], aquarien = [], fenster = [];
+  const GLATT = { keller: ['naturstein', '#D8CDBD'], dg: ['dielen', '#F2DDBD'] };      // Wände ohne Tapete
   const boden = world.createRigidBody(R.RigidBodyDesc.fixed());
   const [W, D] = haus.groesse;
 
@@ -29,8 +31,9 @@ export function baueHaus(haus, scene, world, R) {
   function block(x0, x1, y0, y1, z0, z1, material, { fest = true, ziel = statisch } = {}) {
     const w = x1 - x0, h = y1 - y0, d = z1 - z0;
     if (w <= 0.001 || h <= 0.001 || d <= 0.001) return null;
-    const m = new T.Mesh(new T.BoxGeometry(w, h, d), material);
+    const m = new T.Mesh(new T.BoxGeometry(w + 0.003, h + 0.003, d + 0.003), material);      // 3 mm größer: keine Ritzen zwischen den Stücken
     m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+    if (material.normalMap) meterUV(m.geometry, laengste(w, h, d), m.position.x, m.position.y, m.position.z);   // Muster läuft überall gleich weiter
     m.castShadow = m.receiveShadow = true;
     ziel.add(m);
     if (fest) kollider(m.position.x, m.position.y, m.position.z, w, h, d);
@@ -55,13 +58,14 @@ export function baueHaus(haus, scene, world, R) {
     }
     return out;
   }
+  const bodenMats = {};
   etagen.forEach((e, i) => {
     const unten = etagen[i - 1];
     const loecher = [...(e.loecher || [])];
     if (unten) for (const t of unten.objekte.filter(o => o.typ === 'treppe'))
       loecher.push({ x0: Math.min(t.x0, t.x1), x1: Math.max(t.x0, t.x1), z0: Math.min(t.z0, t.z1), z1: Math.max(t.z0, t.z1) });
     for (const raum of e.raeume) {
-      const bodenMat = new T.MeshStandardMaterial({ map: textur(raum.boden, raum.x1 - raum.x0, raum.z1 - raum.z0), roughness: raum.boden === 'fliesen' ? 0.35 : 0.8 });
+      const bodenMat = bodenMats[raum.boden] || (bodenMats[raum.boden] = belag(raum.boden));
       let rects = [{ x0: raum.x0, x1: raum.x1, z0: raum.z0, z1: raum.z1 }];
       for (const l of loecher) rects = minus(rects, l);
       for (const r of rects) {
@@ -83,9 +87,11 @@ export function baueHaus(haus, scene, world, R) {
   for (const r of luke ? minus([{ x0: 0, x1: W, z0: 0, z1: D }], luke) : [{ x0: 0, x1: W, z0: 0, z1: D }]) block(r.x0, r.x1, dachY - DECKE, dachY, r.z0, r.z1, deckeMat);
 
   // ---------- Стены ----------
-  const aussenMat = mat('#EAD9BC', { r: 0.95 });   // Fassade: heller Putz
+  const aussenMat = belag('fassade', null, null, { color: '#F3DDB4' }), sockelMat = belag('naturstein');   // Fassade: heller Putz, unten Steinsockel
+  const leisteMat = mat('#F7F2E6', { r: 0.4 });
   for (const e of etagen) {
-    const innen = new T.MeshStandardMaterial({ color: e.wandfarbe, roughness: 0.92 });
+    const tapete = e.id === 'eg' || e.id === 'og';
+    const innen = tapete ? wandbelag('tapete_' + e.id) : belag(GLATT[e.id][0], null, null, { color: GLATT[e.id][1] });
     const wh = e.hoehe - DECKE;   // высота стены до потолка
     for (const w of e.waende) {
       const [ax, az] = w.a, [bx, bz] = w.b;
@@ -102,7 +108,17 @@ export function baueHaus(haus, scene, world, R) {
         // s entlang der Wand (0..len) → Weltkoordinaten
         const a = s0g + s0, b = s0g + s1;
         const q0 = quer - t / 2, q1 = quer + t / 2;
-        const box = (qa, qb, m, fest) => langX ? block(a, b, e.y + y0, e.y + y1, qa, qb, m, { fest }) : block(qa, qb, e.y + y0, e.y + y1, a, b, m, { fest });
+        const box = (qa, qb, m, fest) => {
+          const me = langX ? block(a, b, e.y + y0, e.y + y1, qa, qb, m, { fest }) : block(qa, qb, e.y + y0, e.y + y1, a, b, m, { fest });
+          if (me && m === innen && tapete) { const p = me.geometry.attributes.position, uv = me.geometry.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) + p.getZ(i) + me.position.x + me.position.z, p.getY(i) + me.position.y - e.y); }
+          return me;
+        };
+        // Fußleisten innen, Steinsockel außen
+        if (y0 === 0 && y1 > 0.5) {
+          const hoehe = tapete ? 0.11 : 0.07, lm = tapete ? leisteMat : holzmat('#8A6038');
+          if (e.id !== 'keller') for (const s of [-1, 1]) if (s !== aussenSeite) { const q = s < 0 ? q0 - 0.016 : q1; const l = langX ? block(a, b, e.y, e.y + hoehe, q, q + 0.016, lm, { fest: false }) : block(q, q + 0.016, e.y, e.y + hoehe, a, b, lm, { fest: false }); if (l) l.castShadow = false; }
+          if (aussenSeite && e.id === 'eg') { const q = aussenSeite < 0 ? q0 - 0.05 : q1; langX ? block(a - (s0 < 0 ? 0.05 : 0), b + (s1 > len ? 0.05 : 0), -0.05, 0.5, q, q + 0.05, sockelMat, { fest: false }) : block(q, q + 0.05, -0.05, 0.5, a, b, sockelMat, { fest: false }); }
+        }
         if (aussenSeite) {
           const haut = 0.03;
           if (aussenSeite < 0) { box(q0, q0 + haut, aussenMat, false); box(q0 + haut, q1, materialInnen, false); }
@@ -139,6 +155,16 @@ export function baueHaus(haus, scene, world, R) {
       box((a + b) / 2 - 0.025, (a + b) / 2 + 0.025, y0, y1, quer - 0.03, quer + 0.03, rahmenMat);
       const g = box(a, b, y0, y1, quer - 0.005, quer + 0.005, glasMat, true, extra);
       if (g) g.castShadow = false;
+      box(a, b, (y0 + y1) / 2 - 0.018, (y0 + y1) / 2 + 0.018, quer - 0.025, quer + 0.025, rahmenMat);
+      const aussen = quer < 0.1 || quer > (langX ? D : W) - 0.1, nach = quer < 1 ? 1 : -1;
+      if (aussen) fenster.push({ langX, a, b, y0, y1, quer: quer + nach * t / 2, boden: e.y });
+      // Gardinen an den Seiten (im Erd- und Obergeschoss)
+      if (aussen && (e.id === 'eg' || e.id === 'og') && !(e.id === 'eg' && langX && quer > 1 && a > 8 && a < 10)) {
+        const m = mat(e.id === 'eg' ? '#D98A80' : '#8FB3CC', { t: 'stoff', r: 0.95, zwei: 1 }); m.side = T.DoubleSide;
+        const H = o.hoehe + 0.42, q = quer + nach * (t / 2 + 0.07);
+        for (const s of [-1, 1]) { const v = new T.Mesh(faltenstoff(0.3, H, 4, 0.02), m), p = s < 0 ? a + 0.02 : b - 0.02; v.position.set(langX ? p : q, y0 - 0.28, langX ? q : p); v.rotation.y = langX ? 0 : Math.PI / 2; v.castShadow = v.receiveShadow = true; statisch.add(v); }
+        const st = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, b - a + 0.5, 10), mat('#C49A4A', { m: 0.8, r: 0.3 })); st.position.set(langX ? (a + b) / 2 : q, y1 + 0.13, langX ? q : (a + b) / 2); st.rotation.set(langX ? 0 : Math.PI / 2, 0, langX ? Math.PI / 2 : 0); statisch.add(st);
+      }
     } else if (o.typ === 'tuer' || o.typ === 'haustuer') {
       box(a - r, a, y0, y1, q0, q1, rahmenMat); box(b, b + r, y0, y1, q0, q1, rahmenMat);
       box(a - r, b + r, y1, y1 + r, q0, q1, rahmenMat);
@@ -166,11 +192,11 @@ export function baueHaus(haus, scene, world, R) {
     g.position.set((x0 + x1) / 2, e.y, (z0 + z1) / 2);
     g.rotation.y = winkel;
     const n = Math.round(rise / 0.18), run = L / n;
-    const stufe = mat('#B98552', { r: 0.6 }), seite = mat('#F1ECE2');
+    const stufe = holzmat('#C48A54'), seite = mat('#F4EFE4', { r: 0.5 });
     const lokal = [];   // Kollider in lokalen Koordinaten
     for (let i = 0; i < n; i++) {
       const h = (i + 1) * rise / n;
-      const m = new T.Mesh(new T.BoxGeometry(run, 0.04, B), stufe);
+      const m = new T.Mesh(meterUV(new T.RoundedBoxGeometry(run + 0.02, 0.04, B, 2, 0.012), 2, i * 0.31), stufe);
       m.position.set(-L / 2 + (i + 0.5) * run, h - 0.02, 0); g.add(m);
       const k = new T.Mesh(new T.BoxGeometry(run, h - 0.04, B - 0.02), seite);
       k.position.set(-L / 2 + (i + 0.5) * run, (h - 0.04) / 2, 0); g.add(k);
@@ -236,8 +262,11 @@ export function baueHaus(haus, scene, world, R) {
       const p = new T.PointLight('#FFD9A0', 6, 9, 1.6);
       p.position.set(l.x, e.y + l.y, l.z);
       scene.add(p); lampen.push(p);
-      const birne = new T.Mesh(new T.SphereGeometry(0.09, 12, 8), mat('#FFF3D6', { e: 0xFFE2A8, ei: 2 }));
+      const birne = new T.Mesh(new T.SphereGeometry(0.06, 16, 12), mat('#FFF3D6', { e: 0xFFE2A8, ei: 4 }));
       birne.position.copy(p.position); extra.add(birne);
+      // Lampenschirm aus Stoff, von innen beleuchtet
+      const schirm = new T.Mesh(new T.LatheGeometry([[0.1, 0.17], [0.135, 0.13], [0.2, -0.02], [0.225, -0.1], [0.23, -0.115]].map(q => new T.Vector2(...q)), 40), mat('#F3D9A8', { r: 0.9, e: 0xFFB765, ei: 0.55, zwei: 1 })); schirm.material.side = T.DoubleSide;
+      schirm.position.copy(p.position); extra.add(schirm);
       const kabel = new T.Mesh(new T.CylinderGeometry(0.008, 0.008, e.hoehe - DECKE - l.y), mat('#222'));
       kabel.position.set(l.x, e.y + (l.y + e.hoehe - DECKE) / 2, l.z); extra.add(kabel);
     }
@@ -261,12 +290,12 @@ export function baueHaus(haus, scene, world, R) {
     }
     return { etage: etagen[0], raum: null };
   }
-  return { dyn, anim, kratz, raumAn, aquarien, etagen, lampen, mitte: new T.Vector3(W / 2, 2, D / 2), block, kollider, stelle, extra, minus };
+  return { fenster, dyn, anim, kratz, raumAn, aquarien, etagen, lampen, mitte: new T.Vector3(W / 2, 2, D / 2), block, kollider, stelle, extra, minus };
 }
 
 function aussen(scene, statisch, W, D, dachY, block, kollider, luke) {
   // Satteldach – man kann darauf laufen (schräge Kollider)
-  const dachMat = mat('#B5523B', { r: 0.8 });
+  const dachMat = belag('dachziegel', null, null, { color: '#C4603F' });
   const hoch = 2.2, ueber = 0.5, dick = 0.15;
   const schraeg = Math.hypot(D / 2 + ueber, hoch), winkel = Math.atan2(hoch, D / 2 + ueber);
   const cos = Math.cos(winkel), sin = Math.sin(winkel);
@@ -275,7 +304,7 @@ function aussen(scene, statisch, W, D, dachY, block, kollider, luke) {
     if (x1 - x0 < 0.01 || u1 - u0 < 0.01) return;
     const lz = (u0 + u1) / 2 - schraeg / 2;                 // Mitte im Brett
     const cy = dachY + hoch / 2 - lz * sin, cz = D / 2 + s * (D / 4 + ueber / 2 + lz * cos);
-    const p = new T.Mesh(new T.BoxGeometry(x1 - x0, dick, u1 - u0), dachMat);
+    const p = new T.Mesh(meterUV(new T.BoxGeometry(x1 - x0, dick, u1 - u0), 0, (x0 + x1) / 2, 0, s * (u0 + u1) / 2), dachMat);
     p.position.set((x0 + x1) / 2, cy, cz); p.rotation.x = s * winkel;
     p.castShadow = p.receiveShadow = true; statisch.add(p);
     p.updateMatrixWorld();
@@ -291,13 +320,13 @@ function aussen(scene, statisch, W, D, dachY, block, kollider, luke) {
   }
   const giebel = new T.Shape([new T.Vector2(-D / 2, 0), new T.Vector2(D / 2, 0), new T.Vector2(0, hoch)]);
   for (const x of [0, W]) {
-    const m = new T.Mesh(new T.ExtrudeGeometry(giebel, { depth: 0.25, bevelEnabled: false }), mat('#E9DCC5'));
+    const m = new T.Mesh(meterUV(new T.ExtrudeGeometry(giebel, { depth: 0.25, bevelEnabled: false })), belag('fassade', null, null, { color: '#F3DDB4' }));
     m.rotation.y = Math.PI / 2; m.position.set(x - 0.125, dachY, D / 2);
     m.castShadow = m.receiveShadow = true; statisch.add(m);
   }
   if (!luke) return;
   // Lukenrahmen (Holz) – damit man nicht unters Dach kriecht. Deckel steht offen.
-  const holz = mat('#8B5A36', { r: 0.8 }), oben = dachH(luke.z0) + 0.04;
+  const holz = holzmat('#8B5A36'), oben = dachH(luke.z0) + 0.04;
   block(luke.x0 - 0.06, luke.x1 + 0.06, dachY, oben, luke.z0 - 0.06, luke.z0, holz);
   block(luke.x0 - 0.06, luke.x1 + 0.06, dachY, dachH(luke.z1) + 0.04, luke.z1, luke.z1 + 0.06, holz);
   block(luke.x0 - 0.06, luke.x0, dachY, oben, luke.z0, luke.z1, holz);
@@ -306,7 +335,7 @@ function aussen(scene, statisch, W, D, dachY, block, kollider, luke) {
   deckel.position.set((luke.x0 + luke.x1) / 2, oben + (luke.z1 - luke.z0) / 2 * 0.7, luke.z0 - 0.1); deckel.rotation.x = 1.2; statisch.add(deckel);
 
   // Schornstein + Katzen-Unterschlupf daneben (flaches Brett, kleines Dach, Kissen)
-  const stein = mat('#9A4A3A', { r: 0.9 }), sx = 12.6, sz = 5.9;
+  const stein = belag('ziegel'), sx = 12.6, sz = 5.9;
   block(sx - 0.35, sx + 0.35, dachH(sz + 0.35) - 0.3, dachY + hoch + 1.0, sz - 0.35, sz + 0.35, stein);
   block(sx - 0.42, sx + 0.42, dachY + hoch + 1.0, dachY + hoch + 1.12, sz - 0.42, sz + 0.42, mat('#6E3529'));
   const by = dachY + hoch + 0.05;                                  // Boden der Hütte (knapp über dem First)

@@ -3,8 +3,10 @@
 // durch einen Unterwasser-Tunnel im Pool kommt.
 // Einheiten: Meter. x → Osten, z → Süden. Das Haus steht bei x 0..14, z 0..10.
 import * as THREE from '../vendor/three.js';
-import { mat } from './modelle.js';
-import { textur } from './texturen.js';
+import { mat, holzmat } from './modelle.js';
+import { belag } from './texturen.js';
+import { meterUV } from './formen.js';
+import { laubkugel, laubMat, kernMat, wasserMat as machWasser, beckenMat } from './garten.js';
 import { verkleben } from './haus.js';
 
 const T = THREE;
@@ -48,20 +50,6 @@ function minus(rects, l) {
   return out;
 }
 
-// Pflastersteine für den Gehweg (selbst gemalt)
-let pflasterTex = null;
-function pflaster() {
-  if (pflasterTex) return pflasterTex;
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  g.fillStyle = '#9C9890'; g.fillRect(0, 0, 128, 128);
-  for (let y = 0; y < 4; y++) for (let x = -1; x < 4; x++) {
-    g.fillStyle = `hsl(35,6%,${66 + Math.random() * 8}%)`;
-    g.fillRect(x * 32 + (y % 2) * 16 + 1.5, y * 32 + 1.5, 29, 29);
-  }
-  pflasterTex = new T.CanvasTexture(c); pflasterTex.wrapS = pflasterTex.wrapT = T.RepeatWrapping; pflasterTex.colorSpace = T.SRGBColorSpace;
-  return pflasterTex;
-}
 // Schild mit Schrift (Restaurant)
 function schild(text, breite, hoehe, farbe, schrift) {
   const c = document.createElement('canvas'); c.width = 512; c.height = Math.round(512 * hoehe / breite);
@@ -87,10 +75,10 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
     if (!dicke) geo.rotateX(-Math.PI / 2);
     geo.translate((x0 + x1) / 2, y - dicke / 2, (z0 + z1) / 2);
     const pos = geo.attributes.position, uv = geo.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + pos.getY(i) * 0.3) / meter, -pos.getZ(i) / meter);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) + pos.getY(i), -pos.getZ(i));      // in Metern
     const m = new T.Mesh(geo, material); m.receiveShadow = true; g.add(m); return m;
   }
-  const texMat = (name, r = 0.9) => { const t = textur(name, 1, 1); t.repeat.set(1, 1); return new T.MeshStandardMaterial({ map: t, roughness: r }); };
+  const texMat = name => belag(name);
 
   // ---------- Boden: Wiese mit Löchern (Haus, Pool, Schacht) ----------
   const W = P.welt, pool = P.pool, sch = P.schacht;
@@ -109,7 +97,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
 
   // ---------- Straße ----------
   const S = P.strasse;
-  const asphalt = mat('#4A4D52', { r: 0.95 }), weiss = mat('#F4F4F0', { r: 0.6 });
+  const asphalt = belag('asphalt'), weiss = mat('#F4F4F0', { r: 0.6 });
   flaeche(S.x0, S.x1, S.z0, S.z1, 0.004, asphalt, 3);
   const mitteZ = (S.z0 + S.z1) / 2;
   for (let x = S.x0; x < S.x1; x += 3) {              // gestrichelte Mittellinie (nicht auf den Übergängen)
@@ -124,7 +112,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   kiste(P.ampel.x0 - 0.9, P.ampel.x0 - 0.6, 0.004, 0.013, mitteZ, S.z1 - 0.3, weiss, false);
   kiste(P.ampel.x1 + 0.6, P.ampel.x1 + 0.9, 0.004, 0.013, S.z0 + 0.3, mitteZ, weiss, false);
   // Gehwege (10 cm hoch, mit Bordstein)
-  const pfl = new T.MeshStandardMaterial({ map: pflaster(), roughness: 0.9 }), bord = mat('#B8B4AC', { r: 0.8 });
+  const pfl = belag('pflaster'), bord = mat('#B8B4AC', { r: 0.8 });
   for (const gw of [P.gehwegN, P.gehwegS]) {
     flaeche(S.x0, S.x1, gw.z0, gw.z1, 0.1, pfl, 1);
     bau.kollider((S.x0 + S.x1) / 2, 0.05, (gw.z0 + gw.z1) / 2, S.x1 - S.x0, 0.1, gw.z1 - gw.z0);
@@ -142,29 +130,33 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   }
 
   // ---------- Bäume, Büsche, Zaun ----------
+  const rindeMat = belag('rinde');
+  // Laub: innen eine dunkle Kugel, außen viele Blätter-Büschel
+  const krone = (x, y, z, r, farbe, sy = 1, dichte = 1) => {
+    const i = new T.Mesh(new T.SphereGeometry(r * 0.72, 12, 9), kernMat); i.scale.y = sy; i.position.set(x, y, z); i.castShadow = true; g.add(i);
+    const l = new T.Mesh(laubkugel(r, sy, dichte), laubMat(farbe)); l.position.set(x, y, z); l.rotation.y = x * 3 + z; l.castShadow = true; g.add(l);
+  };
   const baum = (x, z, s = 1) => {
-    const st = new T.Mesh(new T.CylinderGeometry(0.15 * s, 0.22 * s, 2 * s, 8), mat('#7A5230')); st.position.set(x, s, z); st.castShadow = true; g.add(st);
+    const st = new T.Mesh(meterUV(new T.CylinderGeometry(0.14 * s, 0.24 * s, 2.4 * s, 14), 0), rindeMat); st.position.set(x, s, z); st.castShadow = true; g.add(st);
     bau.kollider(x, s, z, 0.35 * s, 2 * s, 0.35 * s);
     for (let i = 0; i < 4; i++) {
-      const k = new T.Mesh(new T.SphereGeometry((1.1 - i * 0.12) * s, 12, 10), mat(i % 2 ? '#4FA34A' : '#3E8E3E'));
-      k.position.set(x + Math.cos(i * 1.7) * 0.5 * s, (2.2 + i * 0.35) * s, z + Math.sin(i * 1.7) * 0.5 * s); k.castShadow = true; g.add(k);
+      krone(x + Math.cos(i * 1.7) * 0.55 * s, (2.2 + i * 0.35) * s, z + Math.sin(i * 1.7) * 0.55 * s, (1.1 - i * 0.12) * s, i % 2 ? '#B9DB7E' : '#8FC25E');
     }
   };
   for (const [x, z, s] of [[-4, 13, 1.3], [19, 12, 1.1], [-5, -3, 1.0], [18, -3.5, 1.4], [16, 25, 1.2], [-5, 26, 1.1], [-12, -12.5 + 20, 1.2],
     [-20, 5, 1.4], [35, 4, 1.2], [44, -2, 1.0], [-28, -2, 1.3], [32, -26, 1.2], [-8, -27, 1.1], [13, -27, 1.0], [-30, -27, 1.3], [45, -27, 1.4], [30, 18, 1.3], [-20, 22, 1.2]])
     if (!fremd.some(l => x > l.x0 - 2 && x < l.x1 + 2 && z > l.z0 - 2 && z < l.z1 + 2)) baum(x, z, s);
-  const busch = mat('#5DB04F');
   for (const [x, z] of [[1.5, -5.2], [3.5, -5.2], [10.5, -5.2], [12.5, -5.3], [-1.2, 6], [15.5, 6], [20.5, 20], [-6.5, 18]]) {
-    const b = new T.Mesh(new T.SphereGeometry(0.5, 12, 10), busch); b.scale.y = 0.7; b.position.set(x, 0.3, z); b.castShadow = true; g.add(b);
+    krone(x, 0.32, z, 0.52, '#A6D070', 0.75, 1.5);
   }
   // Büsche vor dem geheimen Loch ins Spielzimmer (man kann durchlaufen)
   for (const [x, z, s] of [[0.45, 25.05, 0.9], [0.4, 25.95, 0.95], [-0.1, 25.5, 0.8]]) {
-    const b = new T.Mesh(new T.SphereGeometry(0.55 * s, 12, 10), busch); b.scale.y = 0.75; b.position.set(x, 0.32 * s, z); b.castShadow = true; g.add(b);
+    krone(x, 0.32 * s, z, 0.57 * s, '#A6D070', 0.75, 1.5);
   }
 
   // ---------- Kellerschacht: Geheimgang vom Keller in den Garten ----------
   // Ein tiefes Loch neben dem Haus. Unten die Katzenklappe in den Keller, an den Wänden Bretter zum Hochhüpfen.
-  const beton = mat('#A8A39A', { r: 0.95 }), brett = mat('#E8A85C');
+  const beton = belag('naturstein'), brett = holzmat('#E8A85C');
   kiste(KS.x0 - ksW, KS.x0, KS.tief, 0, 10.125, KS.z1 + ksW, beton);
   kiste(KS.x1, KS.x1 + ksW, KS.tief, 0, 10.125, KS.z1 + ksW, beton);
   kiste(KS.x0, KS.x1, KS.tief, 0, KS.z1, KS.z1 + ksW, beton);
@@ -176,8 +168,8 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   // Dicker Stamm, Höhle nach Osten (dort ist ein Versteck), Baumpilze als Stufen bis hoch in die Krone.
   const KB = P.kletterbaum, bx = KB.x, bz = KB.z, rr = 0.45, hoehleU = 1.3, hoehleO = 1.85;
   {
-    const rinde = mat('#7A5230', { r: 0.95 }), dunkel = mat('#2E1E10', { r: 1 });
-    const zylT = (r1, r2, y0, y1, m, opts) => { const me = new T.Mesh(new T.CylinderGeometry(r1, r2, y1 - y0, 16, 1, ...(opts || [])), m); me.position.set(bx, (y0 + y1) / 2, bz); me.castShadow = me.receiveShadow = true; g.add(me); return me; };
+    const rinde = rindeMat, dunkel = mat('#2E1E10', { r: 1 });
+    const zylT = (r1, r2, y0, y1, m, opts) => { const me = new T.Mesh(meterUV(new T.CylinderGeometry(r1, r2, y1 - y0, 24, 1, ...(opts || [])), 0, 0, y0), m); me.position.set(bx, (y0 + y1) / 2, bz); me.castShadow = me.receiveShadow = true; g.add(me); return me; };
     zylT(rr, rr * 1.3, 0, hoehleU, rinde);
     zylT(rr * 0.8, rr, hoehleO, 3.6, rinde);
     // Ring um die Höhle – vorne (Osten = +x) offen. In three.js zeigt Winkel π/2 nach +x.
@@ -189,8 +181,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
     const deckel = new T.Mesh(new T.CylinderGeometry(rr * 0.9, rr * 0.9, 0.02, 16), dunkel); deckel.position.set(bx, hoehleO - 0.01, bz); g.add(deckel);
     // Krone
     for (let i = 0; i < 5; i++) {
-      const k = new T.Mesh(new T.SphereGeometry(1.5 - i * 0.12, 14, 10), mat(i % 2 ? '#4FA34A' : '#3E8E3E'));
-      k.position.set(bx + Math.cos(i * 1.3) * 0.7, 4.1 + i * 0.3, bz + Math.sin(i * 1.3) * 0.7); k.castShadow = true; g.add(k);
+      krone(bx + Math.cos(i * 1.3) * 0.7, 4.1 + i * 0.3, bz + Math.sin(i * 1.3) * 0.7, 1.5 - i * 0.12, i % 2 ? '#B9DB7E' : '#8FC25E');
     }
     // Ast nach Osten (Ausguck)
     const ast = new T.Mesh(new T.CylinderGeometry(0.09, 0.13, 1.6, 8), rinde); ast.rotation.z = Math.PI / 2; ast.position.set(bx + 1.1, 3.35, bz); ast.castShadow = true; g.add(ast);
@@ -211,10 +202,12 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
     bau.kollider(bx + dx, y - 0.04, bz + dz, dx ? 0.38 : 0.44, 0.08, dz ? 0.38 : 0.44);
   }
 
-  const zaun = mat('#F4F1EA'), Gt = P.garten;
+  const zaun = mat('#FBF8F0', { r: 0.55 }), Gt = P.garten;
+  // Latte mit Spitze
+  const zaunLatte = (() => { const s = new T.Shape([[-0.045, -0.4], [0.045, -0.4], [0.045, 0.34], [0, 0.42], [-0.045, 0.34]].map(q => new T.Vector2(...q))); return meterUV(new T.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1 }).translate(0, 0, -0.015), 1); })();
   const zaunStueck = (ax, az, bx, bz) => {          // Latten + Querbalken + unsichtbare Wand (die Katze kann drüberspringen)
-    const l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 0.5);
-    for (let i = 0; i <= n; i++) { const t = i / n, p = new T.Mesh(new T.BoxGeometry(0.08, 0.8, 0.08), zaun); p.position.set(ax + (bx - ax) * t, 0.4, az + (bz - az) * t); p.castShadow = true; g.add(p); }
+    const l = Math.hypot(bx - ax, bz - az), n = Math.round(l / 0.16);
+    for (let i = 0; i <= n; i++) { const t = i / n, p = new T.Mesh(zaunLatte, zaun); p.position.set(ax + (bx - ax) * t, 0.4, az + (bz - az) * t); if (Math.abs(bz - az) > Math.abs(bx - ax)) p.rotation.y = Math.PI / 2; p.castShadow = true; g.add(p); }
     for (const y of [0.25, 0.6]) { const q = new T.Mesh(new T.BoxGeometry(Math.abs(bx - ax) + 0.04, 0.06, Math.abs(bz - az) + 0.04), zaun); q.position.set((ax + bx) / 2, y, (az + bz) / 2); g.add(q); }
     bau.kollider((ax + bx) / 2, 0.4, (az + bz) / 2, Math.abs(bx - ax) + 0.08, 0.8, Math.abs(bz - az) + 0.08);
   };
@@ -227,7 +220,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   const lampen = [];
   function gebaeude(d, wand, dach, boden) {
     const t = 0.2, front = d.z1;                      // Vorderseite mit Tür zeigt zur Straße (+z)
-    const wm = mat(wand, { r: 0.9 }), innen = mat('#F7F0E3', { r: 0.9 });
+    const wm = belag('fassade', null, null, { color: wand }), innen = belag('putz', null, null, { color: '#F7F0E3' });
     // Boden innen
     flaeche(d.x0 + t, d.x1 - t, d.z0 + t, d.z1 - t, 0.012, texMat(boden, 0.5), boden === 'holz' ? 1.6 : 1.2);
     const hoch = d.h, tb = 1.4, th = 2.2;
@@ -257,16 +250,16 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
     }
     // Decke + Dach
     kiste(d.x0, d.x1, hoch, hoch + 0.2, d.z0, d.z1, mat('#F6F3EE', { r: 0.95 }));
-    const dm = mat(dach, { r: 0.8 }), dh = 1.6, ueber = 0.4, tiefe = d.z1 - d.z0;
+    const dm = belag('dachziegel', null, null, { color: dach }), dh = 1.6, ueber = 0.4, tiefe = d.z1 - d.z0;
     const schraeg = Math.hypot(tiefe / 2 + ueber, dh);
     for (const s of [-1, 1]) {
-      const p = new T.Mesh(new T.BoxGeometry(d.x1 - d.x0 + 2 * ueber, 0.15, schraeg), dm);
+      const p = new T.Mesh(meterUV(new T.BoxGeometry(d.x1 - d.x0 + 2 * ueber, 0.15, schraeg), 0), dm);
       p.position.set((d.x0 + d.x1) / 2, hoch + 0.2 + dh / 2, (d.z0 + d.z1) / 2 + s * (tiefe / 4 + ueber / 2));
       p.rotation.x = s * Math.atan2(dh, tiefe / 2 + ueber); p.castShadow = true; g.add(p);
     }
     const giebel = new T.Shape([new T.Vector2(-tiefe / 2, 0), new T.Vector2(tiefe / 2, 0), new T.Vector2(0, dh)]);
     for (const x of [d.x0, d.x1]) {
-      const m = new T.Mesh(new T.ExtrudeGeometry(giebel, { depth: 0.2, bevelEnabled: false }), wm);
+      const m = new T.Mesh(meterUV(new T.ExtrudeGeometry(giebel, { depth: 0.2, bevelEnabled: false })), wm);
       m.rotation.y = Math.PI / 2; m.position.set(x - 0.1, hoch + 0.2, (d.z0 + d.z1) / 2); m.castShadow = true; g.add(m);
     }
     const l = new T.PointLight('#FFE2B8', 5, Math.max(d.x1 - d.x0, tiefe) * 0.9, 1.4);
@@ -278,7 +271,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   const raeume = [];
   function innenwand(a, b, hoch, farbe, oe = []) {
     const t = 0.2, langX = a[1] === b[1], quer = langX ? a[1] : a[0], s0 = langX ? Math.min(a[0], b[0]) : Math.min(a[1], b[1]);
-    const len = Math.abs(langX ? b[0] - a[0] : b[1] - a[1]), wm = mat(farbe, { r: 0.92 });
+    const len = Math.abs(langX ? b[0] - a[0] : b[1] - a[1]), wm = mat(farbe, { r: 0.92, t: 'putz' });
     const stueck = (u0, u1, y0, y1) => { if (u1 - u0 < 0.01) return;
       langX ? kiste(s0 + u0, s0 + u1, y0, y1, quer - t / 2, quer + t / 2, wm) : kiste(quer - t / 2, quer + t / 2, y0, y1, s0 + u0, s0 + u1, wm); };
     let u = 0;
@@ -393,7 +386,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   const schirm = new T.Mesh(new T.ConeGeometry(1.4, 0.5, 8), mat('#F39C12', { r: 0.8 })); schirm.position.set(8.6, 2.4, 11.8); schirm.castShadow = true; g.add(schirm);
   const stange = new T.Mesh(new T.CylinderGeometry(0.03, 0.03, 2.3), mat('#EEE')); stange.position.set(8.6, 1.2, 11.8); g.add(stange);
   // Pool: Wände, Boden, Rand, Tunnel-Loch in der Südwand
-  const fl = mat('#7DD3EE', { r: 0.35 }), rand = mat('#E9E4DA', { r: 0.7 }), w = pool.wand, B = pool.boden, Tu = P.tunnel;
+  const fl = beckenMat(), rand = mat('#E9E4DA', { r: 0.7 }), w = pool.wand, B = pool.boden, Tu = P.tunnel;
   kiste(pool.x0, pool.x1, B - 0.2, B, pool.z0, pool.z1, fl);                                  // Boden
   kiste(pool.x0, pool.x0 + w, B, 0, pool.z0, pool.z1, fl); kiste(pool.x1 - w, pool.x1, B, 0, pool.z0, pool.z1, fl);
   kiste(pool.x0 + w, pool.x1 - w, B, 0, pool.z0, pool.z0 + w, fl);
@@ -404,7 +397,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   // Leiter (Deko)
   for (const dx of [-0.2, 0.2]) { const st = new T.Mesh(new T.TorusGeometry(0.25, 0.025, 6, 12, Math.PI), mat('#D8D8D8', { m: 0.8, r: 0.3 })); st.position.set(8.0 + dx, 0.0, pool.z0 + 0.25); st.rotation.y = Math.PI / 2; g.add(st); }
   // Tunnel unter dem Rasen (dunkel, geheimnisvoll) + Schacht nach oben
-  const stein = mat('#4E6E7A', { r: 0.8 });
+  const stein = belag('naturstein', null, null, { color: '#7FA3B0' });
   kiste(Tu.x0, Tu.x1, Tu.y0 - 0.2, Tu.y0, Tu.z0, Tu.z1, stein); kiste(Tu.x0, Tu.x1, Tu.y1, Tu.y1 + 0.2, Tu.z0, Tu.z1, stein);
   kiste(Tu.x0 - 0.2, Tu.x0, Tu.y0, Tu.y1, Tu.z0, Tu.z1, stein); kiste(Tu.x1, Tu.x1 + 0.2, Tu.y0, Tu.y1, Tu.z0, Tu.z1, stein);
   kiste(sch.x0, sch.x1, B - 0.2, B, sch.z0, sch.z1, stein);
@@ -414,11 +407,11 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   // Leuchtsteine im Tunnel, damit man den Weg findet
   for (let z = Tu.z0 + 0.6; z < Tu.z1; z += 1.1) { const l = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), mat('#9FFFE0', { e: 0x7FFFD0, ei: 1.5 })); l.position.set(Tu.x0 + 0.05, Tu.y0 + 0.15, z); lose.add(l); }
   // Wasser
-  const wasserMat = new T.MeshStandardMaterial({ color: '#3FB6E8', transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.1, depthWrite: false, side: T.DoubleSide });
+  const wasserMat = machWasser();
   const flaecheW = (x0, x1, z0, z1, y) => { const m = new T.Mesh(new T.PlaneGeometry(x1 - x0, z1 - z0), wasserMat); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); lose.add(m); return m; };
   const pw = flaecheW(pool.x0 + w, pool.x1 - w, pool.z0 + w, pool.z1 - w, pool.wasser);
   flaecheW(sch.x0, sch.x1, sch.z0, sch.z1, pool.wasser);
-  anim.push(z => { pw.position.y = pool.wasser + Math.sin(z * 1.3) * 0.006; wasserMat.opacity = 0.5 + Math.sin(z * 0.9) * 0.04; });
+  anim.push(z => { pw.position.y = pool.wasser + Math.sin(z * 1.3) * 0.006; });
   // Wasser-Zonen (zum Schwimmen): flaeche = wo man Luft holt, luft:false = nur unter Wasser
   const wasser = [
     { name: 'Pool', x0: pool.x0 + w, x1: pool.x1 - w, z0: pool.z0 + w, z1: pool.z1 - w, y0: B, flaeche: pool.wasser },
@@ -427,7 +420,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   ];
 
   // Rutschen-Turm mit Treppe
-  const Tm = P.turm, holz = mat('#C98B4E', { r: 0.7 }), rot = mat('#E74C3C', { r: 0.5 });
+  const Tm = P.turm, holz = holzmat('#D09255', 0.6), rot = mat('#E74C3C', { r: 0.5 });
   kiste(Tm.x0, Tm.x1, Tm.h - 0.1, Tm.h, Tm.z0, Tm.z1, holz);
   for (const [x, z] of [[Tm.x0 + 0.06, Tm.z0 + 0.06], [Tm.x1 - 0.06, Tm.z0 + 0.06], [Tm.x0 + 0.06, Tm.z1 - 0.06], [Tm.x1 - 0.06, Tm.z1 - 0.06]])
     kiste(x - 0.06, x + 0.06, 0, Tm.h + 0.6, z - 0.06, z + 0.06, holz);
@@ -458,7 +451,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
 
   // ---------- Geheimes Spielzimmer (Gartenhaus ohne Tür!) ----------
   const Sz = P.spielzimmer, gw = 0.2, sh = Sz.h;
-  const huette = mat('#8DB36B', { r: 0.9 }), innenW = mat('#5B4A8C', { r: 0.9 });
+  const huette = mat('#A9CF86', { t: 'maserung', r: 0.7 }), innenW = mat('#5B4A8C', { r: 0.9, t: 'putz' });
   kiste(Sz.x0, Sz.x1, 0, sh, Sz.z0, Sz.z0 + gw, huette); kiste(Sz.x0, Sz.x1, 0, sh, Sz.z1 - gw, Sz.z1, huette);
   // Westwand mit kleinem Loch (42 cm hoch) – von draußen hinter den Büschen versteckt
   const BL = P.buschloch, lochH = 0.42;
@@ -475,7 +468,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   const parkett = texMat('holz', 0.6);
   for (const r of br) flaeche(r.x0, r.x1, r.z0, r.z1, 0.01, parkett, 1.6);
   for (const [x0, x1, z0, z1] of [[sch.x0 - 0.2, sch.x1 + 0.2, sch.z0 - 0.2, sch.z0], [sch.x0 - 0.2, sch.x1 + 0.2, sch.z1, sch.z1 + 0.2], [sch.x0 - 0.2, sch.x0, sch.z0, sch.z1], [sch.x1, sch.x1 + 0.2, sch.z0, sch.z1]])
-    kiste(x0, x1, -0.01, 0.06, z0, z1, mat('#7DD3EE', { r: 0.35 }), false);
+    kiste(x0, x1, -0.01, 0.06, z0, z1, beckenMat(), false);
   // Möbel: Fernseher auf dem Schrank, Konsole, Sofa, Teppich, Sitzsack
   const tvX = 7.2, tvZ = Sz.z0 + gw + 0.25;
   bau.stelle({ typ: 'tvschrank', x: tvX, z: tvZ, rot: 0 }, 0, -1, g);
@@ -550,6 +543,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   const drin = (p, r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1;
 
   return {
+    wiese: rects, grasfrei: [{ ...S, z0: P.gehwegS.z0, z1: P.gehwegN.z1 }, Te, { x0: P.tor.x0 + 0.1, x1: P.tor.x1 - 0.1, z0: Gt.z0, z1: 0 }, P.nachbar, P.restaurant, P.spielzimmer, { x0: pool.x0 - 0.3, x1: pool.x1 + 0.3, z0: pool.z0 - 0.3, z1: pool.z1 + 0.3 }],
     anim, lampen, wasser, imWasser, ort, raum, drin, kurve, tische,
     // Verstecke und Geheimgänge draußen (y = Boden in Metern)
     verstecke: [

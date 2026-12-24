@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.js';
 import { GLTFLoader } from '../vendor/three.js';
 import * as ton from './ton.js';
+import { hundeFell } from './fell.js';
 
 const T = THREE;
 const LAUF = 1.1, RENNEN = 3.4;
@@ -24,7 +25,7 @@ export class Hund {
       const s = 0.45 / gr.y; m.scale.setScalar(s);
       m.position.y = -box.min.y * s;
       m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-      this.wurzel.add(m);
+      this.wurzel.add(m); hundeFell(m, gr.y);
       this.mixer = new T.AnimationMixer(m);
       this.clips = {};
       for (const c of g.animations) this.clips[c.name] = this.mixer.clipAction(c);

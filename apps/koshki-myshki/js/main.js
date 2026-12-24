@@ -21,6 +21,9 @@ import { baueSiedlung, bodenLoecher } from './siedlung.js';
 import { Gluecksrad } from './gluecksrad.js';
 import { Garderobe } from './garderobe.js';
 import { Unfall } from './unfall.js';
+import { baueHimmel, baueUmgebung, baueStrahlen, Nachbild } from './bild.js';
+import { Gras, gartenZeit } from './garten.js';
+import { setzeSchichten } from './fell.js';
 
 const T = THREE, R = RAPIER;
 const $ = id => document.getElementById(id);
@@ -28,13 +31,13 @@ const status = t => { $('laden').textContent = t; };
 
 // ---------- Качество графики ----------
 const QUALI = {
-  schoen:  { name: 'Schön', pixel: 2,   schatten: 2048, weich: true,  aa: true },
-  mittel:  { name: 'Mittel',  pixel: 1.5, schatten: 1024, weich: false, aa: true },
-  schnell: { name: 'Schnell',  pixel: 1,   schatten: 0,    weich: false, aa: false },
+  schoen:  { name: 'Schön',   pixel: 2,   schatten: 2048, proben: 4, ecken: true,  fell: 14, gras: 18000 },
+  mittel:  { name: 'Mittel',  pixel: 1.5, schatten: 2048, proben: 4, ecken: true,  fell: 10, gras: 9000 },
+  schnell: { name: 'Schnell', pixel: 1,   schatten: 1024, proben: 0, ecken: false, fell: 7,  gras: 3500 },
 };
 let qName = null;
 try { qName = localStorage.getItem('km-qualitaet'); } catch {}
-if (!QUALI[qName]) qName = matchMedia('(pointer: coarse)').matches ? 'mittel' : 'schoen';
+if (!QUALI[qName]) qName = 'schoen';                      // wird es ruckelig, schaltet das Spiel selbst herunter (siehe fps)
 const Q = QUALI[qName];
 for (const b of document.querySelectorAll('[data-q]')) {
   b.classList.toggle('an', b.dataset.q === qName);
@@ -45,23 +48,25 @@ status('Lade Physik …');
 await R.init();
 status('Baue das Haus …');
 
-const renderer = new T.WebGLRenderer({ antialias: Q.aa, powerPreference: 'high-performance' });
+const renderer = new T.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, Q.pixel));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = T.SRGBColorSpace;
-renderer.toneMapping = T.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
-if (Q.schatten) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; }
+if (Q.schatten) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
 $('spiel').prepend(renderer.domElement);
 
 const scene = new T.Scene();
-scene.background = new T.Color('#9ED3F5');
-scene.fog = new T.Fog('#BFE3F7', 25, 70);
-const kamera = new T.PerspectiveCamera(72, innerWidth / innerHeight, 0.03, 150);
+const himmel = baueHimmel(scene), umgebung = baueUmgebung(renderer);
+scene.environment = umgebung.drinnen;
+scene.fog = new T.Fog('#C9E2F2', 22, 95);
+const nachbild = new Nachbild(renderer, { proben: Q.proben, ecken: Q.ecken });
+setzeSchichten(Q.fell);
+const kamera = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.03, 150);
 
 // Свет: небо + солнце (тени через окна!)
-scene.add(new T.HemisphereLight('#DDEEFF', '#E6D8C2', 0.85));
-const sonne = new T.DirectionalLight('#FFF1D6', 4.2);
+const himmelLicht = new T.HemisphereLight('#E8F0FF', '#D9B98C', 0.5);
+scene.add(himmelLicht);
+const sonne = new T.DirectionalLight('#FFE6BC', 5.2);
 scene.add(sonne, sonne.target);
 
 const world = new R.World({ x: 0, y: -9.81, z: 0 });
@@ -82,8 +87,11 @@ if (Q.schatten) {
   sonne.castShadow = true;
   sonne.shadow.mapSize.set(Q.schatten, Q.schatten);
   Object.assign(sonne.shadow.camera, { left: -14, right: 14, top: 13, bottom: -13, near: 1, far: 60 });
-  sonne.shadow.bias = -0.0004; sonne.shadow.normalBias = 0.03;
+  sonne.shadow.bias = -0.0003; sonne.shadow.normalBias = 0.025; sonne.shadow.radius = 1.6;
 }
+
+const strahlen = baueStrahlen(scene, bau.fenster);
+const gras = new Gras(scene, PLAN.welt, drauss.wiese, drauss.grasfrei, Q.gras);
 
 const startEtage = haus.etagen.find(e => e.id === haus.start.etage);
 const startPunkt = { x: haus.start.x, y: startEtage.y, z: haus.start.z };
@@ -792,20 +800,51 @@ function frame() {
   kellner.zeichne(dt);
   // Die Sonne wandert mit der Katze (damit es überall Schatten gibt)
   const kp = katze.pos;
-  sonne.position.set(kp.x - 11, kp.y + 13, kp.z + 15); sonne.target.position.set(kp.x, kp.y, kp.z);
+  // (in kleinen Schritten, sonst flimmern die Schattenränder)
+  const st = 28 / 2048 * 24, sx = Math.round(kp.x / st) * st, sy = Math.round(kp.y / st) * st, sz = Math.round(kp.z / st) * st;
+  sonne.position.set(sx - 11, sy + 13, sz + 15); sonne.target.position.set(sx, sy, sz);
   unterwasserBild();
   tropfen.schritt(dt, katze);
   sterneSchritt(dt);
   kameraSetzen(dt);
-  renderer.render(scene, kamera);
+  licht(dt);
+  himmel.schritt(zeit); gartenZeit.value = zeit;
+  strahlen.schritt(zeit, kamera, drinnen > 0.5, renderer.domElement.height / 390);
+  gras.schritt(kamera, katze.fuesse);
+  gras.halme.visible = gras.blumen.visible = drinnen < 0.5 || (kamera.position.y > 0 && kamera.position.y < 2.8);   // oben im Haus sieht man das Gras nicht: sparen
+  bildNr++; if (bildNr % 2 === 0 || dt > 0.03) renderer.shadowMap.needsUpdate = true;      // Schatten nur bei jedem zweiten Bild neu
+  nachbild.male(scene, kamera);
   fps(dt);
 }
 
-let fz = 0, fs = 0;
-function fps(dt) { fz++; fs += dt; if (fs > 1) { $('fps').textContent = Math.round(fz / fs) + ' fps'; fz = fs = 0; } }
+// Drinnen ist das Licht wärmer und dunkler als draußen – die Augen „gewöhnen“ sich langsam um
+let drinnen = 1, bildNr = 0;
+const imHaus = p => (p.x > 0 && p.x < 14 && p.z > 0 && p.z < 10 && p.y < 8) || !!drauss.raum(p) || !!sied.ort(p)?.raum;
+function licht(dt) {
+  const ziel = imHaus(kamera.position) ? 1 : 0;
+  drinnen += (ziel - drinnen) * Math.min(1, dt * 3);
+  scene.environment = drinnen > 0.5 ? umgebung.drinnen : umgebung.draussen;
+  scene.environmentIntensity = drinnen > 0.5 ? 0.4 : 0.75;
+  himmelLicht.intensity = 0.35 - drinnen * 0.1;
+  nachbild.mEnde.uniforms.uHell.value = 0.95 + drinnen * (kamera.position.y > 5.6 && kamera.position.y < 9 ? 0.95 : 0.5);   // auf dem Dachboden ist nur ein kleines Fenster
+}
+
+let fz = 0, fs = 0, langsam = 0, stufe = 0;
+function fps(dt) {
+  fz++; fs += dt; if (fs < 1) return;
+  const f = fz / fs; $('fps').textContent = Math.round(f) + ' fps'; fz = fs = 0;
+  // Ruckelt es länger? Dann Schritt für Schritt einfacher malen
+  langsam = laeuft && f < 40 && !document.hidden ? langsam + 1 : 0;
+  if (langsam >= 3 && stufe < 4) {
+    stufe++; langsam = 0;
+    if (stufe === 3) nachbild.ecken = false; else renderer.setPixelRatio(renderer.getPixelRatio() * 0.8);
+    if (stufe === 4) gras.halme.geometry.instanceCount *= 0.4;
+    nachbild.groesse();
+  }
+}
 
 addEventListener('resize', () => {
-  renderer.setSize(innerWidth, innerHeight);
+  renderer.setSize(innerWidth, innerHeight); nachbild.groesse();
   kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix();
 });
 
@@ -824,4 +863,4 @@ $('start').onclick = () => {
   if (unfall.aktiv('kh')) insKrankenhaus(true);      // noch im Krankenhaus (auch nach Neuladen)
 };
 // Für Tests im Browser
-window.__km = { unfall, insKrankenhaus, drauss, sied, raeder, verkehr, menschen, kellner, klotz, luft: () => luft, rutsch: () => rutsch, kinder, sauger, hunde, aufgaben, tragen, maeuse, angeln, gefangen, renderer, sonne, scene, katze, bewohner, netz, bau, world, kamera, setBlick: (y, p) => { blickYaw = y; blickPitch = p; }, setIch: v => { ichSicht = v; } };
+window.__km = { unfall, insKrankenhaus, drauss, sied, raeder, verkehr, menschen, kellner, klotz, luft: () => luft, rutsch: () => rutsch, kinder, sauger, hunde, aufgaben, tragen, maeuse, angeln, gefangen, nachbild, renderer, sonne, scene, katze, bewohner, netz, bau, world, kamera, setBlick: (y, p) => { blickYaw = y; blickPitch = p; }, setIch: v => { ichSicht = v; } };

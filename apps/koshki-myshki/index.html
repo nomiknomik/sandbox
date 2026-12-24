@@ -114,6 +114,8 @@
   .reihe button.an{background:#fff;color:#C2581B}
   .hilfe{font-size:14px;opacity:.9;line-height:1.6}
   .hilfe b{display:inline-block;min-width:1.6em;padding:0 5px;border-radius:5px;background:#0003}
+  /* Handy hochkant: Ort und Verletzung eine Zeile tiefer, sonst überlappt alles */
+  @media (orientation:portrait) and (max-width:600px){#ort{top:calc(54px + env(safe-area-inset-top))}#verletzt{top:calc(90px + env(safe-area-inset-top))}#oben{gap:6px;font-size:16px}#bGarderobe{left:10px;top:calc(52px + env(safe-area-inset-top))}}
 </style>
 </head>
 <body>
@@ -155,7 +157,7 @@
 
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '0.12.1';
+const APP_VERSION = '0.13.0';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;

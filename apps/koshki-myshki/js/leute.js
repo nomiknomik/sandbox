@@ -3,6 +3,7 @@
 // Grummel-Leute (dunkle Kleidung, böses Gesicht): komm ihnen nicht zu nah – „Kschh!“ und −❤️.
 import * as THREE from '../vendor/three.js';
 import { mat } from './modelle.js';
+import { kopf as baueKopf, arm as baueArm, bein, rumpf as knetRumpf, schnitt, setzeGrob } from './figur.js';
 import { PLAN } from './draussen.js';
 
 const T = THREE;
@@ -24,36 +25,28 @@ function blase(emoji) {
 
 // Ein Mensch aus Grundformen.  f = Farben/Extras
 export function baueMensch(f) {
+  setzeGrob(1.65);
   const wurzel = new T.Group(), koerper = new T.Group(); wurzel.add(koerper);
-  const haut = mat(f.haut, { r: 0.8 }), oben = mat(f.oben, { r: 0.85 }), unten = mat(f.unten, { r: 0.9 });
-  const add = (geo, m, x, y, z, eltern = koerper) => { const me = new T.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; eltern.add(me); return me; };
-  const beine = [-0.09, 0.09].map(x => {
-    const g = new T.Group(); g.position.set(x, 0.85, 0); koerper.add(g);
-    add(new T.CylinderGeometry(0.07, 0.06, 0.8, 10), unten, 0, -0.42, 0, g);
-    add(new T.SphereGeometry(0.07, 10, 8), mat(f.schuhe || '#3B2A20', { r: 0.6 }), 0, -0.83, 0.04, g).scale.set(1, 0.55, 1.6);
-    return g;
-  });
-  if (f.rock) add(new T.CylinderGeometry(0.17, 0.3, 0.55, 16), unten, 0, 0.72, 0);
+  const add = (geo, m, x, y, z, eltern = koerper) => { const me = new T.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = me.receiveShadow = true; eltern.add(me); return me; };
+  const beine = [-0.09, 0.09].map(x => { const g = bein(f.rock ? f.haut : f.unten, f.schuhe || '#5A3A2A', 0.85, f.rock ? 0.056 : 0.08, f.rock ? f.haut : null); g.position.set(x, 0.85, 0); koerper.add(g); return g; });
+  if (f.rock) koerper.add(knetRumpf('rock' + f.unten, () => [{ a: [0, 0.9, 0], b: [0, 0.55, 0], r: 0.165, r2: 0.25, f: f.unten },
+    ...Array.from({ length: 9 }, (_, i) => { const w = i / 9 * 6.283; return { a: [Math.sin(w) * 0.17, 0.8, Math.cos(w) * 0.17], b: [Math.sin(w) * 0.27, 0.42, Math.cos(w) * 0.27], r: 0.02, r2: 0.045, f: f.unten, weich: 0.04 }; }), schnitt(0.44)], null, 0.019));
   const rumpf = new T.Group(); rumpf.position.y = 0.9; koerper.add(rumpf);       // zum Bücken
-  add(new T.CylinderGeometry(0.19, 0.2, 0.6, 14), oben, 0, 0.3, 0, rumpf);
-  add(new T.SphereGeometry(0.19, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), oben, 0, 0.58, 0, rumpf).scale.set(1.05, 0.4, 0.85);
-  if (f.schuerze) add(new T.BoxGeometry(0.3, 0.55, 0.02), mat('#FFFFFF', { r: 0.8 }), 0, 0.12, 0.2, rumpf);
-  const kopf = new T.Group(); kopf.position.set(0, 0.78, 0); rumpf.add(kopf);
-  add(new T.SphereGeometry(0.13, 18, 14), haut, 0, 0, 0, kopf);
-  if (f.haar) add(new T.SphereGeometry(0.137, 16, 12, 0, Math.PI * 2, 0, Math.PI * (f.lang ? 0.7 : 0.5)), mat(f.haar, { r: 0.95 }), 0, 0.015, -0.01, kopf);
-  if (f.hut) { add(new T.CylinderGeometry(0.2, 0.2, 0.02, 16), mat(f.hut), 0, 0.1, 0, kopf); add(new T.CylinderGeometry(0.12, 0.13, 0.14, 16), mat(f.hut), 0, 0.17, 0, kopf); }
-  for (const x of [-0.045, 0.045]) {
-    add(new T.SphereGeometry(0.018, 8, 6), mat('#222'), x, 0.02, 0.118, kopf);
-    if (f.grummel) add(new T.BoxGeometry(0.05, 0.012, 0.01), mat('#3A2A1A'), x, 0.055, 0.122, kopf).rotation.z = x > 0 ? 0.4 : -0.4;   // böse Augenbrauen
-  }
-  add(new T.SphereGeometry(0.022, 8, 6), haut, 0, -0.01, 0.13, kopf);
-  const mund = add(new T.TorusGeometry(0.03, 0.007, 6, 12, Math.PI), mat('#8B3A3A'), 0, f.grummel ? -0.07 : -0.045, 0.118, kopf);
-  if (!f.grummel) mund.rotation.z = Math.PI;                                       // Lächeln (oder grimmig)
-  const arm = x => { const g = new T.Group(); g.position.set(x, 0.55, 0); rumpf.add(g);
-    add(new T.CylinderGeometry(0.05, 0.045, 0.55, 8), oben, 0, -0.27, 0, g); add(new T.SphereGeometry(0.05, 8, 6), haut, 0, -0.57, 0, g); return g; };
-  const armL = arm(-0.24), armR = arm(0.24);
+  const weiss = new T.Color('#FFFFFF'), dunkel = new T.Color(f.oben).multiplyScalar(0.6);
+  rumpf.add(knetRumpf('leute' + [f.oben, f.unten, !!f.schuerze, !!f.lang], () => [{ a: [0, 0.02, 0], r: [0.172, 0.12, 0.135], f: f.unten }, { a: [0, 0.24, 0.01], r: [0.168, 0.23, 0.13], f: f.oben, weich: 0.03 }, { a: [0, 0.39, f.lang ? 0.03 : 0.01], r: [0.172, 0.14, 0.13], f: f.oben, weich: 0.06 },
+    { a: [-0.13, 0.53, -0.01], b: [0.13, 0.53, -0.01], r: 0.065, f: f.oben, weich: 0.06 }], (x, y, z, c) => {
+    if (f.schuerze && z > 0 && Math.abs(x) < 0.13 && y < 0.36) c.copy(weiss);
+    else if (y > 0.05 && z > 0 && Math.abs(x) < 0.008) c.copy(dunkel);                // Knopfleiste
+    else if (y > 0.05 && y < 0.085) c.copy(dunkel);
+  }, 0.0155));
+  const kopf = new T.Group(); kopf.position.set(0, 0.76, 0); rumpf.add(kopf);
+  kopf.add(baueKopf({ haut: f.haut, haar: f.haar || '#4A3526', frisur: f.lang ? 'lang' : 'kurz', grummel: f.grummel, fein: 0.0105 }));
+  if (f.hut) { add(new T.LatheGeometry([[0, 0.1], [0.075, 0.1], [0.1, 0.085], [0.118, 0], [0.12, -0.03], [0.2, -0.04], [0.205, -0.032], [0.125, -0.02]].map(q => new T.Vector2(...q)), 32), mat(f.hut, { r: 0.9, zwei: 1 }), 0, 0.125, -0.015, kopf).material.side = T.DoubleSide; add(new T.TorusGeometry(0.121, 0.012, 8, 32).scale(1, 1, 1.6), mat('#2A211B'), 0, 0.105, -0.015, kopf).rotation.x = Math.PI / 2; }
+  const arm = x => { const g = new T.Group(); g.position.set(x, 0.52, 0); rumpf.add(g); const a = baueArm(f.haut, f.oben, 1.02); a.rotation.z = Math.sign(x) * 0.11; g.add(a); return g; };
+  const armL = arm(-0.19), armR = arm(0.19);
   if (f.tasche) { const t = add(new T.BoxGeometry(0.22, 0.18, 0.08), mat(f.tasche, { r: 0.6 }), 0, -0.68, 0, armR); t.userData.tasche = true; }
   if (f.tablett) { add(new T.CylinderGeometry(0.2, 0.2, 0.02, 16), mat('#C9CED3', { m: 0.7, r: 0.3 }), 0, -0.6, 0.1, armR); }
+  setzeGrob(1.12);
   const sprite = new T.Sprite(new T.SpriteMaterial({ map: blase('💕'), depthTest: false }));
   sprite.scale.set(0.4, 0.4, 1); sprite.position.y = 2.05; sprite.visible = false; sprite.renderOrder = 20; wurzel.add(sprite);
   return { wurzel, koerper, rumpf, beine, armL, armR, sprite };

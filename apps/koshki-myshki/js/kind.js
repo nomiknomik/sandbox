@@ -3,6 +3,7 @@
 // Wird die Katze gejagt und läuft zum Kind → es lenkt Oma/Opa ab („Guck mal, ein Eichhörnchen!“).
 import * as THREE from '../vendor/three.js';
 import { mat } from './modelle.js';
+import { kopf as baueKopf, arm as baueArm, bein, rumpf } from './figur.js';
 
 const T = THREE;
 const TEMPO = 1.3;
@@ -62,27 +63,17 @@ export class Kind {
 
 function baueKind() {
   const wurzel = new T.Group(), koerper = new T.Group(); wurzel.add(koerper);
-  const haut = mat('#F1C27D', { r: 0.8 }), shirt = mat('#F4C430', { r: 0.85 }), hose = mat('#3F6FB5', { r: 0.9 }), haar = mat('#7A4A24', { r: 0.95 });
-  const add = (geo, m, x, y, z, eltern = koerper) => { const me = new T.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; eltern.add(me); return me; };
-  const beine = [-0.07, 0.07].map(x => {
-    const g = new T.Group(); g.position.set(x, 0.5, 0); koerper.add(g);
-    add(new T.CylinderGeometry(0.055, 0.05, 0.45, 10), hose, 0, -0.24, 0, g);
-    add(new T.SphereGeometry(0.06, 10, 8), mat('#E74C3C', { r: 0.6 }), 0, -0.47, 0.03, g).scale.set(1, 0.6, 1.5);   // Turnschuhe
-    return g;
-  });
-  add(new T.CylinderGeometry(0.15, 0.16, 0.38, 14), shirt, 0, 0.7, 0);                   // Bauch
-  add(new T.SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), shirt, 0, 0.88, 0).scale.set(1, 0.4, 0.85);
-  add(new T.CircleGeometry(0.05, 5), mat('#E74C3C', { r: 0.6 }), 0, 0.76, 0.155);       // Stern auf dem T-Shirt
+  const HAUT = '#F3C69A', SHIRT = '#F4C430', HOSE = '#3F6FB5';
+  const beine = [-0.07, 0.07].map(x => { const g = bein(HOSE, '#E74C3C', 0.5, 0.062); g.position.set(x, 0.5, 0); koerper.add(g); return g; });
+  const R = new T.Color('#E74C3C'), W = new T.Color('#FFF8E6');
+  koerper.add(rumpf('kind', () => [{ a: [0, 0.53, 0], r: [0.13, 0.085, 0.105], f: HOSE }, { a: [0, 0.7, 0.008], r: [0.145, 0.17, 0.115], f: SHIRT, weich: 0.02 }, { a: [-0.085, 0.86, 0], b: [0.085, 0.86, 0], r: 0.055, f: SHIRT, weich: 0.05 }],
+    (x, y, z, c) => {
+      c.set(y > 0.575 ? SHIRT : HOSE);
+      if (z > 0) { const d = Math.hypot(x, y - 0.74), w = Math.atan2(x, y - 0.74) / 6.283 * 5; if (d < 0.032 + 0.034 * Math.abs(((w % 1) + 1.5) % 1 * 2 - 1)) c.copy(R); }        // Stern auf dem T-Shirt
+      if (y > 0.565 && y < 0.585) c.copy(W);
+    }, 0.013, [0.42, 0.95]));
   const kopf = new T.Group(); kopf.position.set(0, 1.05, 0); koerper.add(kopf);
-  add(new T.SphereGeometry(0.14, 18, 14), haut, 0, 0, 0, kopf);
-  add(new T.SphereGeometry(0.148, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), haar, 0, 0.01, -0.01, kopf);       // Haare
-  for (const x of [-0.05, 0.05]) {
-    add(new T.SphereGeometry(0.02, 8, 6), mat('#222'), x, 0.01, 0.128, kopf);
-    add(new T.SphereGeometry(0.007, 6, 4), mat('#fff'), x - 0.006, 0.018, 0.145, kopf);
-    add(new T.SphereGeometry(0.025, 8, 6), mat('#F29A9A', { r: 0.9 }), x * 1.7, -0.035, 0.11, kopf).scale.set(1, 0.7, 0.4);
-  }
-  add(new T.TorusGeometry(0.035, 0.008, 6, 12, Math.PI), mat('#8B3A3A'), 0, -0.045, 0.125, kopf).rotation.z = Math.PI;   // Lachen
-  const arm = x => { const g = new T.Group(); g.position.set(x, 0.86, 0); koerper.add(g);
-    add(new T.CylinderGeometry(0.04, 0.035, 0.36, 8), shirt, 0, -0.18, 0, g); add(new T.SphereGeometry(0.04, 8, 6), haut, 0, -0.38, 0, g); return g; };
-  return { wurzel, koerper, beine, armL: arm(-0.19), armR: arm(0.19) };
+  kopf.add(baueKopf({ haut: HAUT, haar: '#7A4A24', frisur: 'wuschel', kind: true }));
+  const arm = x => { const g = new T.Group(); g.position.set(x, 0.85, 0); koerper.add(g); const a = baueArm(HAUT, SHIRT, 0.72, true); a.rotation.z = Math.sign(x) * 0.16; g.add(a); return g; };
+  return { wurzel, koerper, beine, armL: arm(-0.135), armR: arm(0.135) };
 }

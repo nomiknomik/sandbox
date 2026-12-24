@@ -5,18 +5,32 @@
 // Статичный предмет:  { obj, boxen: [[x,y,z, ширина,высота,глубина], ...] }  (boxen = невидимые стенки для физики)
 // Подвижный предмет:  { obj, form: 'box'|'ball'|'zylinder', masse }      (obj стоит центром в 0,0,0)
 import * as THREE from '../vendor/three.js';
+import { meterUV, laengste } from './formen.js';
+import { bilder } from './texturen.js';
 
 const T = THREE;
 const mats = new Map();
 // Материал с кэшем: одинаковые цвета – один материал (так iPad рисует быстрее)
 export function mat(farbe, o = {}) {
   const key = farbe + JSON.stringify(o);
-  if (!mats.has(key)) mats.set(key, new T.MeshStandardMaterial({ color: farbe, roughness: o.r ?? 0.75, metalness: o.m ?? 0, transparent: !!o.op, opacity: o.op ?? 1, emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 1, depthWrite: o.op ? false : true, flatShading: !!o.flach }));
+  if (!mats.has(key)) mats.set(key, new T.MeshStandardMaterial({ color: farbe, roughness: o.r ?? 0.75, metalness: o.m ?? 0, transparent: !!o.op, opacity: o.op ?? 1, emissive: o.e ?? 0x000000, emissiveIntensity: o.ei ?? 1, depthWrite: o.op ? false : true, flatShading: !!o.flach, ...(o.t ? bilder(o.t) : {}) }));   // t = Muster (Holz, Stoff …), UV in Metern
   return mats.get(key);
 }
 
+// Braune Farben sind Holz: die bekommen eine Maserung. STOFFE bekommen ein Gewebe.
+const STOFFE = new Set(['#57A9B8', '#F2C14E', '#D9775F', '#C0504D', '#D9665F', '#9B59B6', '#C39BD3', '#F2A65A', '#FFF3E0', '#F4E1C1', '#E07A5F', '#8EC5FF', '#FFB3C7', '#FFE08A', '#D8C29A', '#C9B08A']);
+const hsl = {};
+export function musterFuer(farbe) {
+  if (STOFFE.has(farbe)) return 'stoff';
+  new T.Color(farbe).getHSL(hsl, T.SRGBColorSpace);
+  return hsl.h > 0.055 && hsl.h < 0.125 && hsl.s > 0.2 && hsl.s < 0.72 && hsl.l > 0.14 && hsl.l < 0.76 ? 'maserung' : null;
+}
+export function holzmat(farbe, r = 0.5) { return mat(farbe, { t: 'maserung', r }); }
+function schoen(farbe) { const t = musterFuer(farbe); return t ? mat(farbe, { t, r: t === 'stoff' ? 0.95 : 0.48 }) : mat(farbe, { r: 0.42 }); }
+
 function mesh(geo, m, x = 0, y = 0, z = 0, g) {
-  const me = new T.Mesh(geo, typeof m === 'string' ? mat(m) : m);
+  const me = new T.Mesh(geo, typeof m === 'string' ? schoen(m) : m);
+  if (me.material.normalMap && !geo.userData.meter) { meterUV(geo, 1); geo.userData.meter = true; }
   me.position.set(x, y, z);
   me.castShadow = true; me.receiveShadow = true;
   if (g) g.add(me);
@@ -25,16 +39,17 @@ function mesh(geo, m, x = 0, y = 0, z = 0, g) {
 // Скруглённая коробка. y = низ коробки (так удобнее ставить на пол)
 function kasten(g, w, h, d, farbe, x, y, z, { rund = 0.025, kollider = true, boxen } = {}) {
   const r = Math.min(rund, w / 2.2, h / 2.2, d / 2.2);
-  const geo = r > 0.004 ? new T.RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d);
+  const geo = r > 0.004 ? new T.RoundedBoxGeometry(w, h, d, 3, r) : new T.BoxGeometry(w, h, d);
+  meterUV(geo, laengste(w, h, d), x * 1.7, y, z * 1.3); geo.userData.meter = true;
   const me = mesh(geo, farbe, x, y + h / 2, z, g);
   if (kollider && boxen) boxen.push([x, y + h / 2, z, w, h, d]);
   return me;
 }
 function zyl(g, r1, r2, h, farbe, x, y, z, seg = 16) {
-  return mesh(new T.CylinderGeometry(r1, r2, h, seg), farbe, x, y + h / 2, z, g);
+  return mesh(new T.CylinderGeometry(r1, r2, h, Math.max(seg, r1 > 0.03 ? 24 : 8)), farbe, x, y + h / 2, z, g);
 }
 function kugel(g, r, farbe, x, y, z, sx = 1, sy = 1, sz = 1) {
-  const me = mesh(new T.SphereGeometry(r, 16, 12), farbe, x, y, z, g);
+  const me = mesh(new T.SphereGeometry(r, 24, 18), farbe, x, y, z, g);
   me.scale.set(sx, sy, sz);
   return me;
 }
@@ -44,6 +59,38 @@ function beine(g, w, d, h, farbe, dicke = 0.045, boxen) {
     zyl(g, dicke / 2, dicke / 2.4, h, farbe, x, 0, z, 8);
     if (boxen) boxen.push([x, h / 2, z, dicke, h, dicke]);
   }
+}
+
+// Teppichmuster: Rand, Ranken und ein Medaillon in der Mitte
+function teppichbild(farbe, w, d) {
+  const S = 256 / Math.max(1, Math.min(w, d)), c = document.createElement('canvas'); c.width = Math.round(w * S); c.height = Math.round(d * S); const g = c.getContext('2d'), W = c.width, H = c.height;
+  const f = new T.Color(farbe), t = (k, m = '#FFF1D8') => '#' + f.clone().lerp(new T.Color(m), k).getHexString(), hell = '#EBD9B4', dkl = '#' + f.clone().multiplyScalar(0.45).getHexString(), gold = '#D7A24C';
+  g.fillStyle = farbe; g.fillRect(0, 0, W, H);
+  const rahmen = (r, b, farb) => { g.strokeStyle = farb; g.lineWidth = b; g.strokeRect(r, r, W - 2 * r, H - 2 * r); };
+  rahmen(8, 16, dkl); rahmen(20, 4, hell); rahmen(38, 30, t(0.1)); rahmen(56, 4, gold); rahmen(62, 3, dkl);
+  const raute = (x, y, r, farb) => { g.fillStyle = farb; g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.fill(); };
+  const nx = Math.round((W - 76) / 28), ny = Math.round((H - 76) / 28);
+  for (let i = 0; i <= nx; i++) for (const y of [38, H - 38]) { const x = 38 + (W - 76) * i / nx; raute(x, y, 11, i % 2 ? hell : gold); raute(x, y, 5, dkl); }
+  for (let i = 1; i < ny; i++) for (const x of [38, W - 38]) { const y = 38 + (H - 76) * i / ny; raute(x, y, 11, i % 2 ? hell : gold); raute(x, y, 5, dkl); }
+  for (let y = 86, j = 0; y < H - 78; y += 34, j++) for (let x = 86 + (j % 2) * 17; x < W - 78; x += 34) { raute(x, y, 5, t(0.28)); }
+  g.save(); g.translate(W / 2, H / 2); const R = Math.min(W, H) * 0.27;
+  for (const [r, farb] of [[1, dkl], [0.93, hell], [0.84, farbe], [0.6, gold], [0.52, dkl], [0.3, hell], [0.18, farbe]]) { g.fillStyle = farb; g.beginPath(); for (let i = 0; i <= 96; i++) { const a = i / 96 * 6.283, q = R * r * (1 + 0.1 * Math.cos(a * 8)); g.lineTo(Math.cos(a) * q * (W > H * 1.2 ? 1.35 : 1), Math.sin(a) * q); } g.fill(); }
+  g.restore();
+  g.fillStyle = 'rgba(0,0,0,.09)'; for (let y = 0; y < H; y += 3) g.fillRect(0, y, W, 1); for (let x = 0; x < W; x += 4) g.fillRect(x, 0, 1, H);
+  const x = new T.CanvasTexture(c); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 8; return x;
+}
+// Stoffbahn mit weichen Falten (Vorhänge). Unten bei y = 0
+export function faltenstoff(breite, hoch, falten = 5, tief = 0.032) {
+  const geo = new T.PlaneGeometry(breite, hoch, falten * 8, 6).translate(0, hoch / 2, 0), p = geo.attributes.position, uv = geo.attributes.uv;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i) / hoch; uv.setXY(i, x * 1.6, p.getY(i)); p.setZ(i, Math.sin(x / breite * falten * 6.283 + Math.sin(y * 3) * 0.35) * tief * (1.15 - y * 0.45)); p.setX(i, x * (1 - 0.1 * Math.sin(y * 3.14))); }
+  geo.computeVertexNormals(); geo.userData.meter = true; return geo;
+}
+// Langes gebogenes Blatt für die Zimmerpflanze
+function blatt(g, i) {
+  const a = i * 2.4, lang = 0.42 + (i * 7 % 5) * 0.07, steil = 1.25 - (i % 4) * 0.22, geo = new T.PlaneGeometry(1, 1, 2, 9), p = geo.attributes.position, w = 0.075 + (i % 3) * 0.012;
+  for (let k = 0; k < p.count; k++) { const t = p.getY(k) + 0.5, s = p.getX(k) * 2, b = w * Math.pow(Math.sin(Math.PI * Math.min(1, t * 0.93 + 0.07)), 0.7) * (t > 0.99 ? 0 : 1), bg = steil - t * t * 1.5;
+    const r = 0.03 + lang * t * Math.cos(steil - t * 0.55), y = 0.31 + lang * (Math.sin(steil) * t * 1.5 - t * t * (1.9 - steil) * 0.75); p.setXYZ(k, s * b, y + Math.abs(s) * b * 0.35, r); }
+  geo.computeVertexNormals(); const m = mesh(geo, mat(['#3F8F45', '#57A84E', '#2F7A3E'][i % 3], { r: 0.45, zwei: 1 }), 0, 0, 0, g); m.material.side = T.DoubleSide; m.rotation.y = a;
 }
 
 // ---------- Мебель ----------
@@ -146,7 +193,8 @@ const BAU = {
     zyl(g, 0.17, 0.13, 0.32, '#C8693F', 0, 0, 0, 14); b.push([0, 0.16, 0, 0.32, 0.32, 0.32]);
     zyl(g, 0.15, 0.15, 0.02, '#4A3426', 0, 0.3, 0, 14);
     const gr = ['#3E9B4F', '#4DB360', '#2F8040'];
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 16; i++) blatt(g, i);
+    for (let i = 0; i < 0; i++) {
       const a = i * 0.9, r = 0.1 + (i % 3) * 0.05;
       kugel(g, 0.16 - (i % 3) * 0.02, gr[i % 3], Math.cos(a) * r, 0.55 + (i % 4) * 0.15, Math.sin(a) * r, 1, 1.3, 1);
     }
@@ -231,10 +279,7 @@ const BAU = {
   vorhang(g) {
     const B = 1.6, H = 2.55, farben = ['#C0504D', '#D9665F'];
     zyl(g, 0.018, 0.018, B + 0.2, '#7A4E2D', 0, H, 0, 8).rotation.z = Math.PI / 2;
-    for (const seite of [-1, 1]) for (let i = 0; i < 5; i++) {
-      const x = seite * (B / 2 - 0.36) + (i - 2) * 0.13;
-      kasten(g, 0.14, H - 0.04, 0.03, farben[i % 2], x, 0.02, (i % 2) * 0.05, { kollider: false, rund: 0.012 });
-    }
+    for (const seite of [-1, 1]) mesh(faltenstoff(0.66, H - 0.04), mat(farben[0], { t: 'stoff', r: 0.95, zwei: 1 }), seite * (B / 2 - 0.36), 0.02, 0.02, g).material.side = T.DoubleSide;
   },
   schreibtisch(g, b) {
     kasten(g, 1.2, 0.05, 0.6, '#F2F2F2', 0, 0.7, 0, { boxen: b });
@@ -300,10 +345,11 @@ const BAU = {
   },
   teppich(g, b, o) {
     const w = o.breite || 2, d = o.tiefe || 1.5;
-    const m = kasten(g, w, 0.012, d, o.farbe || '#8C3B3B', 0, 0.001, 0, { kollider: false, rund: 0 });
+    const farbe = o.farbe || '#8C3B3B', m = kasten(g, w, 0.016, d, mat(farbe, { t: 'stoff', r: 1 }), 0, 0.001, 0, { kollider: false, rund: 0 });
     m.castShadow = false;
-    const r = kasten(g, w - 0.2, 0.004, d - 0.2, mat('#ffffff', { op: 0.18 }), 0, 0.013, 0, { kollider: false, rund: 0 });
-    r.castShadow = false;
+    // gewebtes Muster obendrauf + Fransen an den Enden
+    const bildF = new T.Mesh(new T.PlaneGeometry(w - 0.02, d - 0.02).rotateX(-Math.PI / 2).translate(0, 0.0185, 0), new T.MeshStandardMaterial({ map: teppichbild(farbe, w, d), roughness: 1 })); bildF.receiveShadow = true; g.add(bildF);
+    for (const s of [-1, 1]) for (let z = -d / 2 + 0.015; z < d / 2; z += 0.03) { const f = kasten(g, 0.055, 0.004, 0.012, '#EFE3C8', s * (w / 2 + 0.025), 0.001, z, { kollider: false, rund: 0 }); f.castShadow = false; }
   },
   napf(g) {
     zyl(g, 0.13, 0.1, 0.07, '#E74C3C', 0, 0, 0, 18);
@@ -459,6 +505,22 @@ const ECHT = {
   kinderbett: ['Bed_Single', () => ({ 0: '#F4F1EA', 1: '#5B8DEF', 4: '#5B8DEF' }), [0.2, 0.4]],
   badewanne: ['Bathroom_Bathtub'], waschbecken: ['Bathroom_Sink'], toilette: ['Bathroom_Toilet'], waschmaschine: ['Bathroom_WashingMachine'],
 };
+// Kanten bleiben Kanten, aber Rundungen werden glatt: Dreiecke an derselben Ecke teilen sich ihre Richtung,
+// wenn sie ungefähr in dieselbe Richtung schauen (weniger als 50°)
+export function glaetten(geo, grenze = 0.64) {
+  const p = geo.attributes.position, n = p.count, fl = new Float32Array(n), ecken = new Map(), a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
+  for (let i = 0; i < n; i += 3) {
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1).sub(a); c.fromBufferAttribute(p, i + 2).sub(a); b.cross(c); fl.set([b.x, b.y, b.z], i);
+    for (let k = 0; k < 3; k++) { const s = [p.getX(i + k), p.getY(i + k), p.getZ(i + k)].map(v => Math.round(v * 2000)).join(); if (!ecken.has(s)) ecken.set(s, []); ecken.get(s).push(i); }
+  }
+  const nor = new Float32Array(n * 3);
+  for (const [, l] of ecken) l.d = l.map(i => a.set(fl[i], fl[i + 1], fl[i + 2]).clone().normalize());
+  for (let i = 0; i < n; i++) {
+    const t = i - i % 3, s = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 2000)).join(), l = ecken.get(s), ich = l.d[l.indexOf(t)]; b.set(0, 0, 0);
+    l.forEach((j, k) => { if (l.d[k].dot(ich) > grenze) b.add(a.set(fl[j], fl[j + 1], fl[j + 2])); }); b.normalize(); nor.set([b.x, b.y, b.z], i * 3);
+  }
+  geo.setAttribute('normal', new T.BufferAttribute(nor, 3)); return geo;
+}
 let MOEBEL = null;
 export function setzeMoebel(daten) { MOEBEL = daten; }
 const echtGeo = new Map();
@@ -483,12 +545,13 @@ function echtesModell(g, [name, farbFn, knick], boxen, o) {
         if (i === 1 && knick) v = v < knick[0] ? v * knick[1] / knick[0] : knick[1] + (v - knick[0]) * (1 - knick[1]) / (1 - knick[0]);
         p[k + i] = lo[i] + v * gr[i];
       }
-      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p, 3)); geo.computeVertexNormals();
+      const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p, 3)); glaetten(geo); meterUV(geo, 0); geo.userData.meter = true;
       echtGeo.set(key, geo);
     }
     // eigene Farbe – oder die des Modells, etwas heller (die Modelle sind recht dunkel)
     const farbe = farben[n] || '#' + new T.Color(t.farbe).multiplyScalar(2).getHexString();
-    mesh(echtGeo.get(key), mat(farbe, { r: 0.75, flach: true }), 0, 0, 0, g);
+    const polster = !!farben[n];
+    mesh(echtGeo.get(key), polster ? mat(farbe, { r: 0.95, t: 'stoff' }) : schoen(farbe), 0, 0, 0, g);
   });
   return true;
 }

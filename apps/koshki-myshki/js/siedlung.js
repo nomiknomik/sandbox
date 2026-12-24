@@ -3,8 +3,10 @@
 // Geheimräume haben "geheim": true – hinein kommt man nur durch eine Katzenklappe.
 // Koordinaten in der Datei sind "lokal" (0,0 = Ecke des Hauses), hier wird x/z vom Haus dazugezählt.
 import * as THREE from '../vendor/three.js';
-import { mat } from './modelle.js';
-import { textur } from './texturen.js';
+import { mat, holzmat } from './modelle.js';
+import { belag } from './texturen.js';
+import { meterUV } from './formen.js';
+import { wasserMat as machWasser, beckenMat } from './garten.js';
 import { verkleben } from './haus.js';
 
 const T = THREE;
@@ -60,13 +62,13 @@ export function baueSiedlung(sd, scene, bau, wasserListe) {
   const lose = new T.Group(); scene.add(lose);      // Glas und Wasser (durchsichtig)
   const verstecke = [], gaenge = [], raeder = [], haeuser = vorbereiten(sd), balkone = [];
   const glasMat = new T.MeshStandardMaterial({ color: '#cfeaff', transparent: true, opacity: 0.16, roughness: 0.05, depthWrite: false });
-  const wasserMat = new T.MeshStandardMaterial({ color: '#3FB6E8', transparent: true, opacity: 0.55, roughness: 0.05, metalness: 0.1, depthWrite: false, side: T.DoubleSide });
-  const deckeMat = mat('#F6F3EE', { r: 0.95 }), fliese = mat('#7DD3EE', { r: 0.35 }), randMat = mat('#E9E4DA', { r: 0.7 });
+  const wasserMat = machWasser();
+  const deckeMat = mat('#F6F3EE', { r: 0.95 }), fliese = beckenMat(), randMat = mat('#E9E4DA', { r: 0.7 });
   const kiste = (x0, x1, y0, y1, z0, z1, m, fest = true) => bau.block(x0, x1, y0, y1, z0, z1, typeof m === 'string' ? mat(m) : m, { fest, ziel: g });
   const glas = (x0, x1, y0, y1, z0, z1) => { const m = bau.block(x0, x1, y0, y1, z0, z1, glasMat, { fest: true, ziel: lose }); if (m) m.castShadow = false; };
   const bodenMats = new Map();
   const bodenMat = name => {
-    if (!bodenMats.has(name)) bodenMats.set(name, new T.MeshStandardMaterial({ map: textur(name, 3, 3), roughness: name === 'fliesen' ? 0.35 : 0.8 }));
+    if (!bodenMats.has(name)) bodenMats.set(name, belag(name));
     return bodenMats.get(name);
   };
 
@@ -88,7 +90,7 @@ export function baueSiedlung(sd, scene, bau, wasserListe) {
   // Treppe (immer Richtung +x): Stufen zum Anschauen + glatte Rampe für die Katze
   function treppe(x0, x1, z0, z1, y, rise) {
     const L = x1 - x0, B = z1 - z0, n = Math.max(2, Math.round(rise / 0.18)), run = L / n;
-    const stufe = mat('#B98552', { r: 0.6 }), seite = mat('#F1ECE2');
+    const stufe = holzmat('#C48A54'), seite = mat('#F1ECE2');
     for (let i = 0; i < n; i++) {
       const h = (i + 1) * rise / n;
       kiste(x0 + i * run, x0 + (i + 1) * run, y + h - 0.04, y + h, z0, z1, stufe, false);
@@ -153,12 +155,12 @@ export function baueSiedlung(sd, scene, bau, wasserListe) {
 
   for (const h of haeuser) {
     const X = h.x, Z = h.z, W = h.w, D = h.d;
-    const fassade = mat(h.farbe || '#EAD9BC', { r: 0.95 });
+    const fassade = belag('fassade', null, null, { color: h.farbe || '#EAD9BC' });
     const L = (x, z) => [X + x, Z + z];
     const etagenOut = [];
     h.etagen.forEach((e, i) => {
       const y = e.y, hoch = e.h || 2.8, wh = hoch - DECKE, unten = h.etagen[i - 1];
-      const innen = mat(e.wand || '#F3E6CF', { r: 0.92 });
+      const innen = mat(e.wand || '#F3E6CF', { r: 0.92, t: 'putz' });
       // --- Boden (mit Löchern für Treppen und Pools) ---
       const loecher = [...(e.loecher || [])];
       if (unten?.treppe) loecher.push(unten.treppe);
@@ -231,16 +233,16 @@ export function baueSiedlung(sd, scene, bau, wasserListe) {
     if (!oben.offen) {
       kiste(X - AUSSEN / 2, X + W + AUSSEN / 2, dachY - DECKE, dachY, Z - AUSSEN / 2, Z + D + AUSSEN / 2, deckeMat);
       if (h.dach === 'sattel') {
-        const dm = mat(h.dachfarbe || '#B5523B', { r: 0.8 }), dh = 2.0, ueber = 0.4;
+        const dm = belag('dachziegel', null, null, { color: h.dachfarbe || '#B5523B' }), dh = 2.0, ueber = 0.4;
         const schraeg = Math.hypot(D / 2 + ueber, dh);
         for (const s of [-1, 1]) {
-          const p = new T.Mesh(new T.BoxGeometry(W + 2 * ueber, 0.15, schraeg), dm);
+          const p = new T.Mesh(meterUV(new T.BoxGeometry(W + 2 * ueber, 0.15, schraeg), 0), dm);
           p.position.set(X + W / 2, dachY + dh / 2, Z + D / 2 + s * (D / 4 + ueber / 2));
           p.rotation.x = s * Math.atan2(dh, D / 2 + ueber); p.castShadow = true; g.add(p);
         }
         const giebel = new T.Shape([new T.Vector2(-D / 2, 0), new T.Vector2(D / 2, 0), new T.Vector2(0, dh)]);
         for (const x of [X, X + W]) {
-          const m = new T.Mesh(new T.ExtrudeGeometry(giebel, { depth: 0.2, bevelEnabled: false }), fassade);
+          const m = new T.Mesh(meterUV(new T.ExtrudeGeometry(giebel, { depth: 0.2, bevelEnabled: false })), fassade);
           m.rotation.y = Math.PI / 2; m.position.set(x - 0.1, dachY, Z + D / 2); m.castShadow = true; g.add(m);
         }
       }

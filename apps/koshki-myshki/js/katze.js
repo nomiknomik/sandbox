@@ -1,6 +1,6 @@
 // Наша кошка: как она выглядит и как двигается.
 import * as THREE from '../vendor/three.js';
-import { mat } from './modelle.js';
+import { baueFellkatze, fellZeit } from './fell.js';
 
 const T = THREE;
 export const RADIUS = 0.13, HALB = 0.05;          // форма «капсула»: кошка 36 см высотой
@@ -26,7 +26,7 @@ export class Katze {
     this.pfoteZeit = 0; this.miauZeit = 0; this.luftZeit = 0;
     this.schub = { x: 0, z: 0 }; this.unverwundbar = 0;
     this.start = start;
-    this.modell = baueKatze();
+    this.modell = baueFellkatze();
     scene.add(this.modell.wurzel);
   }
 
@@ -126,83 +126,43 @@ export class Katze {
     // platt wie ein Pfannkuchen (vom Auto) – zum Glück nur kurz, wie im Zeichentrick
     if (this.platt > 0) { this.platt -= dt; md.wurzel.scale.set(1.5, 0.18, 1.3); }
     else md.wurzel.scale.set(1, 1, 1);
+    fellZeit.value = zeit;
     // beim Schwimmen: Körper etwas nach vorn geneigt, Beine paddeln
     md.koerper.rotation.x = this.wasser ? (this.unterWasser ? 0.35 : 0.15) : 0;
-    if (this.wasser) { md.beine.forEach((b, i) => b.rotation.x = Math.sin(zeit * 9 + i * 1.6) * 0.8); md.schwanz.forEach((s, i) => { s.rotation.y = Math.sin(zeit * 4 - i * 0.6) * 0.25; }); return; }
-    const lauf = Math.min(1, this.tempo / RENNEN);
+    if (this.wasser) {
+      md.beine.forEach((b, i) => { b.rotation.x = Math.sin(zeit * 9 + i * 1.6) * 0.8; md.unten[i].rotation.x = (i < 2 ? 0.5 : -0.4) + Math.sin(zeit * 9 + i * 1.6 + 1) * 0.4; });
+      md.schwanz.forEach((s, i) => { s.rotation.set(i ? 0.05 : -1.35, 0, Math.sin(zeit * 4 - i * 0.6) * 0.2); }); return;
+    }
+    const lauf = Math.min(1, this.tempo / RENNEN), geht = Math.min(1, this.tempo / 1.2);
     this.phase += dt * (4 + this.tempo * 4.2);
-    const sw = this.amBoden ? Math.sin(this.phase) * 0.75 * Math.min(1, this.tempo / 1.2) : 0;
+    // Beine: oben schwingen, unten knicken sie beim Vorholen ein (wie bei echten Katzen)
     md.beine.forEach((b, i) => {
-      const gegen = (i === 0 || i === 3) ? 1 : -1;
-      b.rotation.x = this.amBoden ? sw * gegen : (i < 2 ? -0.9 : 0.8);
+      const u = md.unten[i], vorn = i < 2;
+      if (this.amBoden) {
+        const w = this.phase + ((i === 0 || i === 3) ? 0 : Math.PI);
+        b.rotation.x = Math.sin(w) * 0.62 * geht;
+        const heben = Math.max(0, -Math.cos(w)) * geht;
+        u.rotation.x = vorn ? heben * 0.95 : heben * -0.55 + geht * 0.08;
+        if (vorn) b.rotation.x -= heben * 0.3;
+      } else { b.rotation.x = vorn ? -0.95 : 0.75; u.rotation.x = vorn ? 0.55 : 0.35; }
     });
-    md.koerper.position.y = this.amBoden ? Math.abs(Math.sin(this.phase)) * 0.012 * lauf : 0;
+    const atem = Math.sin(zeit * 2.4) * (1 - geht);
+    md.koerper.position.y = this.amBoden ? Math.abs(Math.sin(this.phase)) * 0.012 * lauf + atem * 0.0012 : 0;
+    md.koerper.rotation.x = this.amBoden ? Math.sin(this.phase * 2) * 0.025 * geht : Math.max(-0.35, Math.min(0.3, -this.vy * 0.05));
+    md.koerper.rotation.z = Math.sin(this.phase) * 0.03 * geht;
+    md.koerper.scale.set(1 + atem * 0.006, 1, 1);
     // Pfote heben
-    if (this.pfoteZeit > 0) { this.pfoteZeit -= dt; md.beine[0].rotation.x = -1.6 * Math.sin(Math.min(1, this.pfoteZeit / 0.35) * Math.PI); }
-    // Kopf beim Miauen
-    if (this.miauZeit > 0) { this.miauZeit -= dt; md.kopf.rotation.x = -0.35 * Math.sin(Math.min(1, this.miauZeit / 0.6) * Math.PI); md.maul.scale.y = 1 + 2 * Math.sin(Math.min(1, this.miauZeit / 0.6) * Math.PI); }
-    else { md.kopf.rotation.x = 0; md.maul.scale.y = 1; }
-    // Schwanz wedelt
-    md.schwanz.forEach((s, i) => { s.rotation.y = Math.sin(zeit * 2.2 - i * 0.5) * 0.18; s.rotation.x = -0.15 - lauf * 0.05; });
+    if (this.pfoteZeit > 0) { this.pfoteZeit -= dt; const h = Math.sin(Math.min(1, this.pfoteZeit / 0.35) * Math.PI); md.beine[0].rotation.x = -1.6 * h; md.unten[0].rotation.x = -0.2 * h; }
+    // Kopf beim Miauen, sonst schaut sie sich ein bisschen um
+    if (this.miauZeit > 0) { this.miauZeit -= dt; const h = Math.sin(Math.min(1, this.miauZeit / 0.6) * Math.PI); md.kopf.rotation.x = -0.35 * h; md.maul.scale.y = 1 + 2 * h; }
+    else { md.kopf.rotation.x = -md.koerper.rotation.x * 0.8 + geht * 0.05; md.maul.scale.y = 1; }
+    md.kopf.rotation.y = Math.sin(zeit * 0.55) * Math.sin(zeit * 0.23) * 0.45 * (1 - geht);
+    md.kopf.rotation.z = Math.sin(zeit * 0.4) * 0.06 * (1 - geht);
+    // Schwanz: in einem schönen S, die Spitze wedelt
+    const SX = [-0.95, 0.28, 0.32, 0.22, -0.05, -0.32, -0.42];
+    md.schwanz.forEach((s, i) => { s.rotation.set(SX[i] * (1 - lauf * 0.35) - (i === 0 ? lauf * 0.35 : 0) + Math.sin(zeit * 1.6 - i * 0.7) * 0.035 * i, 0, Math.sin(zeit * 2.1 - i * 0.55) * 0.05 * (i + 0.5)); });
     // Blinzeln
     const blink = (zeit % 4) < 0.12 ? 0.1 : 1;
     md.augen.forEach(a => a.scale.y = blink);
   }
-}
-
-function baueKatze() {
-  // eigene Materialien (nicht aus dem Cache), damit man das Fell umfärben kann (garderobe.js)
-  const fell = new T.MeshStandardMaterial({ color: '#E8913A', roughness: 0.85 }), hell = new T.MeshStandardMaterial({ color: '#FBE3C4', roughness: 0.9 }), dunkel = new T.MeshStandardMaterial({ color: '#B8641F', roughness: 0.85 });
-  const rosa = mat('#F59AB0', { r: 0.6 });
-  const wurzel = new T.Group();
-  const koerper = new T.Group(); wurzel.add(koerper);
-  const kugel = (r, m, x, y, z, sx = 1, sy = 1, sz = 1, eltern = koerper) => {
-    const k = new T.Mesh(new T.SphereGeometry(r, 18, 14), m);
-    k.position.set(x, y, z); k.scale.set(sx, sy, sz); k.castShadow = true; eltern.add(k); return k;
-  };
-  kugel(0.1, fell, 0, 0.2, 0, 1, 0.95, 2.0);
-  kugel(0.08, hell, 0, 0.17, 0.07, 0.95, 0.9, 1.5);
-  for (const z of [-0.08, 0, 0.08]) kugel(0.1, dunkel, 0, 0.205, z, 0.8, 0.98, 0.18);  // Streifen
-  // Kopf
-  const kopf = new T.Group(); kopf.position.set(0, 0.31, 0.2); koerper.add(kopf);
-  kugel(0.09, fell, 0, 0, 0, 1.12, 0.95, 1, kopf);
-  kugel(0.05, hell, 0, -0.03, 0.055, 1.4, 0.8, 0.9, kopf);
-  for (const s of [-1, 1]) {
-    const ohr = new T.Mesh(new T.ConeGeometry(0.038, 0.075, 4), fell);
-    ohr.position.set(s * 0.055, 0.075, -0.01); ohr.rotation.set(-0.1, 0.785, s * -0.25); ohr.castShadow = true; kopf.add(ohr);
-    const innen = new T.Mesh(new T.ConeGeometry(0.022, 0.05, 4), rosa);
-    innen.position.set(s * 0.055, 0.07, 0.004); innen.rotation.copy(ohr.rotation); kopf.add(innen);
-  }
-  const augen = [];
-  for (const s of [-1, 1]) {
-    kugel(0.024, mat('#7BC950', { r: 0.2 }), s * 0.038, 0.018, 0.07, 1, 1.1, 0.6, kopf);
-    augen.push(kugel(0.012, mat('#111', { r: 0.1 }), s * 0.038, 0.018, 0.084, 0.6, 1.5, 0.4, kopf));
-    kugel(0.005, mat('#fff', { r: 0.1 }), s * 0.034, 0.03, 0.088, 1, 1, 1, kopf);
-  }
-  kugel(0.011, rosa, 0, -0.008, 0.094, 1.3, 0.8, 0.8, kopf);
-  const maul = kugel(0.012, mat('#7A2E3B'), 0, -0.035, 0.088, 1.4, 0.3, 0.5, kopf);
-  const bart = mat('#ffffff');
-  for (const s of [-1, 1]) for (const k of [-1, 1]) {
-    const b = new T.Mesh(new T.CylinderGeometry(0.0015, 0.0015, 0.09, 3), bart);
-    b.position.set(s * 0.06, -0.02, 0.08); b.rotation.set(0, 0, Math.PI / 2 + k * 0.12); kopf.add(b);
-  }
-  // Beine: vorne links, vorne rechts, hinten links, hinten rechts
-  const beine = [];
-  for (const [x, z] of [[0.05, 0.12], [-0.05, 0.12], [0.05, -0.13], [-0.05, -0.13]]) {
-    const b = new T.Group(); b.position.set(x, 0.16, z); koerper.add(b);
-    const bein = new T.Mesh(new T.CylinderGeometry(0.024, 0.021, 0.15, 8), fell);
-    bein.position.y = -0.075; bein.castShadow = true; b.add(bein);
-    kugel(0.027, hell, 0, -0.15, 0.01, 1, 0.7, 1.25, b);
-    beine.push(b);
-  }
-  // Schwanz aus Gliedern
-  const schwanz = [];
-  let eltern = new T.Group(); eltern.position.set(0, 0.24, -0.19); koerper.add(eltern);
-  for (let i = 0; i < 7; i++) {
-    const g = new T.Group(); g.position.set(0, i === 0 ? 0 : 0.045, i === 0 ? 0 : -0.012); eltern.add(g);
-    kugel(0.026 - i * 0.002, i === 6 ? dunkel : (i % 2 ? dunkel : fell), 0, 0.02, 0, 1, 1.4, 1, g);
-    g.rotation.x = -0.2;
-    schwanz.push(g); eltern = g;
-  }
-  return { wurzel, koerper, kopf, beine, schwanz, augen, maul, stoff: { fell, hell, dunkel } };
 }

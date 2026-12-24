@@ -1,7 +1,8 @@
 // Жители дома. Пока одна: бабуля со сковородкой.
 // Состояния:  ruhe (занимается делами) → jagd (гонится) → schlag (замах сковородкой) → снова ruhe
 import * as THREE from '../vendor/three.js';
-import { mat } from './modelle.js';
+import { mat, holzmat } from './modelle.js';
+import { kopf as baueKopf, arm as baueArm, bein, rumpf, doppelt, schnitt, fussGelenk } from './figur.js';
 
 const T = THREE;
 const R_KAPS = 0.24, H_KAPS = 0.56, MITTE = R_KAPS + H_KAPS;   // рост ≈ 1,6 м
@@ -204,37 +205,38 @@ export class Babulya {
 
 function baueBabulya() {
   const wurzel = new T.Group(), koerper = new T.Group(); wurzel.add(koerper);
-  const haut = mat('#F2C6A0', { r: 0.8 }), kleid = mat('#7B4FA0', { r: 0.85 }), schuerze = mat('#FFF6E8', { r: 0.9 });
-  const add = (geo, m, x, y, z, eltern = koerper) => { const me = new T.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; eltern.add(me); return me; };
-  add(new T.CylinderGeometry(0.2, 0.34, 0.95, 18), kleid, 0, 0.55, 0);                    // Kleid
-  add(new T.CylinderGeometry(0.17, 0.2, 0.32, 16), kleid, 0, 1.17, 0);                    // Oberkörper
-  const s = add(new T.CylinderGeometry(0.16, 0.27, 0.7, 16, 1, true, -0.9, 1.8), schuerze, 0, 0.62, 0.012);
-  s.material.side = T.DoubleSide;
-  add(new T.SphereGeometry(0.2, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), kleid, 0, 1.3, 0).scale.set(1, 0.4, 0.85); // Schultern
-  for (let i = 0; i < 9; i++) add(new T.SphereGeometry(0.02, 6, 4), mat('#FFFFFF'), Math.cos(i * 2.4) * 0.27, 0.25 + (i % 3) * 0.2, Math.sin(i * 2.4) * 0.27 - 0.05).scale.set(1, 1, 0.4);
+  const HAUT = '#F2C6A0', KLEID = '#8A5BB5', SCH = '#FFF6E8';
+  const add = (geo, m, x, y, z, eltern = koerper) => { const me = new T.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = me.receiveShadow = true; eltern.add(me); return me; };
+  // Kleid mit Blümchen, davor die Schürze, um die Schultern ein Strickjäckchen
+  const S = new T.Color(SCH), R = new T.Color('#E2737F'), J = new T.Color('#D9A9C6'), P = new T.Color('#F6E7F4'), GELB = new T.Color('#EDB84A');
+  koerper.add(rumpf('oma', () => [
+    { a: [0, 0.92, 0], b: [0, 0.3, 0], r: 0.175, r2: 0.3, f: KLEID, flach: [1, 1, 1.12] }, { a: [0, 1.1, 0.0], r: [0.2, 0.25, 0.155], f: KLEID, weich: 0.08 },
+    { a: [0, 1.15, 0.07], r: [0.155, 0.095, 0.085], f: KLEID, weich: 0.06 }, { a: [-0.13, 1.28, -0.01], b: [0.13, 1.28, -0.01], r: 0.075, f: KLEID, weich: 0.06 },
+    ...Array.from({ length: 11 }, (_, i) => { const w = i / 11 * 6.283 + 0.28; return { a: [Math.sin(w) * 0.2, 0.75, Math.cos(w) * 0.18], b: [Math.sin(w) * 0.33, 0.15, Math.cos(w) * 0.29], r: 0.02, r2: 0.05, f: KLEID, weich: 0.045 }; }),
+    { a: [-0.035, 0.96, -0.2], b: [-0.1, 0.98, -0.215], r: 0.024, r2: 0.035, f: SCH, weich: 0.01 }, { a: [0.035, 0.96, -0.2], b: [0.1, 0.98, -0.215], r: 0.024, r2: 0.035, f: SCH, weich: 0.01 }, schnitt(0.17),
+  ], (x, y, z, c) => {
+    c.set(KLEID); const w = Math.atan2(x, z), rand = Math.abs(w) - (y < 0.93 ? 0.98 : 0.62), sch = z > 0 && rand < 0 && y > 0.3 && y < 1.2;
+    if (sch) { c.copy(S); if (rand > -0.09 || y < 0.34) c.copy(R).lerp(S, 0.45); if (y > 0.6 && y < 0.78 && Math.abs(Math.abs(x) - 0.1) < 0.055 && (y > 0.765 || y < 0.612 || Math.abs(Math.abs(Math.abs(x) - 0.1) - 0.05) < 0.007)) c.multiplyScalar(0.78); }
+    else if (Math.abs(y - 0.945) < 0.022) c.copy(S);
+    else if (y > 1.02 && Math.abs(w) > 0.62) { c.copy(J).multiplyScalar(0.93 + 0.1 * Math.sin(w * 60)); }
+    else { const gx = w * 0.28 / 0.075, gy = y / 0.075, r = Math.floor(gy), fx = (gx + (r % 2) * 0.5) % 1, d = Math.hypot(((fx + 1) % 1) - 0.5, gy - r - 0.5); if (d < 0.24) c.copy(d < 0.09 ? GELB : P); }
+  }, 0.019, [0.1, 1.4]));
+  add(new T.TorusGeometry(0.075, 0.017, 8, 28), mat(SCH, { r: 0.9 }), 0, 1.335, 0.0).rotation.x = Math.PI / 2 - 0.2;       // Kragen
   const kopf = new T.Group(); kopf.position.set(0, 1.47, 0.01); koerper.add(kopf);
-  add(new T.SphereGeometry(0.135, 18, 14), haut, 0, 0, 0, kopf);
-  add(new T.SphereGeometry(0.14, 16, 12), mat('#C9C9CF', { r: 0.95 }), 0, 0.04, -0.03, kopf).scale.set(1.02, 0.85, 1);   // Haare
-  add(new T.SphereGeometry(0.07, 12, 10), mat('#C9C9CF', { r: 0.95 }), 0, 0.12, -0.1, kopf);                         // Dutt
-  add(new T.SphereGeometry(0.025, 8, 6), haut, 0, -0.01, 0.135, kopf);                                              // Nase
-  for (const x of [-0.05, 0.05]) {
-    add(new T.TorusGeometry(0.033, 0.006, 6, 16), mat('#5A3A1A', { r: 0.4 }), x, 0.015, 0.125, kopf);              // Brille
-    add(new T.SphereGeometry(0.012, 8, 6), mat('#222'), x, 0.015, 0.123, kopf);
-    add(new T.SphereGeometry(0.025, 8, 6), mat('#F29A9A', { r: 0.9 }), x * 1.6, -0.035, 0.105, kopf).scale.set(1, 0.7, 0.4);
-  }
-  add(new T.TorusGeometry(0.03, 0.006, 6, 12, Math.PI), mat('#8B3A3A'), 0, -0.05, 0.12, kopf).rotation.z = Math.PI;
-  // Arme
-  const arm = (x) => { const g = new T.Group(); g.position.set(x, 1.3, 0); koerper.add(g);
-    add(new T.CylinderGeometry(0.05, 0.045, 0.5, 10), kleid, 0, -0.25, 0, g); add(new T.SphereGeometry(0.05, 10, 8), haut, 0, -0.52, 0, g); return g; };
-  const armL = arm(-0.24), armR = arm(0.24);
+  kopf.add(baueKopf({ haut: HAUT, haar: '#D4D4DC', frisur: 'dutt', alt: true }));
+  add(new T.SphereGeometry(0.008, 10, 8), mat('#F6EFE2', { r: 0.15 }), -0.12, -0.045, 0.0, kopf); add(new T.SphereGeometry(0.008, 10, 8), mat('#F6EFE2', { r: 0.15 }), 0.12, -0.045, 0.0, kopf);   // Perlen-Ohrringe
+  const gold = mat('#C9973E', { m: 0.9, r: 0.25 });
+  for (const x of [-0.044, 0.044]) { add(new T.TorusGeometry(0.034, 0.0034, 8, 28), gold, x, 0.014, 0.131, kopf); const bg = add(new T.CylinderGeometry(0.0025, 0.0025, 0.13, 6), gold, x * 2.45, 0.02, 0.066, kopf); bg.rotation.set(Math.PI / 2, 0, x > 0 ? 0.2 : -0.2); }
+  add(new T.CylinderGeometry(0.0032, 0.0032, 0.024, 6), gold, 0, 0.02, 0.137, kopf).rotation.z = Math.PI / 2;
+  const arm = x => { const g = new T.Group(); g.position.set(x, 1.27, 0); koerper.add(g); const a = baueArm(HAUT, '#D9A9C6', 0.96); a.rotation.z = Math.sign(x) * 0.12; g.add(a); return g; };
+  const armL = arm(-0.2), armR = arm(0.2);
   // Bratpfanne in der rechten Hand
-  const pfanne = new T.Group(); pfanne.position.set(0, -0.55, 0.05); armR.add(pfanne);
-  add(new T.CylinderGeometry(0.025, 0.025, 0.28, 8), mat('#5A3A1A'), 0, 0.0, 0.12, pfanne).rotation.x = Math.PI / 2;
-  const topf = add(new T.CylinderGeometry(0.17, 0.14, 0.05, 20), mat('#2B2B2B', { m: 0.6, r: 0.35 }), 0, 0, 0.42, pfanne);
+  const pfanne = new T.Group(); pfanne.position.set(0.065, -0.53, 0.05); armR.add(pfanne);
+  add(new T.CapsuleGeometry(0.017, 0.24, 6, 12), holzmat('#7A4A24'), 0, 0.0, 0.12, pfanne).rotation.x = Math.PI / 2;
+  const topf = add(new T.LatheGeometry([[0, -0.022], [0.13, -0.022], [0.145, -0.012], [0.172, 0.03], [0.178, 0.03], [0.15, -0.024], [0.135, -0.034], [0, -0.034]].map(q => new T.Vector2(...q)), 40), mat('#3A3A3E', { m: 0.85, r: 0.36, zwei: 1 }), 0, 0, 0.42, pfanne); topf.material.side = T.DoubleSide;
   topf.rotation.x = Math.PI / 2;
-  // Füße
-  const fuesse = [-0.1, 0.1].map(x => add(new T.SphereGeometry(0.07, 10, 8), mat('#3B2A20'), x, 0.04, 0.03, wurzel));
-  fuesse.forEach(f => f.scale.set(1, 0.6, 1.6));
+  // Beine mit Hausschuhen
+  const fuesse = [-0.1, 0.1].map(x => { const b = bein('#C9A58A', '#C2556B', 0.42, 0.05, HAUT); b.position.set(x, 0.42, 0); wurzel.add(b); return fussGelenk(b, 0.42); });
   const { wutAnzeige, wutBalken, ausruf } = anzeige(wurzel, add);
   return { wurzel, koerper, kopf, armL, armR, fuesse, wutAnzeige, wutBalken, ausruf };
 }
@@ -256,31 +258,29 @@ function anzeige(wurzel, add) {
 // Opa: Hemd, Hosenträger, Glatze mit Haarkranz, Schnurrbart – und eine zusammengerollte Zeitung
 function baueOpa() {
   const wurzel = new T.Group(), koerper = new T.Group(); wurzel.add(koerper);
-  const haut = mat('#EFC09A', { r: 0.8 }), hemd = mat('#6FA8DC', { r: 0.85 }), hose = mat('#5C4A3A', { r: 0.9 }), grau = mat('#E2E2E6', { r: 0.95 });
-  const add = (geo, m, x, y, z, eltern = koerper) => { const me = new T.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; eltern.add(me); return me; };
-  for (const x of [-0.1, 0.1]) add(new T.CylinderGeometry(0.075, 0.07, 0.8, 10), hose, x, 0.42, 0);               // Beine
-  add(new T.CylinderGeometry(0.21, 0.2, 0.25, 16), hose, 0, 0.88, 0);                                                 // Hüfte
-  add(new T.CylinderGeometry(0.19, 0.22, 0.5, 16), hemd, 0, 1.2, 0);                                                  // Bauch
-  for (const x of [-0.09, 0.09]) add(new T.BoxGeometry(0.035, 0.5, 0.02), mat('#C0392B'), x, 1.2, 0.2).rotation.x = -0.12;   // Hosenträger
-  add(new T.SphereGeometry(0.21, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), hemd, 0, 1.43, 0).scale.set(1, 0.4, 0.85);
+  const HAUT = '#EFC09A', HEMD = '#7FB2DE', HOSE = '#6B5644';
+  const add = (geo, m, x, y, z, eltern = koerper) => { const me = new T.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = me.receiveShadow = true; eltern.add(me); return me; };
+  const W = new T.Color('#F3F6FA'), B = new T.Color('#3F6FA8'), RT = new T.Color('#C0392B'), G = new T.Color('#4A3022');
+  koerper.add(rumpf('opa', () => [
+    { a: [0, 0.88, 0], r: [0.185, 0.13, 0.15], f: HOSE }, { a: [0, 1.13, 0.035], r: [0.21, 0.2, 0.19], f: HEMD, weich: 0.03 }, { a: [0, 1.3, 0], r: [0.195, 0.16, 0.135], f: HEMD, weich: 0.06 },
+    { a: [-0.14, 1.41, -0.01], b: [0.14, 1.41, -0.01], r: 0.072, f: HEMD, weich: 0.06 },
+  ], (x, y, z, c) => {
+    c.set(y > 0.965 ? HEMD : HOSE);
+    if (y > 0.985) { const w = Math.atan2(x, z) * 0.2, k = v => Math.abs(((v / 0.062) % 1 + 1) % 1 - 0.5) < 0.12; if (k(w)) c.lerp(W, 0.55); if (k(y)) c.lerp(B, 0.42); if (z > 0 && Math.abs(x) < 0.017) c.lerp(W, 0.5); }
+    else if (y > 0.945) c.copy(G);
+    if (y > 0.96 && Math.abs(Math.abs(x) - (z > 0 ? 0.1 : 0.1 - Math.max(0, 1.3 - y) * 0.25)) < 0.019) c.copy(RT);       // Hosenträger
+  }, 0.018, [0.72, 1.5]));
+  for (const y of [1.06, 1.16, 1.26, 1.36]) add(new T.SphereGeometry(0.0085, 10, 8), mat('#FBF7EC', { r: 0.3 }), 0, y, 0.035 + 0.19 * Math.sqrt(Math.max(0.1, 1 - ((y - 1.13) / 0.27) ** 2)), koerper).scale.z = 0.5;
+  add(new T.BoxGeometry(0.055, 0.04, 0.012), mat('#D8B04A', { m: 0.9, r: 0.3 }), 0, 0.965, 0.182);
+  add(new T.TorusGeometry(0.07, 0.018, 8, 28), mat('#8FBDE4', { r: 0.9 }), 0, 1.47, 0.005).rotation.x = Math.PI / 2 - 0.22;
   const kopf = new T.Group(); kopf.position.set(0, 1.6, 0.01); koerper.add(kopf);
-  add(new T.SphereGeometry(0.135, 18, 14), haut, 0, 0, 0, kopf);
-  add(new T.TorusGeometry(0.12, 0.035, 8, 20, Math.PI * 1.3), grau, 0, 0.0, -0.02, kopf).rotation.set(Math.PI / 2, 0, Math.PI * 0.85);   // Haarkranz
-  add(new T.SphereGeometry(0.028, 8, 6), haut, 0, -0.01, 0.135, kopf);                                               // Nase
-  add(new T.SphereGeometry(0.05, 10, 6), grau, 0, -0.045, 0.12, kopf).scale.set(1.5, 0.45, 0.6);                     // Schnurrbart
-  for (const x of [-0.05, 0.05]) {
-    add(new T.SphereGeometry(0.014, 8, 6), mat('#222'), x, 0.03, 0.122, kopf);
-    add(new T.BoxGeometry(0.05, 0.012, 0.01), grau, x, 0.065, 0.122, kopf);                                          // Augenbrauen
-    add(new T.SphereGeometry(0.03, 8, 6), haut, x * 2.6, 0, 0, kopf).scale.set(0.5, 1, 0.8);                           // Ohren
-  }
-  const arm = (x) => { const g = new T.Group(); g.position.set(x, 1.42, 0); koerper.add(g);
-    add(new T.CylinderGeometry(0.05, 0.045, 0.5, 10), hemd, 0, -0.25, 0, g); add(new T.SphereGeometry(0.05, 10, 8), haut, 0, -0.52, 0, g); return g; };
-  const armL = arm(-0.25), armR = arm(0.25);
+  kopf.add(baueKopf({ haut: HAUT, haar: '#E6E6EA', frisur: 'kranz', bart: '#EDEDF0', alt: true }));
+  const arm = x => { const g = new T.Group(); g.position.set(x, 1.4, 0); koerper.add(g); const a = baueArm(HAUT, HEMD, 1); a.rotation.z = Math.sign(x) * 0.13; g.add(a); return g; };
+  const armL = arm(-0.215), armR = arm(0.215);
   // Zeitung, zusammengerollt
-  const z = add(new T.CylinderGeometry(0.04, 0.04, 0.45, 10), mat('#F2EFE6', { r: 0.95 }), 0, -0.55, 0.18, armR); z.rotation.x = Math.PI / 2;
+  const z = add(new T.CylinderGeometry(0.04, 0.04, 0.45, 10), mat('#F2EFE6', { r: 0.95 }), 0.06, -0.54, 0.18, armR); z.rotation.x = Math.PI / 2;
   add(new T.CylinderGeometry(0.041, 0.041, 0.06, 10), mat('#333'), 0, 0, 0.1, z);
-  const fuesse = [-0.1, 0.1].map(x => add(new T.SphereGeometry(0.07, 10, 8), mat('#2B1E16'), x, 0.04, 0.03, wurzel));
-  fuesse.forEach(f => f.scale.set(1, 0.6, 1.6));
+  const fuesse = [-0.095, 0.095].map(x => { const b = bein(HOSE, '#6B4128', 0.86, 0.088); b.position.set(x, 0.86, 0); wurzel.add(b); return fussGelenk(b, 0.86); });
   const { wutAnzeige, wutBalken, ausruf } = anzeige(wurzel, add);
   return { wurzel, koerper, kopf, armL, armR, fuesse, wutAnzeige, wutBalken, ausruf };
 }
