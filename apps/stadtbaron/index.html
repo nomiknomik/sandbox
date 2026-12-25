@@ -264,6 +264,61 @@
   .w-summe .rot,.w-warn{color:#D33B3B}
   .w-warn{font-weight:800}
 
+  /* ---------- 3D-Stadt: Brett füllt den ganzen Bildschirm, Anzeigen liegen darüber ---------- */
+  #stadt{position:fixed;inset:0;width:100%;height:100%;display:none;touch-action:none;z-index:0}
+  .d3.stadt-an #stadt{display:block}
+  #tafel,#sicht{display:none}
+  .d3 #brett{display:none}
+  .d3 #s-spiel,.d3 #s-menue{background:none;pointer-events:none}
+  .d3 #s-spiel{padding:0;overflow:visible}
+  .d3 #s-spiel button,.d3 #s-menue button,.d3 #seite,.d3 #tafel{pointer-events:auto}
+  .d3 #spielflaeche{display:block}
+  .d3 #seite{position:fixed;z-index:4;top:calc(56px + env(safe-area-inset-top));left:8px;right:8px;width:auto;max-width:none;height:auto;overflow:visible;gap:4px}
+  .d3 #verlauf{display:none}
+  .d3 #spielerliste{grid-template-columns:repeat(var(--sp,2),minmax(0,1fr));gap:6px}
+  .d3 .sp .kopf{font-size:14px;gap:4px}
+  .d3 .sp{background:#fffffff2;color:#1B2A22;border-radius:14px;border-left:0;padding:6px 9px 7px 14px;box-shadow:0 3px 0 #0b3b5a2e,0 6px 16px #0b3b5a33}
+  .d3:not(.quer) .eng .nm{display:none}
+  .d3 .sp::before{content:'';position:absolute;left:5px;top:7px;bottom:7px;width:5px;border-radius:3px;background:var(--f)}
+  .d3 .sp.dran{box-shadow:0 0 0 3px var(--f),0 6px 16px #0b3b5a44}
+  .d3 .sp .karten{min-height:0;margin-top:3px}
+  .d3 .sp .karten span:not(.b){width:10px;height:13px;box-shadow:inset 0 0 0 1px #0002}
+  .d3 #spielerliste .klein{grid-column:1/-1;justify-self:center;background:#0b3b5a99;color:#fff;border-radius:20px;padding:2px 12px;font-size:13px}
+  .d3 #tafel{position:fixed;z-index:4;display:flex;flex-direction:column;align-items:center;gap:8px;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));
+         background:#fffffff2;color:#1B2A22;border-radius:24px;padding:10px 12px 14px;box-shadow:0 4px 0 #0b3b5a2e,0 10px 30px #0b3b5a4d;text-align:center;--text:#1B2A22;--muted:#5B6B62}
+  .d3 #tafel #wer{font-size:17px}
+  .d3 #tafel #wer .figur{width:32px;height:32px}
+  .d3 #tafel #info{font-size:16px;min-height:0;display:block}
+  .d3 #tafel #knoepfe{width:100%;gap:8px}
+  .d3 #tafel #knoepfe button{flex:1 1 auto;font-size:17px;padding:12px 14px;min-height:44px}
+  .d3 #tafel #knoepfe .voll{flex-basis:100%;font-size:21px;padding:14px}
+  .d3 #tafel #knoepfe button.info{position:absolute;top:8px;right:10px;padding:8px 12px}
+  .d3 #tafel button,.d3 #s-menue button{border-radius:16px;box-shadow:inset 0 -4px 0 #0003,inset 0 2px 0 #fff5}
+  .d3 #tafel button.zweit,.d3 #s-menue button.zweit{background:#EEF4F1;color:#1B2A22;box-shadow:inset 0 -4px 0 #0002,inset 0 0 0 1px #0001}
+  .d3 #tafel button:active,.d3 #s-menue button:active{transform:translateY(2px);box-shadow:inset 0 -1px 0 #0003}
+  .d3 #tafel #knoepfe .klein{color:#5B6B62}
+  .d3 #spielmenue{background:#fffffff2;color:#1B2A22;box-shadow:0 3px 0 #0b3b5a2e,0 6px 16px #0b3b5a33}
+  .d3 .im-spiel #sicht,.d3 #s-spiel.on #sicht{display:block;position:fixed;z-index:5;left:10px;top:calc(8px + env(safe-area-inset-top));padding:8px 12px;font-size:15px;border-radius:12px;background:#fffffff2;color:#1B2A22;box-shadow:0 3px 0 #0b3b5a2e,0 6px 16px #0b3b5a33}
+  .d3 #verbindung{color:#0b3b5a}
+  .d3.spielt #version{display:none}
+  .d3.spielt #ticket{display:none}
+  .d3 #s-menue{padding-top:calc(50px + env(safe-area-inset-top));padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+  .d3 #version{color:#fff}
+  .d3 #s-menue .menue{min-height:100%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr;align-content:end;gap:10px}
+  .d3 #s-menue h1{grid-column:1/-1;align-self:start}
+  .d3 #s-menue h1 small{display:inline-block;color:#fff;background:#0b3b5a99;border-radius:20px;padding:3px 14px}
+  .d3 #s-menue h1.logo{text-align:center}
+  .d3 #s-menue h1.logo img{filter:drop-shadow(0 5px 6px #0b3b5a66)}
+  .d3 #s-menue button{font-size:14px;padding:12px 8px 14px;line-height:1.2}
+  .d3 #m-weiter,.d3 #m-neu,.d3 #m-ton{grid-column:1/-1}
+  .d3 #s-menue #m-weiter,.d3 #s-menue #m-neu{font-size:20px;padding:15px 10px 18px}
+  .d3 #portal,.d3 #ticket{z-index:6}
+  .d3.im-menue #portal{background:#fffffff2;color:#1B2A22}
+  /* quer (iPad, Handy gedreht): Tafel und Spieler rechts */
+  .d3.quer #seite{left:auto;width:min(300px,34vw)}
+  .d3.quer #spielerliste{grid-template-columns:1fr}
+  .d3.quer #tafel{left:auto;width:min(300px,34vw)}
+
   canvas#qr{width:min(320px,80vw);height:auto;image-rendering:pixelated;background:#fff;border-radius:10px;padding:8px;align-self:center}
   #scanner{position:fixed;inset:0;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;z-index:30;gap:12px;color:#fff}
   #scanner.on{display:flex}
@@ -276,6 +331,8 @@
 <a id="portal" href="../../">🕹 Alle Spiele</a>
 <div id="version"></div>
 <button id="ticket" class="zweit" title="Wunsch oder Fehler aufschreiben">@</button>
+
+<canvas id="stadt"></canvas>
 
 <!-- Menü -->
 <section id="s-menue" class="screen on">
@@ -321,7 +378,9 @@
 <!-- Spiel -->
 <section id="s-spiel" class="screen">
   <button id="spielmenue">☰ Menü</button>
+  <button id="sicht">🗺 Ganze Stadt</button>
   <div id="verbindung"></div>
+  <div id="tafel"></div>
   <div id="spielflaeche">
     <div id="brett">
       <div id="mitte">
@@ -427,7 +486,7 @@
 <script src="lokal.js"></script>
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '1.15';
+const APP_VERSION = '1.16';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;
@@ -1110,9 +1169,41 @@ function augenHTML(z) {
 
 // Größe: Brett so groß wie möglich, Seitenleiste daneben (quer) oder darunter (hoch)
 // 3D-Ansicht: 0 = flach, 1 = Klötzchen (dieses Gerät merkt es sich). Das gekippte Brett gibt es nicht mehr.
-const ANSICHTEN = ['⬜ Flach', '🧊 Klötzchen'];
-let ansicht = speicher.lies('sb-ansicht') === 0 ? 0 : 1;
-function ansichtSetzen() { $('#spielflaeche').classList.toggle('kloetze', ansicht === 1); }
+// 2 = 3D-Stadt (stadt3d.js). Kann ein Gerät kein 3D, bleibt es bei den Klötzchen.
+const ANSICHTEN = ['⬜ Flach', '🧊 Klötzchen', '🏙 3D-Stadt'];
+let ansicht = speicher.lies('sb-ansicht3d') ?? 2, S3 = null;
+const in3d = () => ansicht === 2 && !!S3;
+function ansichtSetzen() {
+  const d = in3d(), spiel = $('#s-spiel').classList.contains('on'), menue = $('#s-menue').classList.contains('on'), B = document.body.classList;
+  $('#spielflaeche').classList.toggle('kloetze', ansicht >= 1);
+  B.toggle('d3', d); B.toggle('spielt', spiel); B.toggle('im-menue', menue); B.toggle('stadt-an', spiel || menue);
+  // Name, Text und Knöpfe wandern aus der Brett-Mitte in die Tafel unten – und zurück
+  const heim = d ? $('#tafel') : $('#mitte');
+  if ($('#knoepfe').parentElement !== heim) {
+    if (d) heim.append($('#wer'), $('#info'), $('#knoepfe'));
+    else { heim.insertBefore($('#wer'), $('#wuerfelbox')); heim.append($('#info'), $('#knoepfe')); }
+  }
+  if (S3) S3.laeuft(d && (spiel || menue));
+  if (d && menue !== ansichtSetzen.menue) { ansichtSetzen.menue = menue; if (menue || spiel) S3.menue(menue); }
+}
+// Wie viel Platz lassen die Anzeigen für die Stadt frei?
+function stadtRahmen() {
+  if (!in3d()) return;
+  const spiel = $('#s-spiel').classList.contains('on'), quer = innerWidth > innerHeight;
+  document.body.classList.toggle('quer', quer);
+  if (!spiel) return S3.rahmen(innerHeight * .2, innerHeight * .34, 0);
+  const s = $('#seite').getBoundingClientRect(), t = $('#tafel').getBoundingClientRect();
+  if (quer) S3.rahmen(20, 10, innerWidth - t.left); else S3.rahmen(s.bottom, Math.max(150, innerHeight - t.top), 0);
+}
+new ResizeObserver(stadtRahmen).observe($('#tafel')); new ResizeObserver(stadtRahmen).observe($('#seite'));
+async function stadtLaden() {
+  try {
+    const m = await import('./stadt3d.js');
+    S3 = await m.starte($('#stadt'), { F, GRUPPEN, BILDER, tippFeld: i => { if (!$('#dlg').classList.contains('on')) feldInfo(i); }, tippStapel: d => $('#stapel-' + d).onclick() });
+    layout(); if (st) { S3.stand(st, true); S3.figuren(st, anzeige.pos, true); S3.wurf(st.wurf, false); }
+  } catch (e) { console.warn('Kein 3D:', e); S3 = null; layout(); }
+}
+$('#sicht').onclick = () => { Ton.klick(); $('#sicht').textContent = S3.ganz(!S3.ganz()) ? '🔍 Zur Figur' : '🗺 Ganze Stadt'; };
 function layout() {
   ansichtSetzen();
   const W = innerWidth - 16, H = innerHeight - 56 - 16;
@@ -1123,6 +1214,7 @@ function layout() {
   brett.style.width = brett.style.height = groesse + 'px';
   document.documentElement.style.setProperty('--u', (groesse / 12) + 'px');
   brett.classList.toggle('mini', groesse < 560);
+  if (in3d()) { document.documentElement.style.setProperty('--u', '46px'); S3.groesse(innerWidth, innerHeight); stadtRahmen(); }
   if (st) figurenSetzen(false);
 }
 addEventListener('resize', layout);
@@ -1136,6 +1228,7 @@ function figurPunkt(i, nr, anzahl) {
 }
 function figurenSetzen(sanft = true) {
   if (!st) return;
+  if (in3d()) return S3.figuren(st, anzeige.pos, !sanft);
   st.spieler.forEach((s, p) => {
     let el = $('#fig' + p);
     if (!el) { el = document.createElement('div'); el.className = 'figur'; el.id = 'fig' + p; $('#brett').appendChild(el); }
@@ -1153,6 +1246,10 @@ async function laufen(p, nach) {
   let pos = anzeige.pos[p];
   if (pos === undefined) { anzeige.pos[p] = nach; return figurenSetzen(); }
   const schritte = (nach - pos + 40) % 40;
+  if (in3d()) {
+    for (let k = 1; k <= schritte; k++) { pos = (pos + 1) % 40; anzeige.pos[p] = pos; Ton.schritt(); await S3.hupf(p, pos, schritte > 14, k === schritte); }
+    return figurenSetzen();
+  }
   for (let k = 0; k < schritte; k++) {
     pos = (pos + 1) % 40; anzeige.pos[p] = pos; figurenSetzen(); Ton.schritt();
     if (el) el.animate([{ translate: '0 0' }, { translate: '0 -10px' }, { translate: '0 0' }], { duration: 150 });
@@ -1160,6 +1257,7 @@ async function laufen(p, nach) {
   }
 }
 async function springen(p, nach) {
+  if (in3d()) { Ton.wusch(); await S3.flug(p, nach); anzeige.pos[p] = nach; return figurenSetzen(); }
   const el = $('#fig' + p); el.classList.add('springt');
   anzeige.pos[p] = nach; figurenSetzen(); await warte(600); el.classList.remove('springt');
 }
@@ -1168,6 +1266,7 @@ async function springen(p, nach) {
 const DREH = { 1: [0, 0], 6: [0, 180], 2: [-90, 0], 5: [90, 0], 3: [0, -90], 4: [0, 90] };
 const drehung = { w1: [0, 0], w2: [0, 0] };
 function wuerfelZeigen(w, rollen) {
+  if (S3 && !rollen) S3.wurf(w, false);
   ['w1', 'w2'].forEach((id, k) => {
     const el = $('#' + id), [fx, fy] = DREH[w[k]], d = drehung[id];
     // immer ein paar ganze Umdrehungen weiter – so rollt er sichtbar und landet richtig
@@ -1181,8 +1280,8 @@ function wuerfelZeigen(w, rollen) {
 }
 async function wuerfelRollen(w) {
   Ton.wuerfeln();
-  wuerfelZeigen(w, true);
-  await warte(1150);
+  if (in3d()) { await S3.wurf(w, true); $('#info').innerHTML = `<b style="font-size:1.25em">${w[0]} + ${w[1]} = ${w[0] + w[1]}</b>`; await warte(500); }
+  else { wuerfelZeigen(w, true); await warte(1150); }
   if (w[0] === w[1]) { $('#info').innerHTML = '<span class="pasch">PASCH! 🎉</span>'; Ton.fanfare(); await warte(600); }
 }
 
@@ -1250,7 +1349,8 @@ function flugZu(ziel, el, drehen) {
 async function karteZeigen(d, k, p) {
   const kt = KARTEN[d][k], [titel, sym] = KARTEN_NAME[d];
   const [sym0, ...rest] = kt.x.split(' ');
-  const stapel = $('#stapel-' + d), deckel = $('#karte');
+  // In 3D liegt der Stapel in der Stadt: Platz auf dem Bildschirm ausrechnen
+  const stapel = in3d() ? { getBoundingClientRect: () => S3.stapelRect(d) } : $('#stapel-' + d), deckel = $('#karte');
   const el = document.createElement('div'); el.className = 'flugkarte';
   el.innerHTML = `<div class="innen"><div class="fs">${rueckseite(d).replace('class="rs', 'style="position:absolute;inset:0" class="rs')}</div>
     <div class="fs vorne"><div class="kopfband ${d}">${bild(sym)} ${titel}</div><div class="bild">${bild(sym0)}</div><p>${esc(rest.join(' '))}</p>${abzeichen(kt)}</div></div>`;
@@ -1284,7 +1384,7 @@ async function standAbspielen(neu) {
   if (!neuesSpiel && neu.nr <= anzeige.nr) return;
   const lueckenlos = !neuesSpiel && neu.nr === anzeige.nr + 1;
   st = neu;
-  if (neuesSpiel) { anzeige.id = neu.id; anzeige.pos = neu.spieler.map(s => s.pos); anzeige.geld = neu.spieler.map(s => s.geld); $$('.figur').forEach(f => f.remove()); figurenSetzen(false); wuerfelZeigen(neu.wurf, false); }
+  if (neuesSpiel) { anzeige.id = neu.id; anzeige.pos = neu.spieler.map(s => s.pos); anzeige.geld = neu.spieler.map(s => s.geld); $$('#brett > .figur').forEach(f => f.remove()); if (S3) S3.stand(neu, true); figurenSetzen(false); wuerfelZeigen(neu.wurf, false); }
   anzeige.nr = neu.nr;
   beschaeftigt = true; zeichneKnoepfe();
   if (lueckenlos) {
@@ -1295,6 +1395,7 @@ async function standAbspielen(neu) {
       else if (e.a === 'karte') await karteZeigen(e.d, e.k, e.p);
       else if (e.a === 'toast') await toastZeigen(e.s, e.x);
       else if (e.a === 'zahlung') { muenzenFliegen(e.von, e.an, e.b); await warte(250); }
+      else if (e.a === 'blink' && in3d()) { Ton.muenze(); S3.stand(st); S3.blink(e.i); await warte(900); }
       else if (e.a === 'blink') { const f = $('#f' + e.i); f.classList.remove('blink'); f.offsetWidth; f.classList.add('blink'); Ton.muenze(); }
     }
   } else wuerfelZeigen(neu.wurf, false);
@@ -1319,6 +1420,7 @@ function zeichneAlles() {
     if (bar) bar.innerHTML = !b || !b.h ? '' : b.h === 5 ? '<span class="hotel"></span>' : '<span class="haus"></span>'.repeat(b.h);
   });
   figurenSetzen();
+  if (S3) S3.stand(st, !in3d());
   // Spielerliste
   $('#spielerliste').innerHTML = st.spieler.map((s, p) => {
     const felder = Object.entries(st.besitz).filter(([, b]) => b.o === p).map(([i, b]) => +i).sort((a, b) => a - b)
@@ -1330,6 +1432,8 @@ function zeichneAlles() {
       <div class="kopf"><span>${bild(s.fig)}</span><span class="nm">${esc(s.n)}</span>${s.ki ? bild('🤖') : ''}${s.knast ? '🚓' : ''}${s.frei.length ? '🎫'.repeat(s.frei.length) : ''}${s.pleite ? bild('💀') : ''}<span class="geld">${s.geld} ${bild('🪙')}</span></div>
       <div class="karten">${felder}</div>${plus}</div>`;
   }).join('') + `<div class="klein">${['', '🐣 Einfach', '🦊 Mittel', '🦁 Profi'][stufe(st)]} · Runde ${st.runde || 1}${st.opt.runden ? ' von ' + st.opt.runden : ''}${st.opt.topf ? ` · 🧺 Topf: ${geld(st.topf)}` : ''}</div>`;
+  $('#spielerliste').classList.toggle('eng', [3, 5, 6].includes(st.spieler.length));
+  $('#spielerliste').style.setProperty('--sp', [1, 1, 2, 3, 2, 3, 3][st.spieler.length]);
   anzeige.geld = st.spieler.map(s => s.geld);
   $('#verlauf').innerHTML = st.log.slice().reverse().map(t => `<div>${esc(t)}</div>`).join('');
   zeichneKnoepfe();
@@ -1358,6 +1462,7 @@ function zeichneKnoepfe() {
   $('#wer').innerHTML = `<span class="figur" style="position:static;--f:${s.f};transform:none">${bild(s.fig)}</span> ${esc(s.n)}${st.phase === 'auktion' ? ' bietet' : st.phase === 'handel' ? ' entscheidet' : ' ist dran'}`;
   if (!beschaeftigt) $('#info').innerHTML = phasenText(p);
   for (const d of ['er', 'ks']) $('#stapel-' + d).classList.toggle('zieh', !beschaeftigt && st.phase === 'karte' && st.ziehen && st.ziehen.d === d && meins(st.dran));
+  if (in3d()) { S3.zieh(!beschaeftigt && st.phase === 'karte' && st.ziehen ? st.ziehen.d : null); if (!beschaeftigt && st.phase !== 'karte') S3.folge(st.dran); }
   if (beschaeftigt || st.status !== 'laeuft') return;
   if (!meins(p)) {
     const t = document.createElement('div'); t.className = 'klein';
@@ -1394,7 +1499,7 @@ function zeichneKnoepfe() {
       knopf(`🛒 Kaufen (${geld(f.p)})`, { t: 'kaufen' });
       if (stufe(st) < 3) knopf('👋 Nein, danke', { t: 'nicht' }, { kl: 'zweit' });
       else knopf('🔨 Versteigern', { t: 'versteigern' }, { kl: 'zweit' });
-      knopf('ℹ️', () => feldInfo(s.pos), { kl: 'zweit' });
+      knopf('ℹ️', () => feldInfo(s.pos), { kl: 'zweit info' });
       if (s.geld < f.p && stufe(st) === 3) knopf('🏠 Geld beschaffen', verwaltenDialog, { kl: 'zweit' });
       break;
     }
@@ -1647,7 +1752,7 @@ function endeZeigen() {
 /* =====================================================================
    MENÜ & NEUES SPIEL
    ===================================================================== */
-function zeige(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); $('#portal').hidden = id === 's-spiel'; if (id === 's-spiel') { layout(); } }
+function zeige(id) { $$('.screen').forEach(s => s.classList.toggle('on', s.id === id)); $('#portal').hidden = id === 's-spiel'; if (id === 's-spiel' || in3d()) layout(); else ansichtSetzen(); }
 /* ---------- Gespeicherte Spiele (ein Gerät): mehrere nebeneinander ---------- */
 // Jedes Spiel liegt unter seiner id. Fertige Spiele fliegen raus, höchstens 8 werden gemerkt.
 function gespeicherte() {
@@ -1802,11 +1907,12 @@ function spielStarten(neu) {
 $('#spielmenue').onclick = async () => {
   Ton.klick();
   const w = await dialog('<h2>☰ Menü</h2><p class="klein">Das Spiel wird gespeichert – du kannst später weiterspielen.</p>',
-    [['🏆 Spiel jetzt auswerten', 'aus', 'zweit'], ['📖 Regeln', 'regeln', 'zweit'], ['Ansicht: ' + ANSICHTEN[ansicht], 'ansicht', 'zweit'], ...(modus === 'online' && !Lokal.an ? [[`🪑 Tisch ${Sync.tisch} · wechseln`, 'tisch', 'zweit']] : []), ['⬅ Zum Menü', 'menue', 'zweit'], ['Weiterspielen', 'weiter']]);
+    [['🏆 Spiel jetzt auswerten', 'aus', 'zweit'], ['📜 Verlauf', 'verlauf', 'zweit'], ['📖 Regeln', 'regeln', 'zweit'], ['Ansicht: ' + ANSICHTEN[ansicht], 'ansicht', 'zweit'], ...(modus === 'online' && !Lokal.an ? [[`🪑 Tisch ${Sync.tisch} · wechseln`, 'tisch', 'zweit']] : []), ['⬅ Zum Menü', 'menue', 'zweit'], ['Weiterspielen', 'weiter']]);
+  if (w === 'verlauf') return dialog(`<h2>📜 Was ist passiert?</h2>${st.log.slice().reverse().map(t => `<div class="verw">${esc(t)}</div>`).join('')}`, [['OK', true]]);
   if (w === 'tisch') return tischDialog();
   if (w === 'menue') return menue();
   // Ansicht weiterschalten: flach ↔ Klötzchen
-  if (w === 'ansicht') { ansicht = (ansicht + 1) % ANSICHTEN.length; speicher.schreib('sb-ansicht', ansicht); layout(); return $('#spielmenue').onclick(); }
+  if (w === 'ansicht') { ansicht = (ansicht + 1) % ANSICHTEN.length; speicher.schreib('sb-ansicht3d', ansicht); ansichtSetzen.menue = null; layout(); zeichneAlles(); figurenSetzen(false); return $('#spielmenue').onclick(); }
   if (w === 'regeln') { regelnAusSpiel = true; return zeige('s-regeln'); }
   if (w === 'aus' && st && st.status === 'laeuft') {
     if (!await dialog('<h2>Spiel beenden?</h2><p>Wer am meisten besitzt (Geld + Straßen + Häuser), gewinnt.</p>', [['Nein', false, 'zweit'], ['Auswerten', true]])) return;
@@ -2307,6 +2413,7 @@ function einladungAusLink() {
 brettBauen();
 layout();
 menue();
+if (ansicht === 2) stadtLaden();
 einladungAusLink();
 addEventListener('hashchange', einladungAusLink);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

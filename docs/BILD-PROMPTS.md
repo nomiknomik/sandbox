@@ -268,3 +268,8 @@ Background: simple teal (#008080) gradient.
 One clear silhouette, readable at 60 px, no letters, no numbers, kid-friendly.
 Own original design, not from any existing game.
 ```
+
+## Stadtbaron – 3D-Stadt (v1.16)
+- `apps/stadtbaron/stadt3d.js` malt Insel, Kamera, Würfel; `modelle3d.js` enthält Gebäude und Figuren (alles Code, da beweglich).
+- Icon, Logo und die Bilder auf den Feldern/Karten bleiben die aus ChatGPT.
+- three.js liegt lokal in `apps/stadtbaron/vendor/`. Ohne WebGL zeigt das Spiel weiter die Klötzchen-Ansicht.
