@@ -43,13 +43,15 @@
        background:linear-gradient(#3DDC84,#1E9E58);color:#fff;box-shadow:0 6px 0 #146B3B;text-shadow:0 2px 0 #0004}
   .los:active{transform:translateY(4px);box-shadow:0 2px 0 #146B3B}
   .gross{font-size:56px;font-weight:800;margin:4px 0;color:var(--gold);text-shadow:0 4px 0 #6B4A00}
+  @media(max-width:600px){#portal span{display:none}}   /* schmales Handy: nur das Symbol, sonst verdeckt es die Punkte */
   #hilfe{font-size:14px;color:var(--muted);margin-top:12px}
 </style>
 </head>
 <body>
-  <canvas id="feld"></canvas>
+  <canvas id="feld3d" hidden></canvas>   <!-- 3D-Garten (grafik3d.js) -->
+  <canvas id="feld"></canvas>            <!-- klassisch: alles; in 3D nur Zahlen und Karte -->
   <div id="oben"><div class="pille">🍎 <span id="punkte">0</span></div><div class="pille">🏆 <span id="rekord">0</span></div></div>
-  <a id="portal" href="../../">🕹 Alle Spiele</a>
+  <a id="portal" href="../../">🕹<span> Alle Spiele</span></a>
   <button id="ton">🔊</button>
   <button id="pause">⏸</button>
   <div id="version"></div>
@@ -66,6 +68,8 @@
       <div class="wahl" id="tempos"></div>
       <div class="zeile">Gegner-Schlangen</div>
       <div class="wahl" id="gegner"></div>
+      <div class="zeile">Grafik</div>
+      <div class="wahl" id="grafik"></div>
       <button class="los" id="start">▶ Los!</button>
       <div id="hilfe">Wischen oder Pfeiltasten. Iss Obst und werde lang! Die größere Schlange frisst die kleinere. Triffst du einen Gegner <b>am Kopf</b>, frisst du ihn immer! <b style="color:#7CFF8A">grüne</b> Zahl = fressbar, <b style="color:#FF8A7C">rote</b> Zahl = Vorsicht!</div>
     </div>
@@ -84,7 +88,7 @@
 
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '0.5';
+const APP_VERSION = '0.6';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;
@@ -121,7 +125,7 @@ const FARBEN = { gruen: ['#4CD964', '#2E9E45', '#1C6B2E'], blau: ['#4DB8FF', '#2
                  lila: ['#C07CFF', '#8A45D9', '#5A2A96'], gold: ['#FFD54A', '#E0A21A', '#9A6A08'], rot: ['#FF6B5E', '#D93A2F', '#8F1F18'] };
 const TEMPOS = { '🐢 Langsam': 190, '🐇 Normal': 140, '🚀 Schnell': 95 };
 const GEGNER = { '🐍 3': 3, '🐍 6': 6, '🐍 10': 10 };
-let einst = { farbe: 'gruen', tempo: '🐇 Normal', gegner: '🐍 6', ton: true };
+let einst = { farbe: 'gruen', tempo: '🐇 Normal', gegner: '🐍 6', grafik: '🌳 3D-Garten', ton: true };
 try { Object.assign(einst, JSON.parse(localStorage.getItem('schlange-einst') || '{}')); } catch {}
 const speichern = () => { try { localStorage.setItem('schlange-einst', JSON.stringify(einst)); } catch {} };
 let rekord = 0; try { rekord = +localStorage.getItem('schlange-rekord') || 0; } catch {}
@@ -142,6 +146,7 @@ function wahlKnoepfe(id, werte, schluessel, malen) {
 wahlKnoepfe('farben', Object.keys(FARBEN), 'farbe', true);
 wahlKnoepfe('tempos', Object.keys(TEMPOS), 'tempo');
 wahlKnoepfe('gegner', Object.keys(GEGNER), 'gegner');
+wahlKnoepfe('grafik', ['🌳 3D-Garten', '🟩 Klassisch'], 'grafik');
 
 // ---------- Töne (ganz einfache Piepser, kein Download) ----------
 let audio = null;
@@ -167,7 +172,7 @@ const WB = 60, WH = 60;                    // Weltgröße in Kästchen (gerade Z
 const OBST = ['🍎', '🍒', '🍓', '🍌', '🍉', '🍇', '🍊', '🥕'];
 const OBST_ANZAHL = 45;
 const cv = document.getElementById('feld'), ctx = cv.getContext('2d');
-let W, H, DPR, Z, muster;                  // Z = Kästchengröße in Pixeln
+let W, H, DPR, Z, muster, g3 = null;                  // Z = Kästchengröße in Pixeln
 
 const ring = (v, n) => ((v % n) + n) % n;                 // 61 -> 1, -1 -> 59
 const abst = (d, n) => ring(d + n / 2, n) - n / 2;         // kürzester Weg über den Rand (-30 … 29)
@@ -187,6 +192,7 @@ function groesse() {
     b.fillStyle = '#0000001a'; b.fillRect(x * Z, y * Z + Z * 0.88, Z, Z * 0.12);
   }
   muster = ctx.createPattern(m, 'repeat');
+  if (g3) g3.groesse(W, H, DPR);
 }
 function rund(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); }
 
@@ -321,6 +327,7 @@ function schritt() {
     essen.delete(nr);
     const wert = e.art === '🌟' ? 5 : e.art === '💎' ? 3 : 1;
     s.wachsen += e.art === '🌟' ? 3 : 1;
+    (s.beulen = s.beulen || []).push(performance.now());   // in 3D wandert das Obst als Beule durch den Bauch
     if (s === ich) gewinn(wert, e, wert > 1 ? '#FFD54A' : '#FF5A4A');
     if (!e.rest) legeEssen(zufallsObst());          // Reste von Schlangen wachsen nicht nach
   }
@@ -377,6 +384,7 @@ function zerfallen(s, grund) {
 }
 
 function spritzer(x, y, farbe, n) {           // kleine Würfel fliegen weg (in Kästchen-Einheiten)
+  if (in3D()) return g3.spritzer(x, y, farbe, n);
   for (let i = 0; i < n; i++) {
     const w = Math.random() * Math.PI * 2, v = 0.05 + Math.random() * 0.1;
     funken.push({ x: x + 0.5, y: y + 0.5, vx: Math.cos(w) * v, vy: Math.sin(w) * v - 0.08, leben: 1, farbe: i % 3 ? farbe : '#fff', g: 0.12 + Math.random() * 0.12 });
@@ -409,6 +417,9 @@ function ende(grund) {
 // Welt-Kästchen -> Bildschirm-Pixel (die Kamera steht in der Mitte)
 const sx = wx => W / 2 + abst(wx - kamera.x, WB) * Z;
 const sy = wy => H / 2 + abst(wy - kamera.y, WH) * Z;
+// Bildschirm-Pixel eines Punktes in der Höhe h über dem Boden – klassisch oder in 3D
+const in3D = () => g3 && einst.grafik !== '🟩 Klassisch';
+const ort = (wx, wy, h) => in3D() ? g3.ort(wx, wy, h) : [sx(wx), sy(wy) - h * Z];
 const sichtbar = (px, py, rand) => px > -rand && px < W + rand && py > -rand && py < H + rand;
 
 function helle(hex, f) {
@@ -530,7 +541,7 @@ function malSchilder(t) {
   ctx.font = '800 ' + Math.round(Z * 0.45) + 'px system-ui';
   for (const s of schlangen) {
     if (!s.bot || !s.lebt) continue;
-    const p = positionen(s, t)[0], px = sx(p.x + 0.5), py = sy(p.y + 0.5) - Z * 0.95;
+    const p = positionen(s, t)[0], [px, py] = ort(p.x + 0.5, p.y + 0.5, in3D() ? 1.7 : 0.95);
     if (!sichtbar(px, py, Z)) continue;
     const fressbar = s.koerper.length < ich.koerper.length;
     ctx.fillStyle = fressbar ? '#1E9E58' : '#D93A2F';
@@ -565,7 +576,7 @@ function malEffekte() {
     t.y -= 0.03; t.leben -= 0.02;
     ctx.globalAlpha = Math.max(0, t.leben);
     ctx.font = '800 ' + Math.round(Z * 0.8) + 'px system-ui';
-    const px = sx(t.x), py = sy(t.y);
+    const [px, py] = ort(t.x, t.y, in3D() ? 1 : 0);
     ctx.fillStyle = '#0006'; ctx.fillText(t.t, px + 2, py + 3);
     ctx.fillStyle = '#FFE14D'; ctx.fillText(t.t, px, py);
   }
@@ -582,10 +593,16 @@ function schleife(jetzt) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   if (ich) { const k = positionen(ich, t)[0]; kamera = { x: ring(k.x + 0.5, WB), y: ring(k.y + 0.5, WH) }; }
   if (wackeln > 0) { ctx.translate((Math.random() - 0.5) * wackeln, (Math.random() - 0.5) * wackeln); wackeln *= 0.85; if (wackeln < 0.5) wackeln = 0; }
-  malBoden();
-  for (const e of essen.values()) malEssen(e, jetzt);
-  for (const s of schlangen) if (s !== ich) malSchlange(s, t);
-  if (ich) malSchlange(ich, t);
+  const drei = in3D(); bild3d.hidden = !drei;
+  if (drei) {
+    ctx.clearRect(-20, -20, W + 40, H + 40);
+    g3.male({ jetzt: performance.now(), t, schlangen, ich, essen, kopf: ich && kamera, wackeln });
+  } else {
+    malBoden();
+    for (const e of essen.values()) malEssen(e, jetzt);
+    for (const s of schlangen) if (s !== ich) malSchlange(s, t);
+    if (ich) malSchlange(ich, t);
+  }
   malEffekte();
   if (ich) { malSchilder(t); malKarte(); }
   if (pausiert) {
@@ -628,7 +645,11 @@ document.getElementById('zummenue').onclick = () => { document.getElementById('e
 
 addEventListener('resize', groesse);
 groesse();
+for (let i = 0; i < OBST_ANZAHL; i++) legeEssen(zufallsObst());   // schon im Menü liegt Obst im Garten
 requestAnimationFrame(schleife);
+// 3D-Garten laden. Klappt das nicht (altes Gerät), bleibt einfach die klassische Grafik.
+const bild3d = document.getElementById('feld3d');
+import('./grafik3d.js').then(m => { g3 = m.starte(bild3d, WB, WH, FARBEN); g3.groesse(W, H, DPR); }).catch(e => console.warn('3D geht hier nicht:', e));
 
 // Offline-Fähigkeit
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
