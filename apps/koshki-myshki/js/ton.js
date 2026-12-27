@@ -226,3 +226,25 @@ export function blubb() {
     o.type = 'sine'; o.frequency.setValueAtTime(300 + Math.random() * 200, z); o.frequency.exponentialRampToValueAtTime(900, z + 0.06);
     huelle(g, z, 0.005, 0, 0.06, 0.12); o.connect(g); g.connect(laut); o.start(z); o.stop(z + 0.08); }
 }
+
+// ---------- Rakete ----------
+// Knopf: tiefes „Klonk“, dann eine Warnhupe
+export function alarm() {
+  if (!ctx) return; const t = ctx.currentTime;
+  for (let i = 0; i < 4; i++) { const o = ctx.createOscillator(), g = ctx.createGain(), z = t + 0.15 + i * 0.45; o.type = 'square'; o.frequency.setValueAtTime(440, z); o.frequency.setValueAtTime(587, z + 0.2);
+    huelle(g, z, 0.01, 0.32, 0.06, 0.06); o.connect(g); g.connect(laut); o.start(z); o.stop(z + 0.42); }
+}
+// Brummen: Aufzug (tief) oder Triebwerk (laut und rauschend)
+export function brummen(dauer, kraft = 0.5, hell = 220) {
+  if (!ctx) return; const t = ctx.currentTime, r = rauschen(2), f = ctx.createBiquadFilter(), g = ctx.createGain(); r.loop = true;
+  f.type = 'lowpass'; f.frequency.setValueAtTime(hell * 0.5, t); f.frequency.linearRampToValueAtTime(hell, t + dauer * 0.5);
+  huelle(g, t, Math.min(0.6, dauer * 0.2), dauer * 0.5, dauer * 0.35, kraft); r.connect(f); f.connect(g); g.connect(laut); r.start(t); r.stop(t + dauer + 0.7);
+}
+// Pschhht: Helm auf / Tür zu
+export function zisch() {
+  if (!ctx) return; const t = ctx.currentTime, r = rauschen(0.7), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  f.type = 'highpass'; f.frequency.value = 2500; huelle(g, t, 0.02, 0.15, 0.4, 0.22); r.connect(f); f.connect(g); g.connect(laut); r.start(t);
+}
+export function pieps(hz = 660, lang = 0.12) {
+  if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.value = hz; huelle(g, t, 0.01, lang, 0.1, 0.2); o.connect(g); g.connect(laut); o.start(t); o.stop(t + lang + 0.2);
+}

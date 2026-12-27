@@ -48,7 +48,7 @@ export class Maus {
     this.pos = new T.Vector3(def.x, this.y, def.z);
     this.yaw = r; this.zustand = 'loch'; this.warte = 4; this.weg = null; this.ziel = null;
     this.phase = 0; this.tempo = 0; this.piepWarte = 0; this.schutz = 0;
-    this.m = baueMaus();
+    this.m = baueMaus(def.farben); if (def.umbau) def.umbau(this.m);
     scene.add(this.m.wurzel);
     // Mauseloch an der Wand: dunkler Bogen
     const bogen = new T.Mesh(new T.CircleGeometry(0.075, 20, 0, Math.PI), mat('#1b120c', { r: 1 }));
@@ -181,8 +181,8 @@ export class Maus {
   }
 }
 
-function baueMaus() {
-  const fell = mat('#9A9DA6', { r: 0.9 }), bauch = mat('#E9E3DA', { r: 0.9 }), rosa = mat('#F5A3B5', { r: 0.6 }), schwarz = mat('#111', { r: 0.2 });
+function baueMaus([f1, f2] = ['#9A9DA6', '#E9E3DA']) {
+  const fell = mat(f1, { r: 0.9 }), bauch = mat(f2, { r: 0.9 }), rosa = mat('#F5A3B5', { r: 0.6 }), schwarz = mat('#111', { r: 0.2 });
   const wurzel = new T.Group(), koerper = new T.Group(); wurzel.add(koerper);
   koerper.scale.setScalar(1.4);                 // etwas größer als echt – damit man sie gut sieht
   const kugel = (r, m, x, y, z, sx = 1, sy = 1, sz = 1, eltern = koerper) => {

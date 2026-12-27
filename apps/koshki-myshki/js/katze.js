@@ -53,7 +53,7 @@ export class Katze {
     const humpel = this.langsam || 1;
     const v = st * ((ein.rennen || st > 0.92) && humpel === 1 ? RENNEN : GEHEN) * (this.nass > 0 ? 0.5 : 1) * humpel;
     // Gravitation und Sprung
-    this.vy -= SCHWERE * dt;
+    this.vy -= SCHWERE * (this.schwerkraft || 1) * dt;      // auf kleinen Planeten springt man höher
     if (ein.springen && (this.amBoden || this.luftZeit < 0.12)) { this.vy = SPRUNG; this.amBoden = false; this.luftZeit = 1; this.gesprungen = true; }
     const want = { x: (mx * v + this.schub.x) * dt, y: this.vy * dt, z: (mz * v + this.schub.z) * dt };
     // steht auf etwas, das fährt (Staubsauger)? Dann fährt sie mit

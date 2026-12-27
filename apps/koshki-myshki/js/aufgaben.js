@@ -34,6 +34,16 @@ export const AUFGABEN = [
   { id: 'jackpot',   text: 'Gewinn den JACKPOT am Glücksrad',    emoji: '💰', ziel: 1 },
   { id: 'dach',      text: 'Kletter durch die Dachluke aufs Dach und kuschel dich an den Schornstein', emoji: '🏠', ziel: 1 },
   { id: 'villapools', text: 'Schwimm in allen 3 Pools der Villa', emoji: '🏊', ziel: 3 },
+  { id: 'rakete',    text: 'Drück den großen roten Knopf auf der Wiese',  emoji: '🔴', ziel: 1 },
+  { id: 'flug',      text: 'Flieg mit der Reiserakete ins Weltall', emoji: '🚀', ziel: 1 },
+  { id: 'planeten',  text: 'Lande auf Glibbon und auf Aurelia',  emoji: '🪐', ziel: 2 },
+  { id: 'alienfreund', text: 'Lass dich 3-mal von Aliens streicheln (Miau!)', emoji: '👽', ziel: 3 },
+  { id: 'alienmaus', text: 'Fang 3 Alienmäuse',                  emoji: '🐁', ziel: 3 },
+  { id: 'alienhund', text: 'Lass die Alienhunde 5-mal bellen',   emoji: '🐕', ziel: 5 },
+  { id: 'gold',      text: 'Finde 10 Schmuckstücke auf dem Goldplaneten', emoji: '💍', ziel: 10 },
+  { id: 'schatz',    text: 'Bring 10 Schmuckstücke in deine Geheimkammer', emoji: '💰', ziel: 10 },
+  { id: 'rufen',     text: 'Ruf das Kind mit 📣',                emoji: '📣', ziel: 1 },
+  { id: 'kindmit',   text: 'Flieg mit dem Kind weg und bring es heil nach Hause', emoji: '🧒', ziel: 1 },
 ];
 const SPEICHER = 'km-aufgaben';
 

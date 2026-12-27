@@ -7,13 +7,14 @@ const ZELLE = 0.25;
 
 export function baueWegnetz(haus, world, R) {
   const E = haus.etagen, [W, D] = haus.groesse;
+  const [OX, OZ] = haus.ursprung || [0, 0];       // Ecke des Netzes (für Hof und Planeten)
   const NX = Math.ceil(W / ZELLE), NZ = Math.ceil(D / ZELLE), PRO = NX * NZ;
   const frei = new Uint8Array(PRO * E.length);
   const form = new R.Cuboid(0.2, 0.6, 0.2), rot = { x: 0, y: 0, z: 0, w: 1 };
   const filter = R.QueryFilterFlags.EXCLUDE_DYNAMIC | R.QueryFilterFlags.EXCLUDE_KINEMATIC;
   E.forEach((et, e) => {
     for (let iz = 0; iz < NZ; iz++) for (let ix = 0; ix < NX; ix++) {
-      const x = (ix + 0.5) * ZELLE, z = (iz + 0.5) * ZELLE;
+      const x = OX + (ix + 0.5) * ZELLE, z = OZ + (iz + 0.5) * ZELLE;
       // Platz für den Körper?
       if (world.intersectionWithShape({ x, y: et.y + 0.92, z }, rot, form, filter)) continue;
       // Boden darunter?
@@ -22,11 +23,11 @@ export function baueWegnetz(haus, world, R) {
     }
   });
   const zelle = (e, x, z) => {
-    const ix = Math.floor(x / ZELLE), iz = Math.floor(z / ZELLE);
+    const ix = Math.floor((x - OX) / ZELLE), iz = Math.floor((z - OZ) / ZELLE);
     if (ix < 0 || iz < 0 || ix >= NX || iz >= NZ) return -1;
     return e * PRO + iz * NX + ix;
   };
-  const mitte = i => { const e = Math.floor(i / PRO), r = i % PRO; return { e, x: (r % NX + 0.5) * ZELLE, z: (Math.floor(r / NX) + 0.5) * ZELLE }; };
+  const mitte = i => { const e = Math.floor(i / PRO), r = i % PRO; return { e, x: OX + (r % NX + 0.5) * ZELLE, z: OZ + (Math.floor(r / NX) + 0.5) * ZELLE }; };
   // Nächste freie Zelle (z. B. wenn die Katze auf dem Sofa sitzt)
   function naechsteFreie(e, x, z, max = 1.5) {
     const c = zelle(e, x, z);
@@ -129,5 +130,9 @@ export function baueWegnetz(haus, world, R) {
     if (!weg.length) weg.push(pz);
     return weg;
   }
-  return { pfad, frei, NX, NZ, ZELLE, zelle, spruenge, anzahlFrei: frei.reduce((s, v) => s + v, 0) };
+  // Hier darf niemand durchlaufen (z. B. unter der Rakete)
+  function sperren(x, z, r) { for (let i = 0; i < frei.length; i++) { const p = mitte(i); if (Math.hypot(p.x - x, p.z - z) < r) frei[i] = 0; } }
+  // Wie hoch ist der Boden hier? (von oben nach unten schauen)
+  const boden = (x, y, z) => { const h = world.castRay(new R.Ray({ x, y, z }, { x: 0, y: -1, z: 0 }), 2.5, true, filter); return h ? y - h.timeOfImpact : null; };
+  return { world: { boden }, sperren, pfad, frei, NX, NZ, ZELLE, zelle, spruenge, anzahlFrei: frei.reduce((s, v) => s + v, 0) };
 }

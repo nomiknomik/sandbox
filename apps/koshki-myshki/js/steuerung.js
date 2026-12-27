@@ -12,7 +12,7 @@ export class Steuerung {
     addEventListener('keydown', e => {
       if (e.repeat) return;
       this.tasten.add(e.code);
-      const k = { Space: 'springen', KeyE: 'pfote', KeyF: 'pfote', KeyQ: 'miau', KeyM: 'miau', KeyC: 'kamera', KeyV: 'kamera', KeyR: 'tragen', KeyT: 'liste', Tab: 'liste' }[e.code];
+      const k = { Space: 'springen', KeyE: 'pfote', KeyF: 'pfote', KeyQ: 'miau', KeyM: 'miau', KeyC: 'kamera', KeyV: 'kamera', KeyR: 'tragen', KeyT: 'liste', KeyG: 'kind', Tab: 'liste' }[e.code];
       if (k) { this.einmal[k] = true; e.preventDefault(); }
     });
     addEventListener('keyup', e => this.tasten.delete(e.code));
@@ -30,7 +30,7 @@ export class Steuerung {
     const blicke = new Map();
     flaeche.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse') {
-        if (this.aktiv && !this.gesperrt && flaeche.requestPointerLock) { try { flaeche.requestPointerLock(); } catch {} }
+        if (this.aktiv && !this.gesperrt && !document.body.classList.contains('rakete') && flaeche.requestPointerLock) { try { flaeche.requestPointerLock(); } catch {} }
         else if (this.gesperrt) this.einmal.pfote = true;
         return;
       }
