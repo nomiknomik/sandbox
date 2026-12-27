@@ -71,6 +71,27 @@
   #luftBalken{height:100%;width:100%;background:#4FC3F7;transition:width .1s}
   #unterwasser{position:fixed;inset:0;pointer-events:none;z-index:2;background:radial-gradient(circle at 50% 40%,#2a9fd833,#0b4f7a99);opacity:0;transition:opacity .25s}
   #unterwasser.zeig{opacity:1}
+  /* Raumfahrt */
+  #bKind{width:56px;height:56px;right:calc(114px + env(safe-area-inset-right));bottom:calc(188px + env(safe-area-inset-bottom));font-size:25px}
+  #bTasche{position:fixed;top:calc(52px + env(safe-area-inset-top));left:10px;padding:8px 12px;border-radius:12px;border:0;background:#0004;color:#fff;font:inherit;font-size:15px;z-index:5;cursor:pointer}
+  #tasche{position:fixed;top:calc(96px + env(safe-area-inset-top));left:10px;width:min(380px,calc(100vw - 20px));max-height:calc(100vh - 106px);overflow:auto;padding:12px 14px;border-radius:16px;background:#2a1a10e6;z-index:8;display:none;font-size:15px}
+  #tasche.zeig{display:block} #tasche h3{margin:0 0 6px} #tasche p{margin:8px 0 6px} #tasche .klein{font-size:12px;opacity:.75}
+  #tasche .reihe{justify-content:flex-start} #tasche .reihe button{width:104px;height:66px;border-radius:12px;border:3px solid #fff3;background:#ffffff1a;font-size:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;color:#fff} #tasche .reihe button.an{border-color:#FFD93D;background:#ffffff1a;color:#fff} #tasche small{font-size:12px}
+  #cockpit{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:10px;pointer-events:none}
+  #aktion{display:flex;gap:10px;pointer-events:auto} #aktion:empty,#kindInfo:empty{display:none}
+  #aktion button{font:inherit;font-size:19px;font-weight:700;padding:13px 20px;border:0;border-radius:16px;background:#fff;color:#1D2B4A;box-shadow:0 4px 0 #9FB0CC,0 8px 20px #0005;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+  #aktion button.rot{background:#E3281C;color:#fff;box-shadow:0 4px 0 #8E120A,0 8px 20px #0005}
+  #kindInfo{font-size:15px;font-weight:700;background:#0B1533cc;padding:6px 14px;border-radius:20px;white-space:nowrap} #kindInfo.alarm{background:#C0392Be6}
+  #ziele{display:none;gap:8px;pointer-events:auto}
+  #ziele button{font:inherit;font-size:15px;font-weight:700;padding:8px 12px;border-radius:14px;border:2px solid #7FA8FF88;background:#0B1533cc;color:#fff;cursor:pointer;touch-action:manipulation} #ziele button.an{background:#2F6FD0;border-color:#fff}
+  #ziele small{display:block;white-space:nowrap;font-size:11px;font-weight:400;opacity:.8;font-variant-numeric:tabular-nums}
+  body.flug #ziele{display:flex} body.flug #ort{display:none} @media (max-height:500px){body.flug #kindInfo:not(.alarm){display:none}}
+  #schilder{position:fixed;inset:0;pointer-events:none;z-index:2;display:none;overflow:hidden} body.flug #schilder{display:block}
+  #schilder span{position:absolute;left:0;top:0;font-size:15px;font-weight:700;text-shadow:0 1px 4px #000;white-space:nowrap}
+  #blende{position:fixed;inset:0;background:#04060F;z-index:3;opacity:0;pointer-events:none;transition:opacity .6s;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;text-align:center} #blende.zeig{opacity:1}
+  #zahl{position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);font-size:110px;font-weight:800;text-shadow:0 4px 18px #0009;pointer-events:none;z-index:6}
+  body.rakete #bPfote,body.rakete #bMiau,body.rakete #bKamera,body.rakete #bMaul,body.rakete #bSprung{display:none} body.flug #bSprung{display:flex} body.flug #bKind{display:none}
+  @media (orientation:portrait) and (max-width:600px){#bTasche{top:calc(96px + env(safe-area-inset-top))}#tasche{top:calc(140px + env(safe-area-inset-top))}body.rakete #bKind{right:calc(24px + env(safe-area-inset-right));bottom:calc(60px + env(safe-area-inset-bottom))}#cockpit{bottom:calc(264px + env(safe-area-inset-bottom))}body.rakete #cockpit{bottom:calc(150px + env(safe-area-inset-bottom))}#ziele button{padding:8px 9px;font-size:14px}}
   /* Klötzchen-Spiel */
   #kloetzchen{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:radial-gradient(circle at 50% 30%,#3a2a6a,#120d24);padding:10px}
   #kloetzchen.zeig{display:flex}
@@ -88,6 +109,7 @@
   .kl-knoepfe button{width:64px;height:64px;border-radius:50%;border:0;background:#ffffff38;color:#fff;font-size:28px;touch-action:none}
   .kl-knoepfe button:active{background:#ffffff80}
   @media (pointer:fine){.kl-knoepfe{display:none}}
+  @media (orientation:landscape) and (max-width:800px){#ort{top:calc(54px + env(safe-area-inset-top))}}
   @media (max-height:560px){.kl-feld{height:80vh}.kl-knoepfe{position:fixed;bottom:10px;right:10px;flex-wrap:wrap;width:150px}}
   @media (pointer:fine){.knopf{opacity:.55}}
   #joy{position:fixed;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;background:#ffffff26;border:2px solid #fff6;display:none;pointer-events:none;z-index:3}
@@ -134,19 +156,24 @@
   <button class="knopf" id="bKamera" aria-label="Kamera">👁️</button>
   <button class="knopf" id="bMaul" aria-label="Tragen">👄</button>
   <button class="knopf" id="bTauchen" aria-label="Tauchen" style="display:none">🤿</button>
+  <button class="knopf" id="bKind" aria-label="Kind rufen">📣</button>
+  <div id="cockpit"><div id="kindInfo"></div><div id="aktion"></div><div id="ziele"></div></div>
+  <div id="schilder"></div>
+  <div id="zahl"></div>
+  <div id="blende"></div>
   <div id="unterwasser"></div>
   <div class="hud" id="luft">🫧 Luft<div class="bahn"><div id="luftBalken"></div></div></div>
 
   <div id="titel">
     <img id="titelbild" src="titelbild.webp" alt=""><h1><img id="logo" src="logo.webp" alt="Katz und Maus"></h1>
-    <p>Du bist eine Katze. Renn durchs Haus, spring auf Schränke und wirf Sachen runter. Fang die Maus, angle Fische – aber lass dich nicht von Oma erwischen! Draußen: Straße mit Autos, Restaurant, Pool mit Rutsche, eine riesige Villa mit drei Pools – und überall Geheimräume …</p>
+    <p>Du bist eine Katze. Renn durchs Haus, spring auf Schränke und wirf Sachen runter. Fang die Maus, angle Fische – aber lass dich nicht von Oma erwischen! Draußen: Straße mit Autos, Restaurant, Pool mit Rutsche, eine riesige Villa mit drei Pools – und überall Geheimräume … Und auf der Wiese wartet ein großer roter Knopf! 🚀</p>
     <button id="start" disabled>Lädt …</button>
     <div id="laden">Lade …</div>
     <div class="reihe">
       <button data-q="schoen">✨ Schön</button><button data-q="mittel">Mittel</button><button data-q="schnell">⚡ Schnell</button>
     </div>
     <div class="hilfe">
-      💻 <b>W A S D</b> laufen · <b>Maus</b> schauen · <b>Leertaste</b> springen · <b>E</b>/Klick Pfote · <b>Q</b> miauen · <b>R</b> tragen · <b>T</b> Aufgaben · <b>C</b> Kamera · <b>Shift</b> rennen · im Wasser <b>X</b> tauchen<br>
+      💻 <b>W A S D</b> laufen · <b>Maus</b> schauen · <b>Leertaste</b> springen · <b>E</b>/Klick Pfote · <b>Q</b> miauen · <b>R</b> tragen · <b>G</b> Kind rufen · <b>T</b> Aufgaben · <b>C</b> Kamera · <b>Shift</b> rennen · im Wasser <b>X</b> tauchen<br>
       📱 linker Daumen – Joystick · rechter – schauen · Knöpfe rechts
     </div>
     <div class="reihe"><a href="plan.html">🗺 Hausplan</a></div>
@@ -157,7 +184,7 @@
 
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '0.13.0';
+const APP_VERSION = '0.14.0';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;

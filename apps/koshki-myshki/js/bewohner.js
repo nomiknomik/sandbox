@@ -33,11 +33,11 @@ export class Babulya {
     this.klemmt = 0; this.letztePos = new T.Vector3(); this.ausweichen = 0;
     this.spruch = '';
     this.opa = def.typ === 'opa';
-    this.S = SPRUECHE[def.typ] || SPRUECHE.babulya;
-    this.emoji = this.opa ? '👴' : '👵';
+    this.S = def.sprueche || SPRUECHE[def.typ] || SPRUECHE.babulya;
+    this.emoji = def.emoji ? def.emoji : this.opa ? '👴' : '👵';
     this.jagdTempo = this.opa ? 3.0 : JAGD_TEMPO;     // Opa ist schnell …
     this.jagdZeit = 0;                                // … aber schnell müde
-    this.m = this.opa ? baueOpa() : baueBabulya();
+    this.m = def.modell ? def.modell(anzeige) : this.opa ? baueOpa() : baueBabulya();
     scene.add(this.m.wurzel);
   }
 

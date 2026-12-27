@@ -125,9 +125,18 @@ bzw. ein Werkzeug, das diese Datei schreibt.
    schnell → 🚑 **Krankenhaus**: 30 min im Krankenzimmer (Bett, Tropf, Blumen, Monitor; Puppenhaus-Blick), Spiel pausiert, danach
    volle Herzen in der Geheimkammer. Verband am Kopf solange verletzt.
    **Versteckter Erwachsenen-Knopf** (v0.12.1): 🏥 auf dem Krankenhaus-Schild 3 s gedrückt halten = Krankenhaus sofort vorbei.
-11. ⏳ Katzen-Aufzug, Editor, zu zweit spielen
+11. ✅ v0.14 – **Raumfahrt**. Raketenlandeplatz auf der Wiese westlich vom Haus (Gartentor im Zaun), großer **roter Knopf**:
+   Boden geht auf, kleine **Reiserakete** (Katzengröße) fährt heraus; nochmal drücken = wieder in den Boden (`js/rakete.js`).
+   Ablauf Einsteigen → Start → Flug → Landung in `js/raumfahrt.js`, Weltall mit Lenken + Autopilot in `js/weltall.js`.
+   Planeten (`js/planeten.js`, erst beim ersten Landen gebaut): **Glibbon** (3 Alienhäuser, 3 Aliens, Alienmäuse, Alienhunde,
+   Geheimlabor; Miau neben einem ruhigen Alien = Streicheln) und **Aurelia** (Goldplanet, halbe Schwerkraft, Goldschmuck).
+   **Atemanzug** (Glaskugel, Schlauch, Flaschen, `js/anzug.js`) geht beim Aussteigen auf fremden Planeten von selbst an.
+   **Tragetasche/Rucksack** (`js/schmuck.js`, 10 Plätze, `km-tasche`): Schmuck in der Geheimkammer auspacken → Schatzecke.
+   **Kind rufen** 📣: folgt, steigt nach der Katze ein, fliegt mit. Startet man zu früh, bleibt es zurück und wartet dort –
+   man kann es abholen. 10 neue Aufgaben (jetzt 39).
+12. ⏳ Katzen-Aufzug, Editor, zu zweit spielen
 
 ## Steuerung
 - Computer: WASD laufen, Maus schauen (Klick = Zeiger fangen), Leertaste springen,
-  E/Klick Pfote, Q miauen, R tragen, T Aufgaben, C Kamera, Shift rennen.
+  E/Klick Pfote, Q miauen, R tragen, T Aufgaben, C Kamera, G Kind rufen, Shift rennen.
 - iPad: linker Daumen Joystick, rechter Daumen schauen, Knöpfe rechts.

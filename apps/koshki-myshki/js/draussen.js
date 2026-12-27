@@ -8,6 +8,7 @@ import { belag } from './texturen.js';
 import { meterUV } from './formen.js';
 import { laubkugel, laubMat, kernMat, wasserMat as machWasser, beckenMat } from './garten.js';
 import { verkleben } from './haus.js';
+import { landeFeld } from './rakete.js';
 
 const T = THREE;
 
@@ -29,6 +30,8 @@ export const PLAN = {
   turm:      { x0: 10, x1: 11.2, z0: 14, z1: 15.2, h: 2.4 },  // Rutschen-Turm
   restaurant: { x0: 16, x1: 30, z0: -31, z1: -20, h: 3.2, tuer: 23 },
   nachbar:   { x0: -2, x1: 10, z0: -31, z1: -21, h: 3.0, tuer: 4 },
+  gartentor: { z0: 11.0, z1: 12.6 },                         // Tor im Westzaun → zum Raketenplatz
+  raketenweg: [{ x0: -12.9, x1: 0, z0: 11.2, z1: 12.4 }],
   kletterbaum: { x: -4.5, z: 19.5 },                         // dicker Baum mit Höhle (Versteck)
   kellerschacht: { x0: 12, x1: 13, z0: 10.125, z1: 11.1, tief: -2.8 },   // Geheimgang: Keller ↔ Garten
   buschloch: { z0: 25.3, z1: 25.7 },                         // Loch in der Wand vom Spielzimmer, hinter Büschen
@@ -212,7 +215,10 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
     bau.kollider((ax + bx) / 2, 0.4, (az + bz) / 2, Math.abs(bx - ax) + 0.08, 0.8, Math.abs(bz - az) + 0.08);
   };
   zaunStueck(Gt.x0, Gt.z0, P.tor.x0, Gt.z0); zaunStueck(P.tor.x1, Gt.z0, Gt.x1, Gt.z0);
-  zaunStueck(Gt.x0, Gt.z0, Gt.x0, Gt.z1); zaunStueck(Gt.x1, Gt.z0, Gt.x1, Gt.z1); zaunStueck(Gt.x0, Gt.z1, Gt.x1, Gt.z1);
+  zaunStueck(Gt.x0, Gt.z0, Gt.x0, P.gartentor.z0); zaunStueck(Gt.x0, P.gartentor.z1, Gt.x0, Gt.z1);      // Westseite mit Tor zum Raketenplatz
+  zaunStueck(Gt.x1, Gt.z0, Gt.x1, Gt.z1); zaunStueck(Gt.x0, Gt.z1, Gt.x1, Gt.z1);
+  // Weg durchs Gartentor zum Raketenplatz
+  for (const w of P.raketenweg) flaeche(w.x0, w.x1, w.z0, w.z1, 0.006, pfl, 1);
   // Gartenweg zur Haustür
   flaeche(P.tor.x0 + 0.1, P.tor.x1 - 0.1, Gt.z0, 0, 0.006, pfl, 1);
 
@@ -527,6 +533,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
     ['Straße', S, -1], ['Gehweg', { x0: S.x0, x1: S.x1, z0: P.gehwegN.z0, z1: P.gehwegN.z1 }, -1], ['Gehweg', { x0: S.x0, x1: S.x1, z0: P.gehwegS.z0, z1: P.gehwegS.z1 }, -1],
     ['Kellerschacht', { x0: KS.x0, x1: KS.x1, z0: 10, z1: KS.z1 }, -3],
     ['Kletterbaum', { x0: bx - 1, x1: bx + 2, z0: bz - 1, z1: bz + 1 }, -1],
+    ['Raketenlandeplatz', { x0: landeFeld.x0 - 1.5, x1: landeFeld.x1 + 2.2, z0: landeFeld.z0 - 1.5, z1: landeFeld.z1 + 1.5 }, -12],
     ['Vorgarten', { x0: Gt.x0, x1: Gt.x1, z0: Gt.z0, z1: 0 }, -1], ['Garten', Gt, -1],
   ];
   function ort(p) {
@@ -543,7 +550,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   const drin = (p, r) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1;
 
   return {
-    wiese: rects, grasfrei: [{ ...S, z0: P.gehwegS.z0, z1: P.gehwegN.z1 }, Te, { x0: P.tor.x0 + 0.1, x1: P.tor.x1 - 0.1, z0: Gt.z0, z1: 0 }, P.nachbar, P.restaurant, P.spielzimmer, { x0: pool.x0 - 0.3, x1: pool.x1 + 0.3, z0: pool.z0 - 0.3, z1: pool.z1 + 0.3 }],
+    wiese: rects, grasfrei: [...P.raketenweg, landeFeld, { ...S, z0: P.gehwegS.z0, z1: P.gehwegN.z1 }, Te, { x0: P.tor.x0 + 0.1, x1: P.tor.x1 - 0.1, z0: Gt.z0, z1: 0 }, P.nachbar, P.restaurant, P.spielzimmer, { x0: pool.x0 - 0.3, x1: pool.x1 + 0.3, z0: pool.z0 - 0.3, z1: pool.z1 + 0.3 }],
     anim, lampen, wasser, imWasser, ort, raum, drin, kurve, tische,
     // Verstecke und Geheimgänge draußen (y = Boden in Metern)
     verstecke: [

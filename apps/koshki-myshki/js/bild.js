@@ -29,7 +29,7 @@ export function baueHimmel(scene) {
     vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 50., 1.); gl_Position = p.xyww; }',
     fragmentShader: HIMMEL_GLSL + 'varying vec3 vD; void main() { gl_FragColor = vec4(himmel(normalize(vD)), 1.); }' });
   const k = new T.Mesh(new T.SphereGeometry(1, 32, 20), m); k.frustumCulled = false; k.renderOrder = -10; scene.add(k);
-  return { schritt(zeit) { m.uniforms.uZeit.value = zeit; } };
+  return { netz: k, schritt(zeit) { m.uniforms.uZeit.value = zeit; } };
 }
 
 // Umgebungslicht: ein kleines Rundum-Bild von draußen (Himmel + Wiese) und eins von drinnen (warmes Zimmer mit Fenstern)
@@ -43,7 +43,7 @@ export function baueUmgebung(renderer) {
   const drinnen = mach(`c = mix(vec3(.3, .2, .12), vec3(.62, .57, .5), smoothstep(-.35, .1, d.y)); c = mix(c, vec3(.8, .77, .71), smoothstep(.45, .8, d.y));
     float w = atan(d.x, d.z); for (int i = 0; i < 4; i++) { float a = float(i) * 1.5708 + .5; float dw = abs(atan(sin(w - a), cos(w - a)));
       float f = smoothstep(.3, .26, dw) * smoothstep(.03, .07, d.y) * smoothstep(.55, .5, d.y) * smoothstep(.012, .02, dw); c = mix(c, vec3(2.6, 2.7, 2.8) * (i == 0 || i == 3 ? 1.5 : .9), f); }`);
-  return { draussen, drinnen };
+  return { draussen, drinnen, mach };
 }
 
 // Sonnenstrahlen, die durch die Fenster fallen (ganz zart), und tanzender Staub darin

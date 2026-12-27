@@ -25,6 +25,7 @@ export class Hund {
       const s = 0.45 / gr.y; m.scale.setScalar(s);
       m.position.y = -box.min.y * s;
       m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+      if (def.umbau) def.umbau(m);                       // Alienhund: andere Farbe, Fühler …
       this.wurzel.add(m); hundeFell(m, gr.y);
       this.mixer = new T.AnimationMixer(m);
       this.clips = {};

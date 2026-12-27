@@ -45,7 +45,7 @@ export const kernMat = new T.MeshStandardMaterial({ color: '#24400F', roughness:
 // ---------- Gras ----------
 // Nur rund um die Kamera stehen echte Halme. Läuft die Katze weiter, „wandert“ die Wiese mit.
 export class Gras {
-  constructor(scene, welt, wiese, verboten, menge = 16000) {
+  constructor(scene, welt, wiese, verboten, menge = 16000, farben = ['0.075, 0.17, 0.028', '0.24, 0.40, 0.06']) {
     const B = welt.x1 - welt.x0, H = welt.z1 - welt.z0, S = 8;
     const c = document.createElement('canvas'); c.width = B * S; c.height = H * S; const g = c.getContext('2d', { willReadFrequently: true });
     const rechteck = (r, rand = 0) => g.fillRect((r.x0 - rand - welt.x0) * S, (r.z0 - rand - welt.z0) * S, (r.x1 - r.x0 + rand * 2) * S, (r.z1 - r.z0 + rand * 2) * S);
@@ -82,12 +82,12 @@ export class Gras {
           float wi = sin(uZeit * 1.9 + o.x * 1.1 + o.y * 0.7) + 0.5 * sin(uZeit * 3.7 + o.x * 2.7); transformed.xz += vec2(0.8, 0.5) * wi * 0.011 * aH * aH;
           vec2 kv = o - uKatze.xz; float kd = length(kv); float weg = smoothstep(0.24, 0.06, kd) * step(abs(uKatze.y), 0.25); transformed.xz += normalize(kv + 0.001) * weg * 0.07 * aH; transformed.y *= 1.0 - weg * 0.65;
           transformed.xz += o; vH = aH;
-          vG = mix(vec3(0.075, 0.17, 0.028), vec3(0.24, 0.40, 0.06), aH * (0.65 + 0.35 * aOrt.z)); vG = mix(vG, vG * vec3(1.45, 1.12, 0.6), fl * 0.35 * aH);`);
+          vG = mix(vec3(${farben[0]}), vec3(${farben[1]}), aH * (0.65 + 0.35 * aOrt.z)); vG = mix(vG, vG * vec3(1.45, 1.12, 0.6), fl * 0.35 * aH);`);
         s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG; varying float vH;')
           .replace('#include <color_fragment>', blume ? '#include <color_fragment>' : 'diffuseColor.rgb = vG;')
           .replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * reflectedLight.directDiffuse * vec3(0.5, 0.6, 0.15) * vH;\n#include <opaque_fragment>`);
       };
-      m.customProgramCacheKey = () => 'gras' + blume; return m;
+      m.customProgramCacheKey = () => 'gras' + blume + farben; return m;
     };
     this.halme = new T.Mesh(mach(pos, hoehe, ix, menge), mat(false));
     // Gänseblümchen und kleine gelbe Blumen

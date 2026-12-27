@@ -24,6 +24,9 @@ import { Unfall } from './unfall.js';
 import { baueHimmel, baueUmgebung, baueStrahlen, Nachbild } from './bild.js';
 import { Gras, gartenZeit } from './garten.js';
 import { setzeSchichten } from './fell.js';
+import { Raumfahrt } from './raumfahrt.js';
+import { landeLoch } from './rakete.js';
+import { Tasche } from './schmuck.js';
 
 const T = THREE, R = RAPIER;
 const $ = id => document.getElementById(id);
@@ -76,7 +79,7 @@ try { setzeMoebel(await (await fetch('modelle/moebel.json')).json()); } catch {}
 const bau = baueHaus(haus, scene, world, R);
 status('Baue die Straße …');
 const siedlungDaten = await (await fetch('level/siedlung.json')).json();
-const drauss = baueDraussen(scene, world, R, bau, { loecher: bodenLoecher(siedlungDaten) });
+const drauss = baueDraussen(scene, world, R, bau, { loecher: [...bodenLoecher(siedlungDaten), landeLoch] });
 bau.anim.push(...drauss.anim);
 status('Baue die Villa …');
 const sied = baueSiedlung(siedlungDaten, scene, bau, drauss.wasser);
@@ -101,11 +104,14 @@ world.step();                                    // einmal rechnen, damit Abfrag
 const netz = baueWegnetz(haus, world, R);
 const bewohner = (haus.bewohner || []).map(d => new Babulya(scene, world, R, netz, haus, d));
 for (const b of bewohner) b.m.kamera = kamera;
-const aergern = (wo, plus, laut) => bewohner.forEach(b => b.aergern(wo, plus, laut));
+// Wer lebt da, wo die Katze gerade ist? (zu Hause oder auf einem Planeten)
+let leben = null;
+const aergern = (wo, plus, laut) => leben.bewohner.forEach(b => b.aergern(wo, plus, laut));
 const maeuse = (haus.maeuse || []).map(d => new Maus(scene, netz, haus, d));
 const angeln = new Angeln(), tropfen = new Tropfen(scene);
 const hunde = (haus.hunde || []).map(d => new Hund(scene, world, R, netz, haus, d));
 const sauger = (haus.sauger || []).map(d => new Sauger(scene, world, R, netz, haus, d));
+leben = { bewohner, maeuse, hunde };
 let fahrZeit = 0, fahrSekunde = 0;
 const kinder = (haus.kinder || []).map(d => new Kind(scene, netz, haus, d));
 // Aufgaben: Pokale stehen in der Geheimkammer
@@ -119,7 +125,7 @@ const garderobe = new Garderobe(katze, aufgaben, t => meldung(t)); garderobe.kno
 function kroneAufsetzen() { if (katze.krone) return; katze.krone = krone(); katze.krone.position.set(0, 0.085, -0.01); katze.modell.kopf.add(katze.krone); }
 if (aufgaben.anzahl === AUFGABEN.length) kroneAufsetzen();
 echteFische(bau.aquarien);
-const steuer = new Steuerung(renderer.domElement, { bSprung: 'springen', bPfote: 'pfote', bMiau: 'miau', bKamera: 'kamera', bMaul: 'tragen', bTauchen: 'tauchen' });
+const steuer = new Steuerung(renderer.domElement, { bSprung: 'springen', bPfote: 'pfote', bMiau: 'miau', bKamera: 'kamera', bMaul: 'tragen', bTauchen: 'tauchen', bKind: 'kind' });
 // Draußen: Autos, Fußgänger, Nachbarin, Kellner, Klötzchen-Spiel
 const verkehr = new Verkehr(scene);
 const menschen = [];
@@ -145,6 +151,19 @@ function meldung(text) {
   const m = $('meldung'); m.textContent = text; m.classList.add('zeig');
   clearTimeout(meldTimer); meldTimer = setTimeout(() => m.classList.remove('zeig'), 2200);
 }
+const tasche = new Tasche(scene, katze, { x: 13.0, y: geheimE.y, z: 8.75 }, t => meldung(t));
+// Raumfahrt: Landeplatz, Rakete, Planeten (js/raumfahrt.js)
+const nebelErde = { farbe: scene.fog.color.clone(), nah: scene.fog.near, fern: scene.fog.far }, sonneErde = sonne.color.clone();
+const raum = new Raumfahrt({ scene, kamera, world, R, bau, katze, kind: kinder[0], tasche, aufgaben, umgebung, Q, meldung: t => meldung(t), schalk: (p, t) => schalk(p, t),
+  umgebungBauen: frag => umgebung.mach(frag), wasser: () => katze.wasser,
+  garderobeAus: an => { if (garderobe.angezogen) garderobe.angezogen.visible = !an; if (katze.krone) katze.krone.visible = !an; garderobe.knopf.style.display = an ? 'none' : ''; garderobe.liste.classList.remove('zeig'); },
+  neuerPlanet: p => { naepfe.push(...p.naepfe); verstecke.push(...p.verstecke); for (const b of p.bewohner) b.m.kamera = kamera; for (const a of p.bewohner) a.streichelWarte = 0; },
+  ortswechsel: p => {
+    leben = p || { bewohner, maeuse, hunde }; letzterRaum = '';
+    Object.assign(nebelNormal, p ? { farbe: new T.Color(p.licht.nebel), nah: p.licht.nah, fern: p.licht.fern } : nebelErde); if (p) sonne.color.set(p.licht.sonne); else sonne.color.copy(sonneErde);
+    himmel.netz.visible = !p; umgebungJetzt = p ? p.env : umgebung.draussen; luft = 1; $('luft').classList.remove('zeig'); $('bTauchen').style.display = 'none'; katze.wasser = null; katze.unterWasser = false;
+  } });
+let umgebungJetzt = umgebung.draussen;
 function schalk(p, text) { punkte += p; hud(); meldung(text + (p ? ` +${p}` : '')); }
 
 // ---------- Осколки ----------
@@ -192,15 +211,15 @@ function pfote() {
   const p = katze.pos, fx = Math.sin(katze.yaw), fz = Math.cos(katze.yaw);
   // Angel-Spiel läuft? Dann zählt die Pfote dort
   if (angeln.aktiv) { angelErgebnis(angeln.druecken()); return; }
+  // Roter Knopf, Rakete oder Goldschmuck?
+  if (raum.pfote()) return;
   // An der Konsole im Spielzimmer? Dann Klötzchen spielen!
   if (amKonsole()) { kloetzchenStart(); return; }
   // Am Glücksrad? Drehen!
   const rad = raeder.find(r => r.nah(katze.fuesse));
   if (rad) { if (rad.drehen()) { ton.plopp(1); meldung('🎡 Das Glücksrad dreht sich …'); aufgaben.melde('gluecksrad'); } return; }
   // Maus erwischt?
-  for (const m of maeuse) if (m.fangen(katze)) {
-    ton.juhu(); gefangen.maeuse++;
-    schalk(20, '🐭 Maus gefangen!'); aufgaben.melde('maus');
+  for (const m of leben.maeuse) if (m.fangen(katze)) { mausGefangen();
     return;
   }
   // Am Aquarium? Oben drauf = schubsen, davor = angeln!
@@ -235,6 +254,12 @@ function pfote() {
       return;
     }
   }
+}
+
+function mausGefangen() {
+  ton.juhu(); gefangen.maeuse++; aufgaben.melde('maus');
+  if (raum.planet) aufgaben.melde('alienmaus');
+  schalk(20, raum.planet ? '👽🐭 Alienmaus gefangen!' : '🐭 Maus gefangen!');
 }
 
 // ---------- Aquarium: Fische angeln ----------
@@ -397,6 +422,7 @@ function gluecksPreis(rad, p) {
 // ---------- Сковородкой по голове ----------
 function getroffen(b) {
   b.wut = Math.max(0, b.wut - 35);
+  if (raum.planet) { ton.klatsch(); schaden(1, '👽 GLIBSCH! Mit der Wabbel-Klatsche! −❤️', b.fuesse, `😿 ${b.def.name} hat dich erwischt!`); return; }
   if (b.opa) ton.klatsch(); else ton.bong();
   schaden(1, b.opa ? '📰 KLATSCH! −❤️' : '🍳 BONG! −❤️', b.fuesse, `😿 ${b.def.name} hat dich erwischt!`);
 }
@@ -421,11 +447,11 @@ function schaden(n, text, von, endeText = '😿 Keine Herzen mehr!') {
   sterne(1.6);
   herzen = Math.max(0, herzen - n); hud();
   if (herzen > 0) { meldung(text); return; }
-  meldung(`${endeText} Die Katze wacht in der Geheimkammer auf …`);
+  meldung(`${endeText} Die Katze wacht ${raum.planet ? 'neben der Rakete' : 'in der Geheimkammer'} auf …`);
   laeuft = false;
   setTimeout(() => {
-    katze.teleport(startPunkt); katze.unverwundbar = 2;
-    for (const x of bewohner) x.reset();
+    katze.teleport(raum.planet ? raum.aufwachen : startPunkt); katze.unverwundbar = 2;
+    for (const x of leben.bewohner) x.reset();
     herzen = 5; hud(); laeuft = true;
   }, 1800);
 }
@@ -476,6 +502,7 @@ let blickYaw = Math.PI, blickPitch = -0.2, ichSicht = !matchMedia('(pointer: coa
 const kamPos = new T.Vector3();
 function kameraSetzen(dt) {
   if (imKH) { unfall.kamera(kamera); return; }
+  if (raum.kameraSetzen(kamera, blickYaw, blickPitch, dt)) return;
   const p = katze.pos;
   const dir = new T.Vector3(Math.sin(blickYaw) * Math.cos(blickPitch), Math.sin(blickPitch), Math.cos(blickYaw) * Math.cos(blickPitch));
   if (ichSicht) {
@@ -505,7 +532,7 @@ function versteckPruefen() {
   const v = verstecke.find(v => k.x > v.x0 && k.x < v.x1 && k.z > v.z0 && k.z < v.z1 && Math.abs(k.y - v.y) < 0.4);
   const war = katze.versteckt; katze.versteckt = !!v;
   if (v && !war) {
-    const gejagt = bewohner.some(b => b.zustand === 'jagd' || b.zustand === 'schlag');
+    const gejagt = leben.bewohner.some(b => b.zustand === 'jagd' || b.zustand === 'schlag');
     const schwanz = v.info === 'Schwanz guckt raus' ? ' (Psst … dein Schwanz guckt raus!)' : '';
     meldung(gejagt ? `🙈 Versteckt ${v.name}! Hier findet dich keiner – warte, bis sie sich beruhigt.` : `🙈 Versteckt ${v.name}.${schwanz || ' Hier sieht dich keiner.'}`);
     if (gejagt) aufgaben.melde('versteck');
@@ -531,20 +558,32 @@ function gangPruefen() {
 let letzterRaum = '';
 const geheimGesehen = new Set();
 function ortZeigen() {
-  const so = sied.ort(katze.fuesse);
-  let { etage, raum } = bau.raumAn(katze.fuesse), wer = 'Omas Haus';
+  const so = raum.planet ? raum.planet.ort(katze.fuesse) : sied.ort(katze.fuesse);
+  let { etage, raum: raumHier } = bau.raumAn(katze.fuesse), wer = 'Omas Haus';
   const draussen = so ? null : drauss.ort(katze.fuesse);
-  if (so) { raum = so.raum; wer = so.haus?.name; }
-  else if (draussen) { const dr = drauss.raum(katze.fuesse); raum = dr; wer = dr?.haus; }
-  const txt = so ? so.name : draussen ? `Draußen · ${draussen}` : (raum ? `${etage.name} · ${raum.name}` : etage.name === 'Auf dem Dach' ? 'Auf dem Dach' : `${etage.name} · …`);
+  if (so) { raumHier = so.raum; wer = so.haus?.name; }
+  else if (draussen) { const dr = drauss.raum(katze.fuesse); raumHier = dr; wer = dr?.haus; }
+  const txt = so ? so.name : draussen ? `Draußen · ${draussen}` : (raumHier ? `${etage.name} · ${raumHier.name}` : etage.name === 'Auf dem Dach' ? 'Auf dem Dach' : `${etage.name} · …`);
   if (txt !== letzterRaum) {
-    letzterRaum = txt; $('ort').textContent = '📍 ' + txt;
-    if (raum && raum.geheim && wer && !geheimGesehen.has(wer + raum.name)) {
-      geheimGesehen.add(wer + raum.name);
-      meldung(raum.name === 'Geheimkammer' ? '🤫 Geheimkammer! Hier findet dich niemand.' : `🤫 Geheimraum entdeckt: ${raum.name}!`);
-      aufgaben.einmal('geheimraum', wer + ':' + raum.name);
+    letzterRaum = txt; if (raumHier?.name === 'Geheimkammer') auspacken(); $('ort').textContent = '📍 ' + txt;
+    if (raumHier && raumHier.geheim && wer && !geheimGesehen.has(wer + raumHier.name)) {
+      geheimGesehen.add(wer + raumHier.name);
+      meldung(raumHier.name === 'Geheimkammer' ? '🤫 Geheimkammer! Hier findet dich niemand.' : `🤫 Geheimraum entdeckt: ${raumHier.name}!`);
+      aufgaben.einmal('geheimraum', wer + ':' + raumHier.name);
     }
   }
+}
+
+// Goldschmuck zu Hause in die Schatzecke legen
+function auspacken() {
+  const a = tasche.auspacken(); if (!a) return;
+  setTimeout(() => { ton.juhu(); schalk(a.punkte, `💰 ${a.n} Schmuckstück${a.n > 1 ? 'e' : ''} in die Schatzecke gelegt!`); aufgaben.melde('schatz', a.n); }, 900);
+}
+// Freundliche Aliens: Miau in der Nähe → sie streicheln die Katze (außer sie sind gerade sauer)
+function alienStreicheln() {
+  const k = katze.fuesse, b = leben.bewohner.find(b => b.zustand === 'ruhe' && b.wut < 25 && !(b.streichelWarte > 0) && Math.hypot(b.fuesse.x - k.x, b.fuesse.z - k.z) < 2.4);
+  if (!b) return; b.streichelWarte = 15; b.warte = 3; b.weg = null; setTimeout(ton.schnurren, 300); if (herzen < 5) { herzen++; hud(); }
+  schalk(5, `👽 ${b.def.name}: „Blubb! So ein weiches Erdentier!“ 💕 +❤️`); aufgaben.melde('alienfreund');
 }
 
 // ---------- Draußen ----------
@@ -695,23 +734,30 @@ function frame() {
   let dt = Math.min(0.1, jetzt - uhr); uhr = jetzt;
   zeit += dt;
   const ein = steuer.holen();
+  if (laeuft && raum.imFlug) {                       // im Weltall: eigene Szene
+    raum.flugSchritt(dt, ein, zeit);
+    if (raum.imFlug) { nachbild.mEnde.uniforms.uHell.value = 1; nachbild.male(raum.weltall.szene, raum.weltall.kamera); fps(dt); return; }
+  }
   if (laeuft) {
     const empf = steuer.touch ? 0.0045 : 0.0028;
     blickYaw -= ein.dx * empf; blickPitch -= ein.dy * empf;
     blickPitch = Math.max(ichSicht ? -1.35 : -1.2, Math.min(ichSicht ? 1.35 : 0.7, blickPitch));
     if (ein.kamera) { ichSicht = !ichSicht; $('bKamera').textContent = ichSicht ? '🎥' : '👁️'; meldung(ichSicht ? '👁️ Mit Katzenaugen' : '🎥 Von hinten'); }
+    if (ein.kind) raum.kindRufen();
+    if (!raum.frei) { ein.x = ein.z = 0; ein.springen = ein.pfote = ein.tragen = ein.miau = ein.kamera = false; }
     if (ein.miau) { ton.miau(); katze.miauZeit = 0.6; aergern(katze.fuesse, 4, false); }
     if (ein.pfote) pfote();
     if (ein.tragen) tragen();
     if (ein.liste) aufgaben.zeig(!aufgaben.liste.classList.contains('zeig'));
-    for (const h of hunde) if (h.schritt(dt, katze) === 'wuff') {
-      aergern(h.pos, 12, true); aufgaben.melde('hund');
-      if (!h.gemeldet) { h.gemeldet = true; meldung('🐶 WUFF! Der Hund bellt – davon werden Oma und Opa wach!'); }
+    for (const h of leben.hunde) if (h.schritt(dt, katze) === 'wuff') {
+      aergern(h.pos, 12, true); aufgaben.melde('hund'); if (raum.planet) aufgaben.melde('alienhund');
+      if (!h.gemeldet) { h.gemeldet = true; meldung(raum.planet ? '👽🐶 WUBB-WUBB! Ein Alienhund! Er will spielen – und weckt die Aliens!' : '🐶 WUFF! Der Hund bellt – davon werden Oma und Opa wach!'); }
     }
     for (const b of bewohner) if (b.opa) { if (b.zustand === 'puste' && !b.pusteGemeldet) aufgaben.melde('opa'); b.pusteGemeldet = b.zustand === 'puste'; }
-    aquarienSchritt(dt);
+    if (!raum.planet) aquarienSchritt(dt);
     for (const kd of kinder) {
-      const e = kd.schritt(dt, katze, bewohner, ein.miau);
+      if (kd.ort !== raum.ort) { raum.kindSchritt(dt, {}); continue; }
+      const e = kd.schritt(dt, katze, leben.bewohner, ein.miau); raum.kindSchritt(dt, e);
       if (e.leckerli) {
         ton.mampf(); setTimeout(ton.schnurren, 600);
         if (herzen < 5) { herzen++; hud(); }
@@ -723,7 +769,9 @@ function frame() {
         ton.juhu(); aufgaben.melde('retten');
       }
     }
-    for (const s of sauger) {
+    raum.schritt(dt, zeit);
+    if (raum.planet && ein.miau) alienStreicheln();
+    if (!raum.planet) for (const s of sauger) {
       const e = s.schritt(dt, katze, scherben, scene);
       if (e.schreck) {
         katze.vy = 6.5; katze.schub = { x: e.weg.x * 3, z: e.weg.z * 3 }; ton.miau();
@@ -736,38 +784,39 @@ function frame() {
       } else fahrZeit = 0;
       if (e.gesaugt && !s.gesaugtGesagt) { s.gesaugtGesagt = true; meldung('🤖 Der Staubsauger saugt die Scherben weg.'); }
     }
-    draussenSchritt(dt, ein);
+    for (const b of leben.bewohner) if (b.streichelWarte > 0) b.streichelWarte -= dt;
+    if (!raum.planet && raum.frei) draussenSchritt(dt, ein);
     for (const r of raeder) { const p = r.schritt(dt); if (p) gluecksPreis(r, p); }
     if (!radHinweis && raeder.some(r => r.nah(katze.fuesse))) { radHinweis = true; meldung('🎡 Ein Glücksrad! Drück 🐾 zum Drehen.'); }
     // beim Angeln sitzt die Katze still
     if (angeln.aktiv) { ein.x = 0; ein.z = 0; ein.springen = false; }
     if (angeln.schritt(dt) === 'weg') angelErgebnis('weg');
     if (!aquaHinweis && !angeln.aktiv && amAquarium()) { aquaHinweis = true; meldung('🐟 Am Aquarium: Pfote drücken = Fische angeln!'); }
-    for (const m of maeuse) {
+    for (const m of leben.maeuse) {
       const e = m.schritt(dt, katze);
       if (e === 'entwischt') meldung('🐭 Die Maus ist entwischt!');
-      if (e === 'gefangen') { ton.juhu(); gefangen.maeuse++; schalk(20, '🐭 Maus gefangen!'); aufgaben.melde('maus'); }
-      if (e === 'raus' && bau.raumAn(katze.fuesse).etage === bau.etagen[m.e]) meldung('🐭 Piep! Die Maus ist aus ihrem Loch gekommen!');
+      if (e === 'gefangen') mausGefangen();
+      if (e === 'raus' && !raum.planet && bau.raumAn(katze.fuesse).etage === bau.etagen[m.e]) meldung('🐭 Piep! Die Maus ist aus ihrem Loch gekommen!');
     }
     fischSchritt(dt);
     rest += dt;
     let n = 0, springen = ein.springen;
     while (rest >= SCHRITT && n < 5) {
-      if (rutsch) rutschen(SCHRITT); else katze.schritt(SCHRITT, { ...ein, springen, pitch: blickPitch }, blickYaw, ichSicht);
+      if (rutsch) rutschen(SCHRITT); else if (raum.frei) katze.schritt(SCHRITT, { ...ein, springen, pitch: blickPitch }, blickYaw, ichSicht);
       tragenSchritt();
       springen = false;
-      for (const b of bewohner) if (b.schritt(SCHRITT, katze) === 'treffer') getroffen(b);
+      for (const b of leben.bewohner) if (b.schritt(SCHRITT, katze) === 'treffer') getroffen(b);
       world.step();
       rest -= SCHRITT; n++;
     }
     if (katze.gesprungen) { katze.gesprungen = false; }
     // Gefallen ins Nichts? Zurück in die Geheimkammer
-    if (katze.pos.y < -6) { katze.teleport(startPunkt); meldung('🐱 Hoppla! Die Katze ist wieder zu Hause.'); }
+    if (katze.pos.y < -6) { katze.teleport(raum.planet ? raum.aufwachen : startPunkt); meldung(raum.planet ? '🐱 Hoppla!' : '🐱 Hoppla! Die Katze ist wieder zu Hause.'); }
     ortZeigen();
-    versteckPruefen(); gangPruefen();
+    if (raum.frei) { versteckPruefen(); gangPruefen(); }
     heilen(dt);
     katze.langsam = unfall.tempoFaktor();
-    for (const b of bewohner) if (b.spruch) { meldung(b.emoji + ' ' + b.spruch); b.spruch = ''; }
+    for (const b of leben.bewohner) if (b.spruch) { meldung(b.emoji + ' ' + b.spruch); b.spruch = ''; }
   }
   unfall.schritt(katze);
   if (imKH && !unfall.aktiv('kh')) ausDemKrankenhaus();
@@ -789,15 +838,17 @@ function frame() {
   }
   scherbenSchritt(dt);
   for (const a of bau.anim) a(zeit);
-  katze.zeichne(dt, zeit, !ichSicht);
-  for (const b of bewohner) b.zeichne(dt, zeit);
-  for (const m of maeuse) m.zeichne(dt, zeit);
-  for (const h of hunde) h.zeichne(dt);
-  for (const s of sauger) s.zeichne(dt, zeit);
-  for (const kd of kinder) kd.zeichne(dt, zeit);
-  verkehr.zeichne(dt);
-  for (const m of menschen) m.zeichne(dt, zeit);
-  kellner.zeichne(dt);
+  katze.zeichne(dt, zeit, raum.frei ? !ichSicht : raum.zustand === 'rein' || raum.zustand === 'raus');
+  for (const b of leben.bewohner) b.zeichne(dt, zeit);
+  for (const m of leben.maeuse) m.zeichne(dt, zeit);
+  for (const h of leben.hunde) h.zeichne(dt);
+  for (const kd of kinder) if (kd.ort === raum.ort) kd.zeichne(dt, zeit);
+  if (!raum.planet) {
+    for (const s of sauger) s.zeichne(dt, zeit);
+    verkehr.zeichne(dt);
+    for (const m of menschen) m.zeichne(dt, zeit);
+    kellner.zeichne(dt);
+  }
   // Die Sonne wandert mit der Katze (damit es überall Schatten gibt)
   const kp = katze.pos;
   // (in kleinen Schritten, sonst flimmern die Schattenränder)
@@ -810,8 +861,8 @@ function frame() {
   licht(dt);
   himmel.schritt(zeit); gartenZeit.value = zeit;
   strahlen.schritt(zeit, kamera, drinnen > 0.5, renderer.domElement.height / 390);
-  gras.schritt(kamera, katze.fuesse);
-  gras.halme.visible = gras.blumen.visible = drinnen < 0.5 || (kamera.position.y > 0 && kamera.position.y < 2.8);   // oben im Haus sieht man das Gras nicht: sparen
+  gras.schritt(kamera, katze.fuesse); if (raum.planet?.gras) raum.planet.gras.schritt(kamera, katze.fuesse);
+  gras.halme.visible = gras.blumen.visible = !raum.planet && drinnen < 0.5 || (kamera.position.y > 0 && kamera.position.y < 2.8);   // oben im Haus sieht man das Gras nicht: sparen
   bildNr++; if (bildNr % 2 === 0 || dt > 0.03) renderer.shadowMap.needsUpdate = true;      // Schatten nur bei jedem zweiten Bild neu
   nachbild.male(scene, kamera);
   fps(dt);
@@ -819,14 +870,14 @@ function frame() {
 
 // Drinnen ist das Licht wärmer und dunkler als draußen – die Augen „gewöhnen“ sich langsam um
 let drinnen = 1, bildNr = 0;
-const imHaus = p => (p.x > 0 && p.x < 14 && p.z > 0 && p.z < 10 && p.y < 8) || !!drauss.raum(p) || !!sied.ort(p)?.raum;
+const imHaus = p => (p.x > 0 && p.x < 14 && p.z > 0 && p.z < 10 && p.y < 8) || !!drauss.raum(p) || !!sied.ort(p)?.raum || !!raum.planet?.ort(p).raum;
 function licht(dt) {
   const ziel = imHaus(kamera.position) ? 1 : 0;
   drinnen += (ziel - drinnen) * Math.min(1, dt * 3);
-  scene.environment = drinnen > 0.5 ? umgebung.drinnen : umgebung.draussen;
+  scene.environment = drinnen > 0.5 ? umgebung.drinnen : umgebungJetzt;
   scene.environmentIntensity = drinnen > 0.5 ? 0.4 : 0.75;
   himmelLicht.intensity = 0.35 - drinnen * 0.1;
-  nachbild.mEnde.uniforms.uHell.value = 0.95 + drinnen * (kamera.position.y > 5.6 && kamera.position.y < 9 ? 0.95 : 0.5);   // auf dem Dachboden ist nur ein kleines Fenster
+  nachbild.mEnde.uniforms.uHell.value = 0.95 + drinnen * (raum.planet ? 0.75 : kamera.position.y > 5.6 && kamera.position.y < 9 ? 0.95 : 0.5);   // auf dem Dachboden ist nur ein kleines Fenster
 }
 
 let fz = 0, fs = 0, langsam = 0, stufe = 0;
@@ -845,7 +896,7 @@ function fps(dt) {
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight); nachbild.groesse();
-  kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix();
+  kamera.aspect = innerWidth / innerHeight; kamera.updateProjectionMatrix(); raum.weltall?.groesse();
 });
 
 kamPos.copy(katze.pos);
@@ -857,10 +908,10 @@ $('start').onclick = () => {
   ton.tonStart();
   $('titel').style.display = 'none';
   laeuft = true; steuer.aktiv = true;
-  aufgaben.knopf.style.display = ''; garderobe.knopf.style.display = '';
+  aufgaben.knopf.style.display = ''; garderobe.knopf.style.display = tasche.knopf.style.display = '';
   if (!matchMedia('(pointer: coarse)').matches && renderer.domElement.requestPointerLock) { try { renderer.domElement.requestPointerLock(); } catch {} }
   meldung('🐱 Du bist in der Geheimkammer auf dem Dachboden. Los, mach Unfug!');
   if (unfall.aktiv('kh')) insKrankenhaus(true);      // noch im Krankenhaus (auch nach Neuladen)
 };
 // Für Tests im Browser
-window.__km = { unfall, insKrankenhaus, drauss, sied, raeder, verkehr, menschen, kellner, klotz, luft: () => luft, rutsch: () => rutsch, kinder, sauger, hunde, aufgaben, tragen, maeuse, angeln, gefangen, nachbild, renderer, sonne, scene, katze, bewohner, netz, bau, world, kamera, setBlick: (y, p) => { blickYaw = y; blickPitch = p; }, setIch: v => { ichSicht = v; } };
+window.__km = { raum, tasche, unfall, insKrankenhaus, drauss, sied, raeder, verkehr, menschen, kellner, klotz, luft: () => luft, rutsch: () => rutsch, kinder, sauger, hunde, aufgaben, tragen, maeuse, angeln, gefangen, nachbild, renderer, sonne, scene, katze, bewohner, netz, bau, world, kamera, setBlick: (y, p) => { blickYaw = y; blickPitch = p; }, setIch: v => { ichSicht = v; } };
