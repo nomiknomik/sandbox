@@ -29,6 +29,25 @@
   /* Menü und Spielende */
   .fenster{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0007;z-index:4;padding:16px}
   .fenster[hidden]{display:none}
+  .fenster{overflow-y:auto;touch-action:pan-y} .fenster .karte{margin:auto}   /* kleines Handy: Menü lässt sich schieben */
+  /* Level-Leiste, Kompass zum König, Spuck-Knopf, große Ansage */
+  #level{position:fixed;top:calc(56px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:176px;pointer-events:none;
+         background:#0006;border-radius:12px;padding:4px 10px 7px;font-size:14px;font-weight:700;text-align:center;z-index:2}
+  #balken{height:7px;border-radius:4px;background:#ffffff33;overflow:hidden;margin-top:3px} #balken i{display:block;height:100%;width:0;border-radius:4px;background:var(--gold);transition:width .3s}
+  #kompass{position:fixed;top:calc(56px + env(safe-area-inset-top));right:10px;width:76px;height:76px;border-radius:50%;background:#0007;border:2px solid #ffffff33;
+           pointer-events:none;z-index:2;display:flex;align-items:center;justify-content:center;font-size:30px}
+  #kompass b{position:absolute;bottom:9px;font-size:11px;line-height:1;text-shadow:0 1px 2px #000}
+  #kompass span{margin-top:-8px} #kompass.gesperrt span{filter:grayscale(1) opacity(.75)}
+  #nadel{position:absolute;inset:0} #nadel::after{content:'';position:absolute;right:-9px;top:50%;margin-top:-10px;border:10px solid transparent;border-left:17px solid var(--gold);border-right:0;filter:drop-shadow(0 1px 1px #000)}
+  #spuck{position:fixed;right:16px;bottom:calc(44px + env(safe-area-inset-bottom));width:84px;height:84px;border-radius:50%;border:0;padding:6px;z-index:3;touch-action:none;
+         background:conic-gradient(var(--gold) calc(var(--voll,1)*360deg),#0006 0)}
+  #spuck span{display:flex;width:100%;height:100%;border-radius:50%;align-items:center;justify-content:center;font-size:38px;background:#173A24}
+  #spuck.leer span{opacity:.55} #spuck:active{transform:scale(.94)}
+  #ansage{position:fixed;left:0;right:0;top:27%;text-align:center;pointer-events:none;z-index:3;font-weight:800;font-size:32px;line-height:1.2;text-shadow:0 3px 0 #0009,0 0 14px #000a;opacity:0;padding:0 14px}
+  #ansage small{display:block;font-size:18px} #ansage.da{animation:da 3s both}
+  @keyframes da{0%{opacity:0;transform:scale(.5)}12%{opacity:1;transform:scale(1.08)}20%,80%{opacity:1;transform:none}100%{opacity:0}}
+  .punkt{display:inline-block;width:18px;height:18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#5CE0FF 35%,#8A45D9)}
+  [hidden]{display:none!important}
   .karte{background:var(--panel);border-radius:24px;padding:22px 22px 18px;max-width:420px;width:100%;text-align:center;
          box-shadow:0 10px 0 #0B1F12,0 20px 40px #0008;border:2px solid #ffffff22}
   .karte h1{margin:0 0 4px;font-size:44px;letter-spacing:1px;text-shadow:0 4px 0 #0B1F12}
@@ -50,11 +69,15 @@
 <body>
   <canvas id="feld3d" hidden></canvas>   <!-- 3D-Garten (grafik3d.js) -->
   <canvas id="feld"></canvas>            <!-- klassisch: alles; in 3D nur Zahlen und Karte -->
-  <div id="oben"><div class="pille">🍎 <span id="punkte">0</span></div><div class="pille">🏆 <span id="rekord">0</span></div></div>
+  <div id="oben"><div class="pille"><i class="punkt"></i> <span id="punkte">0</span></div><div class="pille">🏆 <span id="rekord">0</span></div></div>
   <a id="portal" href="../../">🕹<span> Alle Spiele</span></a>
   <button id="ton">🔊</button>
   <button id="pause">⏸</button>
   <div id="version"></div>
+  <div id="level" hidden><span id="levelname"></span><div id="balken"><i></i></div></div>
+  <div id="kompass" hidden><div id="nadel"></div><span>👑</span><b></b></div>   <!-- zeigt immer zum König -->
+  <button id="spuck" hidden aria-label="Spucken"><span></span></button>
+  <div id="ansage"></div>
 
   <!-- Startmenü -->
   <div class="fenster" id="menue">
@@ -62,6 +85,8 @@
       <h1 id="titel"><span id="titelbild">🐍</span> Schlange</h1>
       <!-- Logo aus ChatGPT; fehlt es, bleibt die Schrift -->
       <img id="logo" src="bilder/logo.webp" alt="Schlange" hidden onload="this.hidden=false;titel.hidden=true">
+      <div class="zeile">Wo spielen wir?</div>
+      <div class="wahl" id="orte"></div>
       <div class="zeile">Farbe der Schlange</div>
       <div class="wahl" id="farben"></div>
       <div class="zeile">Tempo</div>
@@ -71,7 +96,7 @@
       <div class="zeile">Grafik</div>
       <div class="wahl" id="grafik"></div>
       <button class="los" id="start">▶ Los!</button>
-      <div id="hilfe">Wischen oder Pfeiltasten. Iss Obst und werde lang! Die größere Schlange frisst die kleinere. Triffst du einen Gegner <b>am Kopf</b>, frisst du ihn immer! <b style="color:#7CFF8A">grüne</b> Zahl = fressbar, <b style="color:#FF8A7C">rote</b> Zahl = Vorsicht!</div>
+      <div id="hilfe">Wischen oder Pfeiltasten. Sammle leuchtende Kugeln und werde zur Wasser-, Eis-, Feuer- und Schattenschlange! <b>Tippen</b> (oder Leertaste) = spucken. <b style="color:#FF8A7C">Rote Linie</b> am Rand = Game Over. <b style="color:#7CFF8A">Grüne</b> Zahl = fressbar, <b style="color:#FF8A7C">rote</b> = Vorsicht, aber ein <b>Kopftreffer</b> klappt immer. Ziel: Als Schattenschlange den König 👑 in den Kopf beißen. Der Pfeil zeigt dir den Weg.</div>
     </div>
   </div>
 
@@ -88,7 +113,7 @@
 
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '0.6';
+const APP_VERSION = '0.7';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;
@@ -107,26 +132,29 @@ versionEl.onclick = async () => {
   } catch { zeig('offline – v' + APP_VERSION, 2500); }
 };
 
-// ---------- Bilder (kommen später aus ChatGPT, bis dahin Emojis) ----------
-// Liegt eine Datei in bilder/, wird sie benutzt – sonst wird das Emoji gemalt.
-const BILDER = {
-  '🍎': 'apfel', '🍒': 'kirschen', '🍓': 'erdbeere', '🍌': 'banane', '🍉': 'melone',
-  '🍇': 'trauben', '🍊': 'orange', '🥕': 'karotte', '🌟': 'goldapfel', '💎': 'diamant', '🐍': 'schlange',
-};
-const bildCache = {};
-for (const [emoji, datei] of Object.entries(BILDER)) {
-  const img = new Image();
-  img.onload = () => { bildCache[emoji] = img; if (emoji === '🐍') document.getElementById('titelbild').innerHTML = '<img src="' + img.src + '" alt="">'; };
-  img.src = 'bilder/' + datei + '.webp';
-}
-
 // ---------- Einstellungen (merkt sich das Gerät) ----------
 const FARBEN = { gruen: ['#4CD964', '#2E9E45', '#1C6B2E'], blau: ['#4DB8FF', '#2479D6', '#174C8F'],
                  lila: ['#C07CFF', '#8A45D9', '#5A2A96'], gold: ['#FFD54A', '#E0A21A', '#9A6A08'], rot: ['#FF6B5E', '#D93A2F', '#8F1F18'] };
+const NORMALE = Object.keys(FARBEN);       // diese Farben kann man aussuchen
+// Besondere Schlangen: hell, mittel, dunkel, Bauch
+Object.assign(FARBEN, { wasser: ['#6FE6FF', '#1C8CE8', '#0A3F9E', '#D8F8FF'], eis: ['#FFFFFF', '#A6E0F7', '#4C9CCB', '#FFFFFF'],
+  feuer: ['#FFC22E', '#FF5312', '#8E0B08', '#FFE08A'], schatten: ['#1E0B36', '#35125F', '#C45CFF', '#5A2A8C'], koenig: ['#E8354E', '#9C1030', '#FFCF3F', '#FFE9A8'] });
+const LEUCHT = a => FARBEN[a][a === 'schatten' ? 2 : 0];       // Farbe für Funken
+// Level: Ab so vielen Punkten verwandelt sich deine Schlange
+const LEVEL = [
+  { name: 'Schlange', zeichen: '🐍', ab: 0 },
+  { name: 'Wasserschlange', zeichen: '💧', ab: 30, art: 'wasser', tut: 'Spucke bremst die anderen' },
+  { name: 'Eisschlange', zeichen: '❄️', ab: 80, art: 'eis', tut: 'Spucke friert die anderen ein' },
+  { name: 'Feuerschlange', zeichen: '🔥', ab: 160, art: 'feuer', tut: 'Spucke macht die anderen kürzer' },
+  { name: 'Schattenschlange', zeichen: '⚡', ab: 280, art: 'schatten', tut: 'Blitze! Jetzt kannst du den König beißen' },
+];
+const ORTE = { '🌳 Garten': 'garten', '🏜️ Wüste': 'wueste', '🏙️ Stadt': 'stadt', '🦜 Regenwald': 'regenwald' };
 const TEMPOS = { '🐢 Langsam': 190, '🐇 Normal': 140, '🚀 Schnell': 95 };
 const GEGNER = { '🐍 3': 3, '🐍 6': 6, '🐍 10': 10 };
-let einst = { farbe: 'gruen', tempo: '🐇 Normal', gegner: '🐍 6', grafik: '🌳 3D-Garten', ton: true };
+let einst = { farbe: 'gruen', tempo: '🐇 Normal', gegner: '🐍 6', grafik: '✨ 3D', ort: '🌳 Garten', ton: true };
 try { Object.assign(einst, JSON.parse(localStorage.getItem('schlange-einst') || '{}')); } catch {}
+if (einst.grafik !== '🟩 Klassisch') einst.grafik = '✨ 3D';
+if (!ORTE[einst.ort]) einst.ort = '🌳 Garten';
 const speichern = () => { try { localStorage.setItem('schlange-einst', JSON.stringify(einst)); } catch {} };
 let rekord = 0; try { rekord = +localStorage.getItem('schlange-rekord') || 0; } catch {}
 document.getElementById('rekord').textContent = rekord;
@@ -139,14 +167,15 @@ function wahlKnoepfe(id, werte, schluessel, malen) {
     if (malen) { b.className = 'farbe'; b.style.background = 'linear-gradient(' + FARBEN[w][0] + ',' + FARBEN[w][2] + ')'; }
     else b.textContent = w;
     if (einst[schluessel] === w) b.classList.add('an');
-    b.onclick = () => { einst[schluessel] = w; speichern(); wahlKnoepfe(id, werte, schluessel, malen); ton(660, 0.05); };
+    b.onclick = () => { einst[schluessel] = w; speichern(); wahlKnoepfe(id, werte, schluessel, malen); ton(660, 0.05); if (schluessel === 'ort') ortWechseln(); };
     box.appendChild(b);
   }
 }
-wahlKnoepfe('farben', Object.keys(FARBEN), 'farbe', true);
+wahlKnoepfe('farben', NORMALE, 'farbe', true);
+wahlKnoepfe('orte', Object.keys(ORTE), 'ort');
 wahlKnoepfe('tempos', Object.keys(TEMPOS), 'tempo');
 wahlKnoepfe('gegner', Object.keys(GEGNER), 'gegner');
-wahlKnoepfe('grafik', ['🌳 3D-Garten', '🟩 Klassisch'], 'grafik');
+wahlKnoepfe('grafik', ['✨ 3D', '🟩 Klassisch'], 'grafik');
 
 // ---------- Töne (ganz einfache Piepser, kein Download) ----------
 let audio = null;
@@ -167,15 +196,17 @@ tonKnopf.onclick = () => { einst.ton = !einst.ton; speichern(); tonKnopf.textCon
 
 // ---------- Die Welt ----------
 // Die Welt ist viel größer als der Bildschirm. Die Kamera folgt deiner Schlange.
-// Wer am Rand der Welt rausläuft, kommt auf der anderen Seite wieder rein – es gibt keine Wand.
-const WB = 60, WH = 60;                    // Weltgröße in Kästchen (gerade Zahl, damit das Karomuster passt)
-const OBST = ['🍎', '🍒', '🍓', '🍌', '🍉', '🍇', '🍊', '🥕'];
-const OBST_ANZAHL = 45;
+// Am Rand ist eine rote Linie: Wer sie berührt, hat verloren!
+const WB = 70, WH = 70;                    // Weltgröße in Kästchen
+const KUGELFARBEN = ['#FF4D5E', '#FF9A2E', '#FFE04A', '#4CE06A', '#3FD0FF', '#5B7BFF', '#C264FF', '#FF7AC8'];
+const KUGEL_ANZAHL = 100;
 const cv = document.getElementById('feld'), ctx = cv.getContext('2d');
+const BODEN2D = { garten: ['#7BD35A', '#6CC24C'], wueste: ['#EFD08A', '#E6C27A'], stadt: ['#A9AFB8', '#9CA2AC'], regenwald: ['#2F8A45', '#27793B'] };
 let W, H, DPR, Z, muster, g3 = null;                  // Z = Kästchengröße in Pixeln
 
-const ring = (v, n) => ((v % n) + n) % n;                 // 61 -> 1, -1 -> 59
-const abst = (d, n) => ring(d + n / 2, n) - n / 2;         // kürzester Weg über den Rand (-30 … 29)
+const klemm = (v, a, b) => Math.max(a, Math.min(b, v));
+const drin = (x, y) => x >= 0 && y >= 0 && x < WB && y < WH;   // innerhalb der roten Linie?
+const entfernt = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 const feldNr = (x, y) => y * WB + x;
 
 function groesse() {
@@ -187,54 +218,63 @@ function groesse() {
   const m = document.createElement('canvas'); m.width = m.height = 2 * Z * DPR;
   const b = m.getContext('2d'); b.scale(DPR, DPR);
   for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) {
-    b.fillStyle = (x + y) % 2 ? '#6CC24C' : '#7BD35A'; b.fillRect(x * Z, y * Z, Z, Z);
+    b.fillStyle = BODEN2D[ORTE[einst.ort]][(x + y) % 2]; b.fillRect(x * Z, y * Z, Z, Z);
     b.fillStyle = '#ffffff1a'; b.fillRect(x * Z, y * Z, Z, Z * 0.12);
     b.fillStyle = '#0000001a'; b.fillRect(x * Z, y * Z + Z * 0.88, Z, Z * 0.12);
   }
   muster = ctx.createPattern(m, 'repeat');
   if (g3) g3.groesse(W, H, DPR);
 }
+function ortWechseln() { groesse(); if (g3) g3.setzeOrt(ORTE[einst.ort]); }
 function rund(c, x, y, w, h, r) { c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h); }
 
 // ---------- Spielzustand ----------
 let schlangen = [], ich = null, essen = new Map(), punkte = 0, laeuft = false, pausiert = false, tot = false;
-let takt, letzterSchritt, funken = [], texte = [], wackeln = 0, kamera = { x: 0, y: 0 }, bonusUhr = 0;
+let takt, letzterSchritt, funken = [], texte = [], wackeln = 0, kamera = { x: WB / 2, y: WH / 2 }, bonusUhr = 0;
+let level = 0, koenig = null, laengste = null, schuesse = [], spuckBereit = 0, uhr = 0, bissPause = 0, amZiel = false;
 
-function neueSchlange(x, y, laenge, farbe, bot) {
-  const r = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }][Math.floor(Math.random() * 4)];
-  const richtung = bot ? r : { x: 1, y: 0 };
+const RICHTUNGEN = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }];
+function neueSchlange(x, y, laenge, farbe, bot, richtung = { x: 1, y: 0 }) {
   const koerper = [];
-  for (let i = 0; i < laenge; i++) koerper.push({ x: ring(x - richtung.x * i, WB), y: ring(y - richtung.y * i, WH) });
-  return { koerper, vorher: koerper.map(s => ({ ...s })), richtung, wunsch: [], farbe, bot, lebt: true, wachsen: 0, geboren: performance.now() };
+  for (let i = 0; i < laenge; i++) koerper.push({ x: x - richtung.x * i, y: y - richtung.y * i });
+  return { koerper, vorher: koerper.map(s => ({ ...s })), richtung, wunsch: [], farbe, bot, lebt: true, wachsen: 0, frost: 0, bremse: 0, phase: -1, geboren: performance.now() };
 }
 
-// Gegner an einer freien Stelle, nicht direkt vor deiner Nase
-function neuerGegner() {
-  const farben = Object.keys(FARBEN).filter(f => f !== einst.farbe);
-  let x, y, n = 0;
-  do { x = Math.floor(Math.random() * WB); y = Math.floor(Math.random() * WH); }
-  while (n++ < 200 && (belegt(x, y) || (ich && Math.abs(abst(x - ich.koerper[0].x, WB)) + Math.abs(abst(y - ich.koerper[0].y, WH)) < 14)));
-  const laenge = 3 + Math.floor(Math.random() * Math.max(4, ich ? ich.koerper.length + 4 : 8));
-  schlangen.push(neueSchlange(x, y, Math.min(laenge, 40), farben[Math.floor(Math.random() * farben.length)], true));
+// Gegner an einer freien Stelle, nicht direkt vor deiner Nase und nicht zu nah am Rand
+function neuerGegner(istKoenig) {
+  const farben = NORMALE.filter(f => f !== einst.farbe);
+  const laenge = istKoenig ? 30 : Math.min(40, 3 + Math.floor(Math.random() * Math.max(4, ich ? ich.koerper.length + 4 : 8)));
+  const weg = istKoenig ? 32 : 14;
+  for (let n = 0; n < 400; n++) {
+    const x = 5 + Math.floor(Math.random() * (WB - 10)), y = 5 + Math.floor(Math.random() * (WH - 10)), r = RICHTUNGEN[Math.floor(Math.random() * 4)];
+    if (!drin(x - r.x * laenge, y - r.y * laenge) || belegt(x, y)) continue;
+    const s = neueSchlange(x, y, laenge, istKoenig ? 'koenig' : farben[Math.floor(Math.random() * farben.length)], true, r);
+    if (ich && (entfernt(s.koerper[0], ich.koerper[0]) < weg || s.koerper.some(k => entfernt(k, ich.koerper[0]) < 9))) continue;
+    s.jaeger = Math.random() < 0.5;          // Jäger greifen dich an, wenn du König bist
+    if (istKoenig) { koenig = s; s.krone = 'gross'; }
+    schlangen.push(s); return;
+  }
 }
 
 function belegt(x, y) {
   return essen.has(feldNr(x, y)) || schlangen.some(s => s.lebt && s.koerper.some(k => k.x === x && k.y === y));
 }
-function legeEssen(art, extra) {
+function legeEssen(farbe, extra) {
   let x, y, n = 0;
   do { x = Math.floor(Math.random() * WB); y = Math.floor(Math.random() * WH); } while (belegt(x, y) && ++n < 500);
-  essen.set(feldNr(x, y), { x, y, art, geboren: performance.now(), ...extra });
+  essen.set(feldNr(x, y), { x, y, farbe, wert: 1, geboren: performance.now(), ...extra });
 }
-const zufallsObst = () => OBST[Math.floor(Math.random() * OBST.length)];
+const zufallsFarbe = () => KUGELFARBEN[Math.floor(Math.random() * KUGELFARBEN.length)];
 
 function neuesSpiel() {
-  schlangen = []; essen = new Map(); funken = []; texte = []; ich = null;
+  schlangen = []; essen = new Map(); funken = []; texte = []; schuesse = []; ich = koenig = laengste = null;
   ich = neueSchlange(Math.floor(WB / 2), Math.floor(WH / 2), 3, einst.farbe, false);
   schlangen.push(ich);
   for (let i = 0; i < GEGNER[einst.gegner]; i++) neuerGegner();
-  for (let i = 0; i < OBST_ANZAHL; i++) legeEssen(zufallsObst());
-  punkte = 0; tot = false; bonusUhr = 0;
+  neuerGegner(true); while (!koenig) neuerGegner(true);
+  for (let i = 0; i < KUGEL_ANZAHL; i++) legeEssen(zufallsFarbe());
+  punkte = 0; tot = false; bonusUhr = 0; level = 0; uhr = 0; spuckBereit = 0; bissPause = 0; amZiel = false;
+  ansageEl.className = ''; zeigLevel();
   takt = TEMPOS[einst.tempo];
   document.getElementById('punkte').textContent = 0;
   letzterSchritt = performance.now();
@@ -251,31 +291,36 @@ function botDenkt(b, wer) {
   const kopf = b.koerper[0], len = b.koerper.length;
   const r = b.richtung;
   const moeglich = [r, { x: r.y, y: -r.x }, { x: -r.y, y: r.x }];
-  // Ziel suchen: kleinere Schlange in der Nähe jagen, sonst nächstes Essen
+  // Bist du König, wollen dich die Jäger in den Schwanz beißen!
+  const jagt = b.jaeger && ich.koenig && ich.lebt && !bissPause;
+  // Ziel suchen: kleinere Schlange in der Nähe jagen, sonst nächste Kugel
   let ziel = null, zielAbst = 1e9;
-  for (const s of schlangen) {
-    if (s === b || !s.lebt || s.koerper.length >= len) continue;
-    const d = Math.abs(abst(s.koerper[0].x - kopf.x, WB)) + Math.abs(abst(s.koerper[0].y - kopf.y, WH));
-    if (d < 8 && d < zielAbst) { ziel = s.koerper[0]; zielAbst = d; }
+  if (jagt) for (let i = 5; i < ich.koerper.length; i++) { const d = entfernt(ich.koerper[i], kopf); if (d < 26 && d < zielAbst) { ziel = ich.koerper[i]; zielAbst = d; } }
+  if (!ziel && b !== koenig) for (const s of schlangen) {              // der König jagt nicht, er bummelt herum
+    if (s === b || s === koenig || !s.lebt || s.koerper.length >= len) continue;
+    const d = entfernt(s.koerper[0], kopf);
+    if (d < (s === ich && s.koenig ? 20 : 8) && d < zielAbst) { ziel = s.koerper[0]; zielAbst = d; }
   }
   if (!ziel) for (const e of essen.values()) {
-    const d = Math.abs(abst(e.x - kopf.x, WB)) + Math.abs(abst(e.y - kopf.y, WH)) - (e.bis ? 4 : 0);
+    const d = entfernt(e, kopf) - (e.bis ? 4 : 0);
     if (d < zielAbst) { ziel = e; zielAbst = d; }
   }
   let beste = r, besteWertung = -1e9;
   for (const m of moeglich) {
-    const nx = ring(kopf.x + m.x, WB), ny = ring(kopf.y + m.y, WH);
+    const n = { x: kopf.x + m.x, y: kopf.y + m.y };
     let wertung = Math.random() * 3 + (m === r ? 1 : 0);
-    const da = wer.get(feldNr(nx, ny));
+    if (!drin(n.x, n.y)) wertung -= 3000;                          // Hilfe, die rote Linie!
+    const da = drin(n.x, n.y) ? wer.get(feldNr(n.x, n.y)) : null;
     if (da === b) wertung -= 1000;                                 // nicht in sich selbst beißen
-    else if (da) wertung += da.koerper.length < len ? 40 : -1000;  // kleinere fressen, größere meiden
+    else if (da && (da === koenig || b === koenig)) wertung -= 1000;  // vor dem König haben alle Angst, und er weicht aus
+    else if (da) wertung += da.koerper.length < len || (jagt && da === ich) ? 40 : -1000;  // kleinere fressen, größere meiden
     for (const s of schlangen) {                                   // Abstand halten von großen Köpfen – und von deinem!
       if (s === b || !s.lebt || (s.koerper.length < len && s !== ich)) continue;
-      const d = Math.abs(abst(s.koerper[0].x - nx, WB)) + Math.abs(abst(s.koerper[0].y - ny, WH));
+      const d = entfernt(s.koerper[0], n);
       if (s === ich ? d <= 1 : d <= 2) wertung -= (s === ich ? 30 : (3 - d) * 60);   // vor dir laufen sie nur noch wenig weg
     }
-    if (wertung > -500 && platz(nx, ny, wer, Math.min(len + 4, 50)) < Math.min(len + 4, 50)) wertung -= 400;   // Sackgasse?
-    if (ziel) wertung -= (Math.abs(abst(ziel.x - nx, WB)) + Math.abs(abst(ziel.y - ny, WH))) * 3;
+    if (wertung > -500 && !da && platz(n.x, n.y, wer, Math.min(len + 4, 50)) < Math.min(len + 4, 50)) wertung -= 400;   // Sackgasse?
+    if (ziel) wertung -= entfernt(ziel, n) * 3;
     if (wertung > besteWertung) { besteWertung = wertung; beste = m; }
   }
   b.richtung = beste;
@@ -286,9 +331,9 @@ function platz(x, y, wer, genug) {
   const gesehen = new Set([feldNr(x, y)]), liste = [[x, y]];
   while (liste.length && gesehen.size < genug) {
     const [cx, cy] = liste.pop();
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = ring(cx + dx, WB), ny = ring(cy + dy, WH), nr = feldNr(nx, ny);
-      if (gesehen.has(nr) || wer.has(nr)) continue;
+    for (const { x: dx, y: dy } of RICHTUNGEN) {
+      const nx = cx + dx, ny = cy + dy, nr = feldNr(nx, ny);
+      if (!drin(nx, ny) || gesehen.has(nr) || wer.has(nr)) continue;
       gesehen.add(nr); liste.push([nx, ny]);
     }
   }
@@ -307,29 +352,35 @@ function schritt() {
     const w = ich.wunsch.shift();
     if (w.x !== -ich.richtung.x || w.y !== -ich.richtung.y) ich.richtung = w;
   }
-  let wer = karte();
-  for (const s of schlangen) if (s.lebt && s.bot) botDenkt(s, wer);
+  uhr++; if (bissPause) bissPause--;
+  const wer = karte();
+  for (const s of schlangen) if (s.lebt && s.bot && !s.frost && s.phase !== 0) botDenkt(s, wer);
   // Alle bewegen sich gleichzeitig
   for (const s of schlangen) {
     if (!s.lebt) continue;
+    s.steht = false;
+    if (s.frost) { s.frost--; s.phase = -1; s.steht = true; s.vorher = s.koerper.map(k => ({ ...k })); continue; }   // eingefroren
+    if (s.phase === 0) { s.phase = 1; s.steht = true; continue; }                  // gebremst: zweite Hälfte vom Kästchen
+    s.phase = s.bremse > 0 ? (s.bremse--, 0) : -1;
     s.vorher = s.koerper.map(k => ({ ...k }));
     const k = s.koerper[0];
-    s.koerper.unshift({ x: ring(k.x + s.richtung.x, WB), y: ring(k.y + s.richtung.y, WH) });
+    s.koerper.unshift({ x: k.x + s.richtung.x, y: k.y + s.richtung.y });
     if (s.bot && s.koerper.length >= 40) s.wachsen = 0;    // Gegner werden höchstens 40 lang – du kannst größer werden!
     if (s.wachsen > 0) { s.wachsen--; s.vorher.push({ ...s.vorher[s.vorher.length - 1] }); }
     else s.koerper.pop();
   }
-  // Essen
+  // Rote Linie berührt? Game Over!
+  for (const s of schlangen) if (s.lebt && !drin(s.koerper[0].x, s.koerper[0].y)) zerfallen(s, 'Du hast die rote Linie berührt!');
+  // Kugeln einsammeln
   for (const s of schlangen) {
     if (!s.lebt) continue;
     const k = s.koerper[0], nr = feldNr(k.x, k.y), e = essen.get(nr);
     if (!e) continue;
     essen.delete(nr);
-    const wert = e.art === '🌟' ? 5 : e.art === '💎' ? 3 : 1;
-    s.wachsen += e.art === '🌟' ? 3 : 1;
-    (s.beulen = s.beulen || []).push(performance.now());   // in 3D wandert das Obst als Beule durch den Bauch
-    if (s === ich) gewinn(wert, e, wert > 1 ? '#FFD54A' : '#FF5A4A');
-    if (!e.rest) legeEssen(zufallsObst());          // Reste von Schlangen wachsen nicht nach
+    s.wachsen += e.wert > 3 ? 3 : 1;
+    (s.beulen = s.beulen || []).push(performance.now());   // in 3D wandert die Kugel als Beule durch den Bauch
+    if (s === ich) gewinn(e.wert, e, e.farbe);
+    if (!e.rest) legeEssen(zufallsFarbe());          // Reste von Schlangen wachsen nicht nach
   }
   // Kopftreffer (Superkraft, nur für dich): Triffst du mit deinem Kopf den Kopf
   // einer Gegnerschlange, frisst du sie – egal wie groß sie ist!
@@ -338,9 +389,9 @@ function schritt() {
   if (ich.lebt) {
     const k = ich.koerper[0];
     for (const b of schlangen) {
-      if (b === ich || !b.lebt) continue;
+      if (b === ich || !b.lebt || (b === koenig && level < 4)) continue;   // den König schafft nur die Schattenschlange
       const bk = b.koerper[0];
-      const nebenKopf = Math.abs(abst(bk.x - k.x, WB)) <= 1 && Math.abs(abst(bk.y - k.y, WH)) <= 1;
+      const nebenKopf = Math.abs(bk.x - k.x) <= 1 && Math.abs(bk.y - k.y) <= 1;
       if (nebenKopf || b.koerper.slice(0, 4).some(t => t.x === k.x && t.y === k.y)) { fressen(ich, b, true); break; }
     }
   }
@@ -348,22 +399,137 @@ function schritt() {
   for (const a of schlangen) {
     if (!a.lebt) continue;
     const k = a.koerper[0];
-    if (a.koerper.slice(1).some(t => t.x === k.x && t.y === k.y)) { zerfallen(a, 'Du hast dich selbst gebissen!'); continue; }
+    // In den eigenen Schwanz gebissen: Das Stück ab der Bissstelle ist weg
+    const biss = a.steht ? -1 : a.koerper.findIndex((t, i) => i && t.x === k.x && t.y === k.y);
+    if (biss > 0) {
+      const ab = a.koerper.length - biss;
+      kuerze(a, ab);
+      if (a === ich) { texte.push({ x: k.x + 0.5, y: k.y - 0.6, t: '✂️ −' + ab, leben: 1.4 }); wackeln = 8; ton(260, 0.2, 'sawtooth', 0.09); }
+    }
     for (const b of schlangen) {
       if (b === a || !b.lebt) continue;
       if (!b.koerper.some(t => t.x === k.x && t.y === k.y)) continue;
-      if (a.koerper.length > b.koerper.length) fressen(a, b);
+      if (b === koenig || a === koenig) {                         // Der König ist stärker als alle Kleineren – sein Körper ist unbesiegbar
+        const anderer = a === koenig ? b : a;
+        if (anderer.koerper.length < koenig.koerper.length || (anderer === ich && level < 4)) fressen(koenig, anderer);
+        else if (anderer === ich && a === ich && !a.steht) texte.push({ x: k.x + 0.5, y: k.y - 0.6, t: 'In den Kopf beißen!', leben: 1.4 });
+      }
+      else if (b === ich && ich.koenig && a.koerper.length <= ich.koerper.length) {   // Angriff auf dich als König
+        const ab = kuerze(ich, 6); bissPause = 25;
+        texte.push({ x: k.x + 0.5, y: k.y - 0.6, t: '😬 −' + ab, leben: 1.4 }); wackeln = 8; ton(260, 0.2, 'sawtooth', 0.09);
+        zerfallen(a);
+      }
+      else if (a.koerper.length > b.koerper.length) fressen(a, b);
       else fressen(b, a);
       break;
     }
   }
+  fliegen();
   schlangen = schlangen.filter(s => s.lebt || s === ich);
+  if (koenig && !koenig.lebt) koenig = null;
+  if (!koenig && !ich.koenig) neuerGegner(true);          // es muss immer einen König geben
+  kroneVergeben();
   // Bonus taucht ab und zu auf
-  if (++bonusUhr > 40) { bonusUhr = 0; legeEssen(Math.random() < 0.6 ? '🌟' : '💎', { bis: performance.now() + 15000 }); }
+  if (++bonusUhr > 40) { bonusUhr = 0; legeEssen(...(Math.random() < 0.6 ? ['#FFC21A', { wert: 5, bis: performance.now() + 15000 }] : ['#7FF0FF', { wert: 3, bis: performance.now() + 15000 }])); }
   for (const [nr, e] of essen) if (performance.now() > (e.bis || e.weg || Infinity)) essen.delete(nr);   // Bonus und Reste verschwinden wieder
   // Neue Gegner kommen nach
-  while (schlangen.filter(s => s.bot).length < GEGNER[einst.gegner]) neuerGegner();
+  while (schlangen.filter(s => s.bot && s !== koenig).length < GEGNER[einst.gegner]) { const n = schlangen.length; neuerGegner(); if (schlangen.length === n) break; }
   takt = Math.max(70, TEMPOS[einst.tempo] - ich.koerper.length * 0.6);   // je länger, desto schneller
+}
+
+// Nimmt der Schlange hinten n Stücke weg (3 bleiben immer übrig). Reste werden auf Wunsch zu Kugeln.
+function kuerze(s, n, reste) {
+  n = Math.min(n, s.koerper.length - 3); if (n <= 0) return 0;
+  const ab = s.koerper.splice(s.koerper.length - n); s.vorher.length = Math.min(s.vorher.length, s.koerper.length);
+  ab.forEach((k, i) => { if (i % 3 === 0) spritzer(k.x, k.y, FARBEN[s.farbe][0], 5); if (reste && i % 2 === 0) restKugel(k, FARBEN[s.farbe][0]); });
+  return n;
+}
+function restKugel(k, farbe) {
+  if (drin(k.x, k.y) && !essen.has(feldNr(k.x, k.y))) essen.set(feldNr(k.x, k.y), { x: k.x, y: k.y, farbe, wert: 1, geboren: performance.now(), rest: true, weg: performance.now() + 25000 });
+}
+
+// Die längste Schlange trägt die kleine Krone (der König zählt nicht mit, er hat die große)
+function kroneVergeben() {
+  const dabei = schlangen.filter(s => s.lebt && s !== koenig && !s.koenig);
+  let l = dabei.includes(laengste) ? laengste : null;
+  for (const s of dabei) if (!l || s.koerper.length > l.koerper.length) l = s;
+  if (l !== laengste && l === ich) { texte.push({ x: ich.koerper[0].x + 0.5, y: ich.koerper[0].y - 1.2, t: '👑 Längste Schlange!', leben: 1.8 }); ton(700, 0.1, 'triangle', 0.12); setTimeout(() => ton(1050, 0.2, 'triangle', 0.12), 90); }
+  laengste = l;
+  for (const s of schlangen) s.krone = s === koenig || s.koenig ? 'gross' : s === l ? 'klein' : '';
+}
+
+// ---------- Level: die Schlange verwandelt sich ----------
+const ansageEl = document.getElementById('ansage');
+function ansage(gross, klein) { ansageEl.innerHTML = gross + '<small>' + klein + '</small>'; ansageEl.className = ''; void ansageEl.offsetWidth; ansageEl.className = 'da'; }
+function zeigLevel() {
+  const l = LEVEL[level], n = LEVEL[level + 1];
+  document.getElementById('levelname').textContent = ich.koenig ? '👑 König' : l.zeichen + ' ' + l.name;
+  document.querySelector('#balken i').style.width = (n ? klemm((punkte - l.ab) / (n.ab - l.ab), 0, 1) * 100 : 100) + '%';
+  document.querySelector('#spuck span').textContent = l.zeichen;
+  kompassEl.classList.toggle('gesperrt', level < 4 && !ich.koenig);
+}
+function pruefeLevel() {
+  const alt = level;
+  while (LEVEL[level + 1] && punkte >= LEVEL[level + 1].ab) level++;
+  if (level !== alt) {
+    const l = LEVEL[level], k = ich.koerper[0];
+    ich.farbe = l.art; spuckBereit = 0;
+    ansage(l.zeichen + ' ' + l.name + '!', l.tut);
+    for (const t of ich.koerper.slice(0, 20)) spritzer(t.x, t.y, LEUCHT(l.art), 6);
+    [520, 660, 780, 1040].forEach((f, i) => setTimeout(() => ton(f, 0.14, 'triangle', 0.13), i * 90));
+  }
+  zeigLevel();
+}
+
+// ---------- Spucken ----------
+const SPUCKPAUSE = 9;                      // so viele Schritte dauert es, bis neue Spucke da ist
+function spucke() {
+  if (!laeuft || pausiert || !level || uhr < spuckBereit) return;
+  const k = ich.koerper[0], r = ich.richtung;
+  schuesse.push({ x: k.x, y: k.y, ax: k.x, ay: k.y, r, art: LEVEL[level].art, reichweite: 14 });
+  spuckBereit = uhr + SPUCKPAUSE;
+  if (level === 4) { ton(1600, 0.05, 'sawtooth', 0.1); setTimeout(() => ton(180, 0.25, 'sawtooth', 0.12), 40); }
+  else ton([0, 340, 1250, 160][level], 0.18, ['', 'sine', 'triangle', 'sawtooth'][level], 0.14);
+}
+// Alle Schüsse fliegen 4 Kästchen pro Schritt. Es zählt auch, wenn sie knapp danebengehen.
+function fliegen() {
+  schuesse = schuesse.filter(s => !s.fertig);
+  if (!schuesse.length) return;
+  const wer = karte();
+  for (const s of schuesse) {
+    s.ax = s.x; s.ay = s.y;
+    for (let i = 0; i < 4 && !s.fertig; i++) {
+      s.x += s.r.x; s.y += s.r.y;
+      if (!drin(s.x, s.y) || --s.reichweite <= 0) { s.fertig = true; break; }
+      for (const q of [0, 1, -1]) {
+        const x = s.x + s.r.y * q, y = s.y + s.r.x * q, b = drin(x, y) && wer.get(feldNr(x, y));
+        if (b && b.bot && b.lebt) { treffer(b, s.art, x, y); s.fertig = true; break; }
+      }
+    }
+  }
+}
+function treffer(b, art, x, y) {
+  let t = '', plus = 2;
+  if (art === 'wasser') { b.bremse = 12; t = '💧 gebremst'; }
+  if (art === 'eis') { b.frost = 14; t = '❄️ eingefroren'; }
+  if (art === 'feuer') t = '🔥';
+  if (art === 'schatten') { b.frost = 14; t = '⚡'; plus = 10; }         // Blitze geben viel mehr Punkte!
+  if (art === 'feuer' || art === 'schatten') {
+    if (b === koenig) t += art === 'feuer' ? ' König ist zu stark!' : ' eingefroren';
+    else { const ab = kuerze(b, Math.ceil(b.koerper.length * (art === 'feuer' ? 0.35 : 0.5)), true); if (ab) t += ' −' + ab; }
+  }
+  spritzer(x, y, LEUCHT(art), 26);
+  texte.push({ x: x + 0.5, y: y - 0.8, t, leben: 1.3 });
+  gewinn(plus, { x, y }, LEUCHT(art));
+}
+
+// ---------- Endziel: selbst König werden ----------
+function werdeKoenig() {
+  ich.koenig = true; amZiel = true; bissPause = 40;
+  ansage('👑 Du bist der König!', 'Vorsicht: Jetzt wollen dich alle beißen');
+  for (const k of ich.koerper.slice(0, 25)) spritzer(k.x, k.y, '#FFD54A', 9);
+  [523, 523, 523, 698, 880, 1047].forEach((f, i) => setTimeout(() => ton(f, 0.22, 'triangle', 0.15), i * 130));
+  zeigLevel();
 }
 
 function fressen(gross, klein, kopftreffer) {
@@ -373,12 +539,13 @@ function fressen(gross, klein, kopftreffer) {
   spritzer(k.x, k.y, FARBEN[klein.farbe][0], 34);
   if (gross === ich) { gewinn(klein.koerper.length, k, FARBEN[klein.farbe][0]); ton(300, 0.15, 'square', 0.1); setTimeout(() => ton(900, 0.2, 'triangle', 0.12), 100); }
   if (kopftreffer) { texte.push({ x: k.x + 0.5, y: k.y - 0.6, t: '💥 KOPFTREFFER!', leben: 1.4 }); wackeln = 8; spritzer(k.x, k.y, '#FFE14D', 30); }
-  if (klein === ich) ende('Eine größere Schlange hat dich gefressen!');
+  if (klein === koenig && gross === ich) werdeKoenig();
+  if (klein === ich) ende(gross === koenig ? 'Der König hat dich gefressen!' : 'Eine größere Schlange hat dich gefressen!');
 }
-// Ohne Fresser zerfällt die Schlange zu Obst
+// Ohne Fresser zerfällt die Schlange zu Kugeln
 function zerfallen(s, grund) {
   s.lebt = false;
-  s.koerper.forEach((k, i) => { if (i % 2 === 0 && !essen.has(feldNr(k.x, k.y))) essen.set(feldNr(k.x, k.y), { x: k.x, y: k.y, art: zufallsObst(), geboren: performance.now(), rest: true, weg: performance.now() + 25000 }); });
+  s.koerper.forEach((k, i) => { if (i % 2 === 0) restKugel(k, zufallsFarbe()); });
   spritzer(s.koerper[0].x, s.koerper[0].y, FARBEN[s.farbe][0], 20);
   if (s === ich) ende(grund);
 }
@@ -395,6 +562,7 @@ function gewinn(n, wo, farbe) {
   document.getElementById('punkte').textContent = punkte;
   spritzer(wo.x, wo.y, farbe, 18);
   texte.push({ x: wo.x + 0.5, y: wo.y + 0.5, t: '+' + n, leben: 1 });
+  pruefeLevel();
   if (n > 1) { ton(880, 0.1, 'triangle', 0.12); setTimeout(() => ton(1320, 0.15, 'triangle', 0.12), 80); }
   else ton(600 + Math.min(punkte, 40) * 10, 0.07);
 }
@@ -408,15 +576,17 @@ function ende(grund) {
   setTimeout(() => {
     document.getElementById('endtitel').textContent = grund.includes('gefressen') ? 'Gefressen! 😱' : 'Autsch! 💥';
     document.getElementById('endpunkte').textContent = punkte;
-    document.getElementById('endtext').textContent = grund + (neuerRekord && punkte > 0 ? ' 🏆 Neuer Rekord!' : ' Rekord: ' + rekord);
+    document.getElementById('endtext').textContent = grund + (neuerRekord && punkte > 0 ? ' 🏆 Neuer Rekord!' : ' Rekord: ' + rekord) + (amZiel ? ' 👑 Du warst König!' : level ? ' Du warst: ' + LEVEL[level].zeichen + ' ' + LEVEL[level].name + '.' : '');
     document.getElementById('ende').hidden = false;
   }, 1000);
 }
 
 // ---------- Malen ----------
 // Welt-Kästchen -> Bildschirm-Pixel (die Kamera steht in der Mitte)
-const sx = wx => W / 2 + abst(wx - kamera.x, WB) * Z;
-const sy = wy => H / 2 + abst(wy - kamera.y, WH) * Z;
+const sx = wx => W / 2 + (wx - kamera.x) * Z;
+const sy = wy => H / 2 + (wy - kamera.y) * Z;
+// Wie weit ist diese Schlange zwischen altem und neuem Kästchen? (gebremste brauchen zwei Schritte)
+const anteil = (s, t) => s.phase === 0 ? t / 2 : s.phase === 1 ? 0.5 + t / 2 : t;
 // Bildschirm-Pixel eines Punktes in der Höhe h über dem Boden – klassisch oder in 3D
 const in3D = () => g3 && einst.grafik !== '🟩 Klassisch';
 const ort = (wx, wy, h) => in3D() ? g3.ort(wx, wy, h) : [sx(wx), sy(wy) - h * Z];
@@ -429,52 +599,64 @@ function helle(hex, f) {
 }
 
 function malBoden() {
-  const versX = ring(W / 2 - kamera.x * Z, 2 * Z), versY = ring(H / 2 - kamera.y * Z, 2 * Z);
+  const mod = v => ((v % (2 * Z)) + 2 * Z) % (2 * Z), versX = mod(W / 2 - kamera.x * Z), versY = mod(H / 2 - kamera.y * Z);
   ctx.save(); ctx.translate(versX, versY); ctx.fillStyle = muster; ctx.fillRect(-versX, -versY, W, H); ctx.restore();
-  // Grashalme und Blumen an festen Stellen der Welt
-  const x0 = Math.floor(kamera.x - W / 2 / Z) - 1, y0 = Math.floor(kamera.y - H / 2 / Z) - 1;
-  for (let y = y0; y < y0 + H / Z + 3; y++) for (let x = x0; x < x0 + W / Z + 3; x++) {
-    const gx = ring(x, WB), gy = ring(y, WH), h = (gx * 7 + gy * 13) % 11;
-    if (h !== 0 && h !== 5) continue;
-    const px = sx(gx), py = sy(gy);
-    if (h === 0) { ctx.fillStyle = '#4FA83A'; for (let i = 0; i < 3; i++) ctx.fillRect(px + Z * (0.3 + i * 0.15), py + Z * (0.45 - (i % 2) * 0.1), Z * 0.07, Z * 0.25); }
-    else if ((gx + gy) % 3 === 0) { ctx.fillStyle = ['#FFF', '#FFD84A', '#FF8AC8'][gx % 3]; ctx.beginPath(); ctx.arc(px + Z * 0.5, py + Z * 0.5, Z * 0.07, 0, 7); ctx.fill(); }
+  // Kleine Sachen an festen Stellen der Welt
+  const wo = ORTE[einst.ort], x0 = Math.floor(kamera.x - W / 2 / Z) - 1, y0 = Math.floor(kamera.y - H / 2 / Z) - 1;
+  for (let y = Math.max(0, y0); y < Math.min(WH, y0 + H / Z + 3); y++) for (let x = Math.max(0, x0); x < Math.min(WB, x0 + W / Z + 3); x++) {
+    const h = (x * 7 + y * 13) % 11, px = sx(x), py = sy(y);
+    if (h === 0 && wo !== 'stadt') { ctx.fillStyle = { garten: '#4FA83A', wueste: '#B99A4E', regenwald: '#58C04A' }[wo]; for (let i = 0; i < 3; i++) ctx.fillRect(px + Z * (0.3 + i * 0.15), py + Z * (0.45 - (i % 2) * 0.1), Z * 0.07, Z * 0.25); }
+    else if (h === 5 && (x + y) % 3 === 0) { ctx.fillStyle = { garten: ['#FFF', '#FFD84A', '#FF8AC8'], wueste: ['#B98E52', '#D9B06A', '#A67C45'], stadt: ['#6E747E', '#7C828C', '#5F656E'], regenwald: ['#FF5A7A', '#FFB52E', '#C77CFF'] }[wo][x % 3]; ctx.beginPath(); ctx.arc(px + Z * 0.5, py + Z * 0.5, Z * (wo === 'stadt' ? 0.22 : 0.07), 0, 7); ctx.fill(); }
   }
+  // Draußen ist es dunkel, dazwischen leuchtet die rote Linie
+  const l = sx(0), o = sy(0), re = sx(WB), u = sy(WH);
+  ctx.fillStyle = '#0009'; ctx.beginPath(); ctx.rect(-30, -30, W + 60, H + 60); ctx.rect(l, o, re - l, u - o); ctx.fill('evenodd');
+  ctx.strokeStyle = '#FF1E2E44'; ctx.lineWidth = Z * 0.7; ctx.strokeRect(l, o, re - l, u - o);
+  ctx.strokeStyle = '#FF1E2E'; ctx.lineWidth = Z * 0.22; ctx.strokeRect(l, o, re - l, u - o);
 }
 
 function malEssen(e, jetzt) {
   const px = sx(e.x + 0.5), py = sy(e.y + 0.5);
   if (!sichtbar(px, py, Z)) return;
-  const hops = Math.sin((jetzt - e.geboren) / 220 + e.x) * Z * 0.1;
-  let s = Z * (e.rest ? 0.8 : 1.05) * Math.min(1, (jetzt - e.geboren) / 250);
-  if (e.bis) {
-    if (e.bis - jetzt < 3000 && Math.floor(jetzt / 120) % 2) return;
-    s *= 1.15 + Math.sin(jetzt / 120) * 0.06;
-    ctx.fillStyle = '#FFE58A55'; ctx.beginPath(); ctx.arc(px, py, Z * 0.8, 0, 7); ctx.fill();
+  if (e.bis && e.bis - jetzt < 3000 && Math.floor(jetzt / 120) % 2) return;
+  const g = Z * (e.wert > 1 ? 0.4 : e.rest ? 0.2 : 0.25) * Math.min(1, (jetzt - e.geboren) / 250) * (1 + Math.sin(jetzt / 250 + e.x) * 0.08);
+  ctx.fillStyle = e.farbe + '44'; ctx.beginPath(); ctx.arc(px, py, g * 1.6, 0, 7); ctx.fill();
+  ctx.fillStyle = e.farbe; ctx.beginPath(); ctx.arc(px, py, g, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fffc'; ctx.beginPath(); ctx.arc(px - g * 0.3, py - g * 0.35, g * 0.3, 0, 7); ctx.fill();
+}
+
+// Die Spucke fliegt (klassische Ansicht)
+function malSchuesse(t) {
+  for (const s of schuesse) {
+    const x = s.ax + (s.x - s.ax) * t + 0.5, y = s.ay + (s.y - s.ay) * t + 0.5;
+    if (s.art === 'schatten') {
+      ctx.strokeStyle = '#E9B8FF'; ctx.lineWidth = Z * 0.14; ctx.beginPath();
+      for (let i = 0; i <= 6; i++) { const q = (Math.random() - 0.5) * 0.7 * (i ? 1 : 0); ctx.lineTo(sx(x - s.r.x * i * 0.5 + s.r.y * q), sy(y - s.r.y * i * 0.5 + s.r.x * q)); }
+      ctx.stroke(); continue;
+    }
+    for (let i = 5; i >= 0; i--) { ctx.fillStyle = FARBEN[s.art][i % 2]; ctx.globalAlpha = 1 - i * 0.14; ctx.beginPath(); ctx.arc(sx(x - s.r.x * i * 0.3), sy(y - s.r.y * i * 0.3), Z * (0.34 - i * 0.04), 0, 7); ctx.fill(); }
+    ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = '#0003'; ctx.beginPath(); ctx.ellipse(px, py + Z * 0.32, Z * 0.32, Z * 0.12, 0, 0, 7); ctx.fill();
-  const img = bildCache[e.art];
-  if (img) ctx.drawImage(img, px - s / 2, py - s / 2 - Z * 0.1 - hops, s, s);
-  else { ctx.font = Math.round(s * 0.8) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(e.art, px, py - Z * 0.08 - hops); }
 }
 
 // Position jedes Stücks zwischen altem und neuem Kästchen (macht die Bewegung weich)
 function positionen(s, t) {
+  t = anteil(s, t);
   return s.koerper.map((k, i) => {
     const a = s.vorher[i] || k;
-    return { x: a.x + abst(k.x - a.x, WB) * t, y: a.y + abst(k.y - a.y, WH) * t };
+    return { x: a.x + (k.x - a.x) * t, y: a.y + (k.y - a.y) * t };
   });
 }
 
 function malSchlange(s, t) {
-  const [hell, mittel, dunkel] = FARBEN[s.farbe];
+  const [hell, mittel, dunkel] = FARBEN[s.frost ? 'eis' : s.farbe];
   const pos = positionen(s, t), n = pos.length;
   // Zwischenstücke einfügen, damit der Körper eine durchgehende Röhre ist
   const teile = [];
   for (let i = n - 1; i >= 0; i--) {
     const px = sx(pos[i].x + 0.5), py = sy(pos[i].y + 0.5);
     teile.push({ px, py, i });
-    if (i > 0) teile.push({ px: px + abst(pos[i - 1].x - pos[i].x, WB) * Z / 2, py: py + abst(pos[i - 1].y - pos[i].y, WH) * Z / 2, i: i - 0.5 });
+    if (i > 0) teile.push({ px: px + (pos[i - 1].x - pos[i].x) * Z / 2, py: py + (pos[i - 1].y - pos[i].y) * Z / 2, i: i - 0.5 });
   }
   const dick = 1 + Math.min(n, 40) / 100;                              // große Schlangen sind dicker
   const breite = i => Z * dick * (0.86 - 0.3 * (i / Math.max(n, 6)));
@@ -532,7 +714,11 @@ function malKopf(sch, cx, cy, hell, mittel, dunkel, tiefe, dick) {
   ctx.fillStyle = '#0006';
   for (const seite of [-1, 1]) { ctx.beginPath(); ctx.arc(s * 0.4, seite * s * 0.1, s * 0.03, 0, 7); ctx.fill(); }
   if (!sch.bot) { ctx.fillStyle = '#FF7A8A66'; for (const seite of [-1, 1]) { ctx.beginPath(); ctx.ellipse(-s * 0.08, seite * s * 0.38, s * 0.1, s * 0.06, 0, 0, 7); ctx.fill(); } }
+  if (sch.farbe === 'schatten') {      // die Schattenschlange hat besonders lange Zähne
+    ctx.fillStyle = '#fff'; for (const seite of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 0.4, seite * s * 0.3); ctx.lineTo(s * 0.86, seite * s * 0.2); ctx.lineTo(s * 0.44, seite * s * 0.12); ctx.fill(); }
+  }
   ctx.restore();
+  if (sch.krone) { ctx.font = Math.round(s * (sch.krone === 'gross' ? 1.05 : 0.6)) + 'px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('👑', cx, cy - s * (sch.krone === 'gross' ? 0.6 : 0.45)); }
 }
 
 // Zahl über jedem Gegner: grün = kleiner als du (fressbar), rot = größer (Vorsicht!)
@@ -541,12 +727,13 @@ function malSchilder(t) {
   ctx.font = '800 ' + Math.round(Z * 0.45) + 'px system-ui';
   for (const s of schlangen) {
     if (!s.bot || !s.lebt) continue;
-    const p = positionen(s, t)[0], [px, py] = ort(p.x + 0.5, p.y + 0.5, in3D() ? 1.7 : 0.95);
+    const p = positionen(s, t)[0], [px, py] = ort(p.x + 0.5, p.y + 0.5, (in3D() ? 1.7 : 0.95) + (s.krone === 'gross' ? 0.8 : s.krone ? 0.35 : 0));
     if (!sichtbar(px, py, Z)) continue;
-    const fressbar = s.koerper.length < ich.koerper.length;
+    const fressbar = s === koenig ? level === 4 : s.koerper.length < ich.koerper.length;
     ctx.fillStyle = fressbar ? '#1E9E58' : '#D93A2F';
-    rund(ctx, px - Z * 0.4, py - Z * 0.25, Z * 0.8, Z * 0.5, Z * 0.2); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillText(s.koerper.length, px, py + 1);
+    const text = s === koenig ? 'König' : (s.frost ? '❄️' : s.bremse ? '💧' : '') + s.koerper.length, b = Math.max(Z * 0.8, ctx.measureText(text).width + Z * 0.3);
+    rund(ctx, px - b / 2, py - Z * 0.25, b, Z * 0.5, Z * 0.2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillText(text, px, py + 1);
   }
 }
 
@@ -554,9 +741,11 @@ function malSchilder(t) {
 function malKarte() {
   const g = Math.min(130, W * 0.28), f = g / WB, x0 = 10, y0 = H - g - 30;
   ctx.fillStyle = '#0B2414cc'; rund(ctx, x0 - 4, y0 - 4, g + 8, g + 8, 10); ctx.fill();
-  ctx.fillStyle = '#ffffff22'; ctx.fillRect(x0 + (ring(kamera.x - W / 2 / Z, WB)) * f, y0 + ring(kamera.y - H / 2 / Z, WH) * f, Math.min(g, W / Z * f), Math.min(g, H / Z * f));
+  const l = klemm(kamera.x - W / 2 / Z, 0, WB), o = klemm(kamera.y - H / 2 / Z, 0, WH);
+  ctx.fillStyle = '#ffffff22'; ctx.fillRect(x0 + l * f, y0 + o * f, (klemm(kamera.x + W / 2 / Z, 0, WB) - l) * f, (klemm(kamera.y + H / 2 / Z, 0, WH) - o) * f);
+  ctx.strokeStyle = '#FF2A3A'; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, g, g);
   for (const s of schlangen) {
-    if (!s.lebt) continue;
+    if (!s.lebt || s === koenig) continue;       // den König musst du mit dem Kompass finden!
     ctx.fillStyle = s === ich ? '#fff' : (s.koerper.length < ich.koerper.length ? '#7CFF8A' : '#FF6B5E');
     for (const k of s.koerper) ctx.fillRect(x0 + k.x * f, y0 + k.y * f, Math.max(2, f), Math.max(2, f));
   }
@@ -584,6 +773,24 @@ function malEffekte() {
   ctx.globalAlpha = 1;
 }
 
+// Kompass: Der Pfeil zeigt von deinem Kopf zum König
+const kompassEl = document.getElementById('kompass'), nadelEl = document.getElementById('nadel'), spuckEl = document.getElementById('spuck'), levelEl = document.getElementById('level');
+let kompassZahl = '';
+function malKompass(t) {
+  const an = !!ich && laeuft;
+  levelEl.hidden = !an; kompassEl.hidden = !an; spuckEl.hidden = !an || !level;
+  if (!an) return;
+  spuckEl.style.setProperty('--voll', klemm(1 - (spuckBereit - uhr - t) / SPUCKPAUSE, 0, 1)); spuckEl.classList.toggle('leer', uhr < spuckBereit);
+  let zahl = 'Du!';
+  nadelEl.hidden = !koenig;
+  if (koenig) {
+    const a = positionen(ich, t)[0], b = positionen(koenig, t)[0];
+    nadelEl.style.transform = 'rotate(' + Math.atan2(b.y - a.y, b.x - a.x) + 'rad)';
+    zahl = String(Math.round(Math.hypot(b.x - a.x, b.y - a.y)));
+  }
+  if (zahl !== kompassZahl) kompassEl.lastElementChild.textContent = kompassZahl = zahl;
+}
+
 function schleife(jetzt) {
   if (laeuft && !pausiert) {
     while (jetzt - letzterSchritt >= takt && laeuft) { letzterSchritt += takt; schritt(); }
@@ -591,19 +798,20 @@ function schleife(jetzt) {
   const t = laeuft && !pausiert ? Math.min(1, (jetzt - letzterSchritt) / takt) : 1;
 
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  if (ich) { const k = positionen(ich, t)[0]; kamera = { x: ring(k.x + 0.5, WB), y: ring(k.y + 0.5, WH) }; }
+  if (ich) { const k = positionen(ich, t)[0]; kamera = { x: k.x + 0.5, y: k.y + 0.5 }; }
   if (wackeln > 0) { ctx.translate((Math.random() - 0.5) * wackeln, (Math.random() - 0.5) * wackeln); wackeln *= 0.85; if (wackeln < 0.5) wackeln = 0; }
   const drei = in3D(); bild3d.hidden = !drei;
   if (drei) {
     ctx.clearRect(-20, -20, W + 40, H + 40);
-    g3.male({ jetzt: performance.now(), t, schlangen, ich, essen, kopf: ich && kamera, wackeln });
+    g3.male({ jetzt: performance.now(), t, anteil, schlangen, schuesse, ich, essen, kopf: ich && kamera, wackeln });
   } else {
     malBoden();
     for (const e of essen.values()) malEssen(e, jetzt);
     for (const s of schlangen) if (s !== ich) malSchlange(s, t);
     if (ich) malSchlange(ich, t);
+    malSchuesse(t);
   }
-  malEffekte();
+  malEffekte(); malKompass(t);
   if (ich) { malSchilder(t); malKarte(); }
   if (pausiert) {
     ctx.fillStyle = '#0008'; ctx.fillRect(0, 0, W, H);
@@ -622,19 +830,26 @@ function lenke(x, y) {
 addEventListener('keydown', e => {
   const k = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0] }[e.key];
   if (k) { e.preventDefault(); lenke(...k); }
-  if (e.key === ' ' || e.key === 'p') pauseUmschalten();
+  if (e.key === ' ') { e.preventDefault(); if (!e.repeat) spucke(); }
+  if (e.key === 'p') pauseUmschalten();
 });
-// Wischen: schon während der Finger sich bewegt reagieren
-let tx = null, ty = null;
-cv.addEventListener('pointerdown', e => { tx = e.clientX; ty = e.clientY; });
+// Kurz tippen = spucken. Wischen: schon während der Finger sich bewegt reagieren
+let tx = null, ty = null, finger = null, tippZeit = 0;
+cv.addEventListener('pointerdown', e => { tx = e.clientX; ty = e.clientY; finger = e.pointerId; tippZeit = performance.now(); });
 cv.addEventListener('pointermove', e => {
-  if (tx === null) return;
+  if (tx === null || e.pointerId !== finger) return;
   const dx = e.clientX - tx, dy = e.clientY - ty;
   if (Math.hypot(dx, dy) < 24) return;
   if (Math.abs(dx) > Math.abs(dy)) lenke(Math.sign(dx), 0); else lenke(0, Math.sign(dy));
-  tx = e.clientX; ty = e.clientY;
+  tx = e.clientX; ty = e.clientY; tippZeit = 0;            // das war ein Wischen, kein Tippen
 });
-addEventListener('pointerup', () => { tx = ty = null; });
+addEventListener('pointerup', e => {
+  if (e.pointerId !== finger) return;
+  if (performance.now() - tippZeit < 260) spucke();
+  tx = ty = finger = null;
+});
+addEventListener('pointercancel', e => { if (e.pointerId === finger) tx = ty = finger = null; });
+spuckEl.addEventListener('pointerdown', e => { e.preventDefault(); spucke(); });
 
 function pauseUmschalten() { if (!laeuft) return; pausiert = !pausiert; document.getElementById('pause').textContent = pausiert ? '▶' : '⏸'; }
 document.getElementById('pause').onclick = pauseUmschalten;
@@ -645,11 +860,11 @@ document.getElementById('zummenue').onclick = () => { document.getElementById('e
 
 addEventListener('resize', groesse);
 groesse();
-for (let i = 0; i < OBST_ANZAHL; i++) legeEssen(zufallsObst());   // schon im Menü liegt Obst im Garten
+for (let i = 0; i < KUGEL_ANZAHL; i++) legeEssen(zufallsFarbe());   // schon im Menü liegen Kugeln da
 requestAnimationFrame(schleife);
-// 3D-Garten laden. Klappt das nicht (altes Gerät), bleibt einfach die klassische Grafik.
+// 3D-Welt laden. Klappt das nicht (altes Gerät), bleibt einfach die klassische Grafik.
 const bild3d = document.getElementById('feld3d');
-import('./grafik3d.js').then(m => { g3 = m.starte(bild3d, WB, WH, FARBEN); g3.groesse(W, H, DPR); }).catch(e => console.warn('3D geht hier nicht:', e));
+import('./grafik3d.js').then(m => { g3 = m.starte(bild3d, WB, WH, FARBEN); g3.groesse(W, H, DPR); g3.setzeOrt(ORTE[einst.ort]); }).catch(e => console.warn('3D geht hier nicht:', e));
 
 // Offline-Fähigkeit
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

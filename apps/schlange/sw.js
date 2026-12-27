@@ -1,9 +1,8 @@
 // Service Worker: macht die App offline-fähig.
 // WICHTIG: Bei jeder Änderung CACHE hochzählen (und APP_VERSION in index.html).
-const CACHE = 'schlange-v6';
+const CACHE = 'schlange-v7';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './grafik3d.js', './vendor/three.js',
-  // Bilder aus ChatGPT (fehlen sie noch, malt das Spiel Emojis)
-  ...['apfel','kirschen','erdbeere','banane','melone','trauben','orange','karotte','goldapfel','diamant','schlange','logo'].map(n => './bilder/' + n + '.webp')];
+  './bilder/logo.webp'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => null)))).then(() => self.skipWaiting()));
