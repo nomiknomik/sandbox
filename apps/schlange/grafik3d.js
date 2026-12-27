@@ -265,9 +265,10 @@ export function starte(canvas, WB, WH, FARBEN) {
     o.boden.forEach((f, i) => uni['f' + (i + 1)].value.set(...f)); uni.muster.value = o.muster; uni.tief.value = o.tief; gras.visible = !!o.gras;
     szene.background.set(o.himmel); szene.fog.color.set(o.nebel); sonne.color.set(o.sonne); sonne.intensity = o.staerke; himmelslicht.groundColor.set(o.himmel);
     for (const g of falter) g.visible = o.falter;
-    deko = o.deko().map(([n, form]) => ({ m: vorrat(form(), matt, n), orte: Array.from({ length: n }, () => [z() * WB, z() * WH, z() * 6.28, 0.8 + z() * 0.5]) }));
+    const flaeche = WB * WH / 4900, umfang = (WB + WH) / 140;         // größere Welt = mehr Deko
+    deko = o.deko().map(([n, form]) => [Math.round(n * flaeche), form]).map(([n, form]) => ({ m: vorrat(form(), matt, n), orte: Array.from({ length: n }, () => [z() * WB, z() * WH, z() * 6.28, 0.8 + z() * 0.5]) }));
     // Draußen: rundherum verteilt, vorne (zur Kamera hin) kleiner und weiter weg, damit nichts die Sicht verdeckt
-    for (const [n, form] of o.draussen()) deko.push({ starr: true, m: vorrat(form(), matt, n), orte: Array.from({ length: n }, (_, i) => {
+    for (const [n, form] of o.draussen().map(([n, form]) => [Math.round(n * umfang), form])) deko.push({ starr: true, m: vorrat(form(), matt, n), orte: Array.from({ length: n }, (_, i) => {
       const seite = i % 4, weg = (seite === 2 ? 5.5 : 3.2) + z() * 9, l = z() * (WB + 20) - 10, g = (seite === 2 ? 0.55 : 0.8) + z() * 0.4, w = name === 'stadt' ? Math.floor(z() * 4) * PI / 2 : z() * 6.28;
       return [[l, -weg, w, g], [WB + weg, l, w, g], [l, WH + weg, w, g], [-weg, l, w, g]][seite];
     }) });
@@ -405,7 +406,13 @@ export function starte(canvas, WB, WH, FARBEN) {
   }
 
   function maleSchlange(s, t, jetzt, essen) {
-    let z = zustaende.get(s); if (z && z.farbe !== s.farbe) { weg(z); z = null; }      // verwandelt: neue Haut, neuer Kopf
+    let z = zustaende.get(s);
+    // Weit weg? Dann gar nicht erst ausrechnen – so bleibt es auch mit 50 Schlangen flüssig
+    if (!s.koerper.some(q => Math.abs(q.x - kam.x) < sicht + 3 && Math.abs(q.y - kam.y) < 28)) {
+      if (z) { z.frisch = true; z.kopf.g.visible = false; for (const m of z.kopien) m.visible = false; }
+      return;
+    }
+    if (z && z.farbe !== s.farbe) { weg(z); z = null; }      // verwandelt: neue Haut, neuer Kopf
     if (!z) zustaende.set(s, z = neuerZustand(s));
     z.frisch = true;
     // Weg der Schlange: Kästchen für Kästchen vom Kopf nach hinten
@@ -449,7 +456,7 @@ export function starte(canvas, WB, WH, FARBEN) {
     const kf = z.kopf, h = bei(0), hi = roh(0.55), gr = dick / 0.37 * 1.02, sec = jetzt / 1000;
     if (h[0] !== hi[0] || h[1] !== hi[1]) kf.g.rotation.y = -Math.atan2(h[1] - hi[1], h[0] - hi[0]);
     kf.g.position.set(h[0], dick * 1.02 + 0.03, h[1]); kf.g.scale.setScalar(gr);
-    setzeKrone(kf, s.krone || ''); if (kf.krone) kf.krone.quaternion.setFromEuler(E.set(0, -kf.g.rotation.y, 0)).multiply(Q.setFromEuler(E.set(-0.6, 0, 0)));   // Krone immer schön von vorn zeigen
+    kf.g.visible = true; setzeKrone(kf, s.krone || ''); if (kf.krone) kf.krone.quaternion.setFromEuler(E.set(0, -kf.g.rotation.y, 0)).multiply(Q.setFromEuler(E.set(-0.6, 0, 0)));   // Krone immer schön von vorn zeigen
     let nah = 9, zx = 0, zy = 0;                                   // Kugel in der Nähe? Hinschauen und Maul auf!
     for (const e of essen.values()) { const dx = e.x + 0.5 - h[0], dy = e.y + 0.5 - h[1], d = Math.hypot(dx, dy); if (d < nah && dx * s.richtung.x + dy * s.richtung.y > -0.3) { nah = d; zx = dx; zy = dy; } }
     const auf = s.lebt && nah < 2.3 && Math.abs(zx * s.richtung.y - zy * s.richtung.x) < 0.7 ? weich(2.3, 1, nah) : 0;

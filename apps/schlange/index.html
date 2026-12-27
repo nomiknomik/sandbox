@@ -113,7 +113,7 @@
 
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '0.7';
+const APP_VERSION = '0.8';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;
@@ -150,10 +150,11 @@ const LEVEL = [
 ];
 const ORTE = { '🌳 Garten': 'garten', '🏜️ Wüste': 'wueste', '🏙️ Stadt': 'stadt', '🦜 Regenwald': 'regenwald' };
 const TEMPOS = { '🐢 Langsam': 190, '🐇 Normal': 140, '🚀 Schnell': 95 };
-const GEGNER = { '🐍 3': 3, '🐍 6': 6, '🐍 10': 10 };
-let einst = { farbe: 'gruen', tempo: '🐇 Normal', gegner: '🐍 6', grafik: '✨ 3D', ort: '🌳 Garten', ton: true };
+const GEGNER = { '🐍 15': 15, '🐍 30': 30, '🐍 50': 50 };
+let einst = { farbe: 'gruen', tempo: '🐇 Normal', gegner: '🐍 30', grafik: '✨ 3D', ort: '🌳 Garten', ton: true };
 try { Object.assign(einst, JSON.parse(localStorage.getItem('schlange-einst') || '{}')); } catch {}
 if (einst.grafik !== '🟩 Klassisch') einst.grafik = '✨ 3D';
+if (!GEGNER[einst.gegner]) einst.gegner = { '🐍 3': '🐍 15', '🐍 10': '🐍 50' }[einst.gegner] || '🐍 30';      // alte Auswahl aus v0.7
 if (!ORTE[einst.ort]) einst.ort = '🌳 Garten';
 const speichern = () => { try { localStorage.setItem('schlange-einst', JSON.stringify(einst)); } catch {} };
 let rekord = 0; try { rekord = +localStorage.getItem('schlange-rekord') || 0; } catch {}
@@ -197,9 +198,9 @@ tonKnopf.onclick = () => { einst.ton = !einst.ton; speichern(); tonKnopf.textCon
 // ---------- Die Welt ----------
 // Die Welt ist viel größer als der Bildschirm. Die Kamera folgt deiner Schlange.
 // Am Rand ist eine rote Linie: Wer sie berührt, hat verloren!
-const WB = 70, WH = 70;                    // Weltgröße in Kästchen
+const WB = 210, WH = 210;                    // Weltgröße in Kästchen
 const KUGELFARBEN = ['#FF4D5E', '#FF9A2E', '#FFE04A', '#4CE06A', '#3FD0FF', '#5B7BFF', '#C264FF', '#FF7AC8'];
-const KUGEL_ANZAHL = 100;
+const KUGEL_ANZAHL = 800;
 const cv = document.getElementById('feld'), ctx = cv.getContext('2d');
 const BODEN2D = { garten: ['#7BD35A', '#6CC24C'], wueste: ['#EFD08A', '#E6C27A'], stadt: ['#A9AFB8', '#9CA2AC'], regenwald: ['#2F8A45', '#27793B'] };
 let W, H, DPR, Z, muster, g3 = null;                  // Z = Kästchengröße in Pixeln
@@ -244,9 +245,12 @@ function neueSchlange(x, y, laenge, farbe, bot, richtung = { x: 1, y: 0 }) {
 function neuerGegner(istKoenig) {
   const farben = NORMALE.filter(f => f !== einst.farbe);
   const laenge = istKoenig ? 30 : Math.min(40, 3 + Math.floor(Math.random() * Math.max(4, ich ? ich.koerper.length + 4 : 8)));
-  const weg = istKoenig ? 32 : 14;
+  const weg = istKoenig ? 70 : 14;
+  const nah = !istKoenig && ich && Math.random() < 0.2;      // die Welt ist riesig: einige Gegner kommen in deiner Nähe dazu
   for (let n = 0; n < 400; n++) {
-    const x = 5 + Math.floor(Math.random() * (WB - 10)), y = 5 + Math.floor(Math.random() * (WH - 10)), r = RICHTUNGEN[Math.floor(Math.random() * 4)];
+    let x = 5 + Math.floor(Math.random() * (WB - 10)), y = 5 + Math.floor(Math.random() * (WH - 10));
+    if (nah) { x = klemm(ich.koerper[0].x + Math.floor((Math.random() - 0.5) * 80), 5, WB - 6); y = klemm(ich.koerper[0].y + Math.floor((Math.random() - 0.5) * 80), 5, WH - 6); }
+    const r = RICHTUNGEN[Math.floor(Math.random() * 4)];
     if (!drin(x - r.x * laenge, y - r.y * laenge) || belegt(x, y)) continue;
     const s = neueSchlange(x, y, laenge, istKoenig ? 'koenig' : farben[Math.floor(Math.random() * farben.length)], true, r);
     if (ich && (entfernt(s.koerper[0], ich.koerper[0]) < weg || s.koerper.some(k => entfernt(k, ich.koerper[0]) < 9))) continue;
