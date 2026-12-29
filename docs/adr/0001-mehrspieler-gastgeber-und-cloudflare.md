@@ -10,3 +10,5 @@ Cloudflare verbindet nur: kurzer Beitrittscode (Worker + Durable Object) und STU
 - GitHub als Ablage (vorhanden): Sekunden Verzögerung, zu langsam für ein Echtzeit-Spiel.
 
 Ausnahme (v0.20): Verschobene und getragene Sachen rechnet jedes Gerät selbst; wer etwas angefasst hat, meldet, wo es liegt. So fühlt sich Schubsen beim Mitspieler sofort an.
+
+Ausnahme (v0.21): Das Kind rechnet das Gerät der Katze, der es folgt (nur dort gibt es Weg, Rakete und Planet). Wer es rechnet, bestimmt der Gastgeber.

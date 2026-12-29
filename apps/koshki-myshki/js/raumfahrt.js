@@ -100,9 +100,9 @@ export class Raumfahrt {
   kindHier() { return this.kind.ort === this.ort; }
   starten() {
     this.mit = null; this.zustand = 'start'; this.t = 0; this.rakete.soll = 0; this.runter = 3; this.abgehoben = false;
-    const k = this.kind; if (k.art === 'rampe') { k.art = 'bord'; this.kindSitzt(true); }
+    const k = this.kind; if (k.art === 'rampe' && !k.fremd) { k.art = 'bord'; this.kindSitzt(true); }
     this.zurueck = this.kindHier() && k.art !== 'bord' && (this.planet || k.art === 'folgt');
-    if (this.zurueck) { k.rampe = null; k.art = this.planet ? 'wartet' : 'heim'; k.weg = null; }
+    if (this.zurueck && !k.fremd) { k.rampe = null; k.art = this.planet ? 'wartet' : 'heim'; k.weg = null; }
     ton.zisch();
   }
   landen(id) {
@@ -118,7 +118,7 @@ export class Raumfahrt {
       this.planet = this.planeten[id]; this.planet.himmel.visible = true; this.planet.verteilen?.();
     }
     c.katze.schwerkraft = this.planet?.schwerkraft || 1; c.ortswechsel(this.planet);
-    c.scene.add(this.rakete.wurzel); if (this.kind.art === 'bord') { this.kind.ort = id; this.kind.planet = this.planet; }
+    c.scene.add(this.rakete.wurzel); if (this.kind.art === 'bord' && !this.kind.fremd) { this.kind.ort = id; this.kind.planet = this.planet; }
     this.katzeRein();
   }
   katzeRein() { const p = this.platz; this.c.katze.teleport({ x: p.x, y: 0.8, z: p.z }); }
@@ -133,6 +133,8 @@ export class Raumfahrt {
     if (k.art === 'bord') return meldung('🧒 Das Kind sitzt schon in der Rakete.');
     if (k.ort !== this.ort) return meldung(`😢 Das Kind ist noch auf ${ZIELE[k.ort].name}! Flieg hin und hol es ab.`);
     if (k.art === 'rampe') return;
+    if (k.fremd) return this.c.uebernehmen();               // eine andere Katze hat es: erst her damit
+    k.planet = this.planet;
     if (k.art === 'folgt') { k.folge(false); return meldung(this.planet ? '🧒 „Okay, ich warte hier.“ (Nicht vergessen!)' : '🧒 „Tschüss, Mieze! Ich gehe wieder spielen.“'); }
     if (!this.planet && !k.hof) { k.hof = baueWegnetz({ groesse: [46, 26], ursprung: [-24, -5.75], etagen: [{ y: 0, objekte: [] }] }, this.c.world, this.c.R); k.hof.sperren(PLATZ.x, PLATZ.z, 1.25); }
     k.folge(true); ton.miau(); this.c.katze.miauZeit = 0.6; meldung('🧒 „Ich komme, Mieze! Warte auf mich!“'); this.c.aufgaben.melde('rufen');
@@ -142,9 +144,9 @@ export class Raumfahrt {
     const k = this.kind, { meldung } = this.c;
     if (e.kommNicht) meldung('🧒 „Da komme ich nicht hin! Komm zurück zu mir!“');
     if (e.staunt) meldung('🧒 „Ooooh, guck mal da!“ Das Kind ist stehen geblieben. Ruf es mit 📣!');
-    k.rampe = k.ort === this.ort && k.art === 'folgt' && this.zustand === 'drin' ? this.punkt(RAMPE.fuss + 0.3) : null;
-    if (e.anRampe && this.zustand === 'drin') { k.art = 'rampe'; k.rt = 0; k.richtung = 1; k.rVon = k.pos.clone(); }
-    if (k.art === 'rampe') {                                   // läuft die Rampe hoch (oder runter)
+    k.rampe = !k.fremd && k.ort === this.ort && k.art === 'folgt' && this.zustand === 'drin' ? this.punkt(RAMPE.fuss + 0.3) : null;
+    if (e.anRampe && !k.fremd && this.zustand === 'drin') { k.art = 'rampe'; k.rt = 0; k.richtung = 1; k.rVon = k.pos.clone(); }
+    if (k.art === 'rampe' && !k.fremd) {                       // läuft die Rampe hoch (oder runter)
       k.rt += dt / 1.7; const u = Math.min(1, k.rt), a = this.aufRampe(k.richtung > 0 ? u : 1 - u);
       if (k.richtung > 0 && u < 0.2) k.pos.lerpVectors(k.rVon, new T.Vector3(a.x, a.y, a.z), u / 0.2); else k.pos.set(a.x, a.y, a.z);
       k.yaw = k.richtung > 0 ? -Math.PI / 2 : Math.PI / 2; k.tempo = 1.4; const tief = Math.max(0, Math.min(1, ((k.richtung > 0 ? u : 1 - u) - 0.45) / 0.5)); k.m.wurzel.scale.setScalar(1 - 0.5 * tief);      // macht sich klein, um durch die Tür zu passen
@@ -154,7 +156,9 @@ export class Raumfahrt {
     const kam = this.c.kamera.position, kf = this.c.katze.fuesse, vx = kf.x - kam.x, vz = kf.z - kam.z, l2 = vx * vx + vz * vz || 1, u = Math.max(0, Math.min(1, ((k.pos.x - kam.x) * vx + (k.pos.z - kam.z) * vz) / l2));
     const davor = this.frei && k.art === 'folgt' && l2 < 16 && u < 0.85 && Math.hypot(kam.x + vx * u - k.pos.x, kam.z + vz * u - k.pos.z) < 0.42;
     k.m.wurzel.visible = k.ort === this.ort && k.art !== 'bord' && !davor;
-    const knopf = $('bKind'), t = k.art === 'folgt' ? '✋' : '📣'; if (knopf.textContent !== t) knopf.textContent = t;
+    // fremdes Kind an Bord: unten im Fenster zeigen, solange die Rakete noch da ist
+    if (k.fremd) this.kindSitzt(k.art === 'bord' && k.ort === this.ort && (!this.frei || !!this.abflug || !!this.c.kindParkt?.()));
+    const knopf = $('bKind'), t = k.art === 'folgt' && !k.fremd ? '✋' : '📣'; if (knopf.textContent !== t) knopf.textContent = t;
   }
 
   // ---------- Goldschmuck ----------
@@ -234,7 +238,7 @@ export class Raumfahrt {
   anzugAus() { this.anzug.setze(false); this.c.garderobeAus(false); }
   draussen() {
     const { meldung, katze } = this.c, k = this.kind; this.zustand = 'frei'; katze.versteckt = false;
-    if (k.art === 'bord') { this.kindSitzt(false); k.art = 'rampe'; k.richtung = -1; k.rt = -0.8; k.pos.set(this.platz.x, 0.7, this.platz.z); k.anzug.setze(!!this.planet); k.staunZeit = 25 + Math.random() * 20; }
+    if (k.art === 'bord' && !k.fremd) { this.kindSitzt(false); k.art = 'rampe'; k.richtung = -1; k.rt = -0.8; k.pos.set(this.platz.x, 0.7, this.platz.z); k.anzug.setze(!!this.planet); k.staunZeit = 25 + Math.random() * 20; }
     if (!this.planet) return meldung('🏡 Wieder zu Hause!');
     meldung(this.ort === 'glibbon' ? '👽 Willkommen auf Glibbon! Schau dir die Alienhäuser an. Und wer quiekt da?' : '👑 Aurelia, der Goldplanet! Hier bist du ganz leicht. Such den Goldschmuck!');
   }
@@ -259,6 +263,7 @@ export class Raumfahrt {
     if (this.zustand === 'drin') html = '<button data-tu="raus">🚪 Aussteigen</button><button data-tu="start" class="rot">🔥 Starten</button>';
     if (this.imFlug && this.nah) html = `<button data-tu="land" class="rot">🛬 Auf ${this.nah.name} landen</button>`;
     if (this.zustand === 'drin' || this.imFlug) wer = k.art === 'bord' ? '🧒 Kind ist an Bord ✓' : k.ort !== this.ort || this.imFlug && k.ort !== 'erde' ? `😱 Kind ist noch auf ${ZIELE[k.ort].name}!` : k.art === 'folgt' || k.art === 'rampe' ? '⏳ Kind steigt noch ein … warte!' : k.ort !== 'erde' ? '😱 Kind ist noch draußen! Ruf es mit 📣' : '🏡 Kind bleibt zu Hause';
+    if (wer.startsWith('⏳') && k.fremd && !this.c.kindSteigtEin?.()) wer = '🧒 Kind ist bei einer anderen Katze';
     const bord = this.c.anBord?.() || 0;
     if (bord && (this.zustand === 'drin' || this.imFlug)) wer = `🐱 ${bord + 1} Katzen an Bord${this.mit !== null ? ' · die andere steuert' : ''}`;
     const s = html + wer; if (s === this.alt) return; this.alt = s; $('aktion').innerHTML = html; $('kindInfo').textContent = wer; $('kindInfo').classList.toggle('alarm', wer.startsWith('😱') || wer.startsWith('⏳'));

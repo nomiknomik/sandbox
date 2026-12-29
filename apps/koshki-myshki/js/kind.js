@@ -19,11 +19,17 @@ export class Kind extends Laeufer {
     this.m = baueKind(); scene.add(this.m.wurzel);
     this.haus = haus; this.world = netz.world; this.anzug = kinderAnzug(this.m);
     this.art = 'zuhause';            // zuhause (läuft seine Runde) · folgt · wartet (bleibt stehen) · heim (geht zurück) · bord (in der Rakete)
-    this.ort = 'erde'; this.planet = null; this.hof = null; this.planZeit = 0; this.nichtHin = 0; this.staunZeit = 25;
+    this.ort = 'erde'; this.planet = null; this.fremd = false;   // fremd = ein anderes Gerät rechnet es (js/welt.js)
+    this.hof = null; this.planZeit = 0; this.nichtHin = 0; this.staunZeit = 25;
   }
 
   // ---------- Mitkommen ----------
   folge(ja) { this.art = ja ? 'folgt' : this.planet ? 'wartet' : 'heim'; this.weg = null; this.planZeit = 0; this.winken = 1.2; this.staunZeit = 25 + Math.random() * 20; }
+  // Sofort wieder ins Kinderzimmer
+  heimsetzen() {
+    this.pos.set(this.def.x, this.y, this.def.z); this.e = this.etageVon(this.y); this.ort = 'erde'; this.planet = null;
+    this.art = 'zuhause'; this.weg = this.rampe = null; this.warte = 2; this.m.wurzel.scale.setScalar(1); this.anzug.setze(false);
+  }
   etageVon(y) { const E = this.haus.etagen; for (let i = E.length - 1; i >= 0; i--) if (y >= E[i].y - 0.5) return i; return 0; }
   imHaus(p) { return !this.planet && p.x > 0 && p.x < 14 && p.z > 0 && p.z < 10; }
   // Weg zu einem Punkt: im Haus über die Treppen (netz), im Garten und bis zur Rakete über das Hof-Netz
@@ -79,6 +85,7 @@ export class Kind extends Laeufer {
       const jaeger = bewohner.find(b => b.zustand === 'jagd' || b.zustand === 'schlag');
       if (jaeger) { this.rettenWarte = 30; this.winken = 2; aus.rettet = jaeger; this.weg = null; this.warte = 3; }
     }
+    if (this.fremd) return aus;       // laufen lässt es das andere Gerät
     // Gerufen? Dann hinter der Katze her (siehe unten). Sonst herumlaufen
     if (this.art !== 'zuhause') return this.mitkommen(dt, katze, aus);
     if (this.warte > 0) this.warte -= dt;

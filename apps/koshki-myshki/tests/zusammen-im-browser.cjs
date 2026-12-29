@@ -70,6 +70,33 @@ const { starte } = require('./im-browser.cjs');
     for (const g of geraete) assert.equal(await in_(g, () => __km.aquarium.umgekippte().length), 1, 'Aquarium');
     console.log('✓ das umgekippte Aquarium sehen alle');
 
+    // Ein Kind für alle: B ruft es im Kinderzimmer, es läuft bei allen mit
+    const kind = g => in_(g, () => { const k = __km.kinder[0]; return { p: k.pos.toArray(), a: k.art, o: k.ort, fremd: k.fremd }; });
+    const kindGleich = async was => {
+      const [w, ...andere] = await Promise.all(geraete.map(kind));
+      for (const o of andere) { assert.equal(o.a, w.a, `${was}: ${o.a} ≠ ${w.a}`); assert.equal(o.o, w.o, was); w.p.forEach((v, i) => assert(Math.abs(v - o.p[i]) < 0.6, `${was}: ${w.p} ≠ ${o.p}`)); }
+      return w;
+    };
+    await kindGleich('am Anfang');
+    await in_(b, () => { const k = __km.kinder[0]; __km.katze.teleport({ x: k.pos.x + 0.5, y: k.pos.y + 0.2, z: k.pos.z }); });
+    await lauf(0.3); await in_(b, () => __km.raum.kindRufen()); await lauf(1);
+    assert.equal((await kindGleich('gerufen')).a, 'folgt');
+    assert.deepEqual((await Promise.all(geraete.map(kind))).map(k => k.fremd), [true, true, false]);
+    console.log('✓ B ruft das Kind, es folgt B und alle sehen es');
+
+    // Mit der Rakete nach Glibbon
+    await in_(b, () => __km.raum.druecken()); await lauf(8);
+    await in_(b, () => { const p = __km.raum.punkt(2.2), k = __km.kinder[0]; k.pos.set(p.x + 0.6, 0, p.z); k.weg = null; __km.katze.teleport({ x: p.x - 0.6, y: 0.4, z: p.z }); });
+    await lauf(0.5); await in_(b, () => __km.raum.einsteigen()); await lauf(8);
+    assert.equal((await kindGleich('eingestiegen')).a, 'bord');
+    await in_(b, () => __km.raum.tun('start')); await lauf(10);
+    await in_(b, () => __km.raum.landen('glibbon')); await lauf(9);
+    await in_(b, () => __km.raum.aussteigen()); await lauf(6);
+    const dort = await kindGleich('auf Glibbon');
+    assert.equal(dort.o, 'glibbon'); assert.notEqual(dort.a, 'bord');
+    console.log('✓ das Kind fliegt mit und steigt auf Glibbon aus');
+    await b.bild('zusammen-kind');
+
     for (const g of geraete) assert.deepEqual(g.fehler, []);
   } finally {
     for (const g of geraete) await g.ende();

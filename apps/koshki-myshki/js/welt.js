@@ -1,17 +1,19 @@
 // Zusammen spielen: die gemeinsame Welt. Der Gastgeber hat recht:
 // er rechnet Oma, Opa, Maus, Hund und Staubsauger und führt Aufgaben und die Liste der zerbrochenen Sachen.
+// Das Kind rechnet immer das Gerät, dessen Katze es zuletzt gerufen hat (nur dort gibt es den Weg,
+// die Rakete und den Planeten). Wem es gehört, bestimmt der Gastgeber; sonst passt er selbst darauf auf.
 // Verschobene und getragene Sachen (js/sachen.js) und das Aquarium gehen über ihn an alle.
 const MITTE = 0.18;            // von den Pfoten bis zur Körpermitte
 // Ist keine Katze da, schauen die Tiere ins Leere
-const WEIT_WEG = { x: 0, y: -99, z: 0 };
-const NIEMAND = { pos: WEIT_WEG, fuesse: WEIT_WEG, yaw: 0, versteckt: true };
+export const WEIT_WEG = { x: 0, y: -99, z: 0 };
+export const NIEMAND = { pos: WEIT_WEG, fuesse: WEIT_WEG, yaw: 0, versteckt: true };
 
 export class Welt {
-  // c = { zusammen, sachen, aquarium, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton,
+  // c = { kind, kindRufen, zusammen, sachen, aquarium, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton,
   //       meldung, getroffen, gefangen, mausRaus, hundBellt, pause }
   // pause() = der Gastgeber spielt gerade nicht (Krankenhaus, Klötzchen …)
   constructor(c) {
-    Object.assign(this, { c, kaputt: new Set(), rolle: null, stand: '' });
+    Object.assign(this, { c, kaputt: new Set(), rolle: null, stand: '', kindWen: 0 });
     const vorher = c.aufgaben.geaendert;
     c.aufgaben.geaendert = () => { vorher(); if (this.rolle === 'wirt') this.sende({ e: 'stand', stand: c.aufgaben.stand }); };
   }
@@ -19,15 +21,16 @@ export class Welt {
   get gast() { return this.rolle === 'gast'; }
   get pause() { return !!this.c.pause?.(); }
   sende(m, nr) { this.c.zusammen.ereignis(m, nr); }
+  get nr() { return this.gast ? this.c.zusammen.nr : 0; }
 
   beginne(rolle) { this.rolle = rolle; this.c.sachen.beginne(rolle); }
   ende() {
-    if (this.rolle) { this.tiereZurueck(); this.c.sachen.ende(); }
+    if (this.rolle) { this.tiereZurueck(); this.kindZurueck(); this.c.sachen.ende(); }
     this.rolle = null; this.c.aufgaben.allein();
     for (const b of this.c.bewohner) { b.wen = 0; b.sagtGehoert = 0; }
   }
   // Ein Mitspieler ist da: ihm die Welt erzählen
-  dazu(nr) { this.sende({ e: 'welt', kaputt: [...this.kaputt], sachen: this.c.sachen.stand(), aquarien: this.c.aquarium.umgekippte(), stand: this.c.aufgaben.stand }, nr); }
+  dazu(nr) { this.sende({ e: 'welt', kaputt: [...this.kaputt], sachen: this.c.sachen.stand(), aquarien: this.c.aquarium.umgekippte(), stand: this.c.aufgaben.stand, kind: { wen: this.kindWen, kd: this.kindStand() } }, nr); }
   // Eine Sache wurde bewegt (js/sachen.js)
   sache(m) { if (this.rolle) this.sende(m); }
   getragen() { return this.c.sachen.getragen(); }
@@ -42,6 +45,59 @@ export class Welt {
     const d = this.c.bau.dyn.find(d => d.id === id && !d.weg); if (!d) return;
     const p = this.c.scherben.zerspringen(d), k = this.c.katze.fuesse;
     if (laut && Math.hypot(p.x - k.x, p.y - k.y, p.z - k.z) < 9) this.c.ton.krach(0.5);
+  }
+
+  // ---------- Das Kind ----------
+  // So wie es gerade ist (20-mal in der Sekunde vom Gerät, das es rechnet)
+  kindStand() {
+    const k = this.c.kind; if (!k) return;
+    const p = k.pos, r = v => Math.round(v * 1000) / 1000;
+    return { p: [r(p.x), r(p.y), r(p.z)], y: r(k.yaw), t: r(k.tempo), a: k.art, o: k.ort, s: r(k.m.wurzel.scale.x), w: r(Math.max(0, k.winken)) };
+  }
+  kindMelden() { return this.rolle && !this.c.kind?.fremd ? this.kindStand() : undefined; }
+  kindZeigen(kd, dt = 1) {
+    const k = this.c.kind; if (!k || !kd) return;
+    const [x, y, z] = kd.p, weit = Math.hypot(x - k.pos.x, y - k.pos.y, z - k.pos.z) > 2, a = weit ? 1 : Math.min(1, dt * 15);
+    k.pos.set(k.pos.x + (x - k.pos.x) * a, k.pos.y + (y - k.pos.y) * a, k.pos.z + (z - k.pos.z) * a);
+    Object.assign(k, { yaw: kd.y, tempo: kd.t, art: kd.a, ort: kd.o, winken: Math.max(k.winken, kd.w), weg: null });
+    k.m.wurzel.scale.setScalar(kd.s); k.anzug.setze(kd.o !== 'erde');
+  }
+  // Jetzt rechnet Katze «wen» das Kind
+  kindGehoert(wen, kd) {
+    const k = this.c.kind; if (!k) return;
+    this.kindWen = wen; this.kindZeigen(kd);
+    k.fremd = wen !== this.nr;
+  }
+  // 📣 Meine Katze ruft ein Kind, das gerade jemand anderes rechnet
+  kindUebernehmen() { if (this.gast) this.sende({ e: 'kindruf' }); else this.kindGeben(0); }
+  // Nur der Gastgeber: das Kind weitergeben und allen Bescheid sagen
+  kindGeben(wen) {
+    const k = this.c.kind, o = wen ? this.c.zusammen.andere.get(wen)?.stand.o : this.c.raum.ort;
+    if (!k || k.art === 'bord' || k.art === 'rampe' || k.ort !== o) return;
+    const kd = this.kindStand();
+    this.kindAnsagen(wen, kd);
+    if (!wen) this.kindFolgt();
+  }
+  kindAnsagen(wen, kd) { this.kindGehoert(wen, kd); this.sende({ e: 'kindwen', wen, kd }); }
+  // Gerade gerufen: auch wenn es eben noch einer anderen Katze folgte
+  kindFolgt() { const k = this.c.kind; if (k.art === 'folgt') k.art = 'wartet'; this.c.kindRufen(); }
+  // Einmal pro Bild
+  kindSchritt(dt) {
+    const k = this.c.kind; if (!k || !this.rolle) return;
+    // Die Katze, der es folgte, ist gegangen
+    if (this.wirt && this.kindWen && !this.c.zusammen.andere.has(this.kindWen)) {
+      if (k.ort === 'erde') k.heimsetzen(); else { k.art = 'wartet'; k.weg = null; }
+      return this.kindAnsagen(0, this.kindStand());
+    }
+    if (k.fremd) return this.kindZeigen(this.c.zusammen.andere.get(this.kindWen)?.stand.kd, dt);
+    // wieder zu Hause → der Gastgeber passt auf
+    if (this.gast && k.art === 'zuhause') { this.sende({ e: 'kindfrei', kd: this.kindStand() }); this.kindGehoert(0); }
+  }
+  // Das gemeinsame Spiel ist vorbei
+  kindZurueck() {
+    const k = this.c.kind; if (!k) return;
+    if (this.gast || (k.fremd && k.ort === 'erde')) k.heimsetzen(); else if (k.fremd) { k.art = 'wartet'; k.weg = null; }
+    k.anzug.setze(k.ort !== 'erde'); k.fremd = false; this.kindWen = 0;
   }
 
   // ---------- Oma und Opa ----------
@@ -80,14 +136,14 @@ export class Welt {
   }
   // Was der Gastgeber 20-mal in der Sekunde über Oma und Opa erzählt
   omas() {
-    return this.c.bewohner.map(b => { const p = b.body.translation(); return { p: [p.x, p.y, p.z], y: b.yaw, w: b.wut, z: b.zustand, t: b.tempo, s: b.schlagZeit, u: b.pusteZeit, sagt: b.sagt }; });
+    return this.c.bewohner.map(b => { const p = b.body.translation(); return { p: [p.x, p.y, p.z], y: b.yaw, w: b.wut, z: b.zustand, t: b.tempo, s: b.schlagZeit, u: b.pusteZeit, wen: b.wen || 0, sagt: b.sagt }; });
   }
   omasHoeren(liste) {
     liste?.forEach((o, i) => {
       const b = this.c.bewohner[i]; if (!b) return;
       const p = { x: o.p[0], y: o.p[1], z: o.p[2] };
       b.body.setTranslation(p, true); b.body.setNextKinematicTranslation(p);
-      Object.assign(b, { yaw: o.y, wut: o.w, zustand: o.z, tempo: o.t, schlagZeit: o.s, pusteZeit: o.u });
+      Object.assign(b, { yaw: o.y, wut: o.w, zustand: o.z, tempo: o.t, schlagZeit: o.s, pusteZeit: o.u, wen: o.wen });
       if (o.sagt && o.sagt.n !== b.sagtGehoert) { if (b.sagtGehoert !== undefined && this.c.raum.ort === 'erde') b.spruch = o.sagt.t; b.sagtGehoert = o.sagt.n; }
     });
   }
@@ -210,6 +266,8 @@ export class Welt {
       else if (m.e === 'aufgabe' && ['melde', 'einmal'].includes(m.art)) aufgaben[m.art](...m.w);
       else if (m.e === 'aerger') this.aergern(m.wo, m.plus, m.laut, nr);
       else if (m.e === 'ruhig') this.ruhig(nr);
+      else if (m.e === 'kindruf') this.kindGeben(Number(nr));
+      else if (m.e === 'kindfrei') { if (this.kindWen === Number(nr)) this.kindAnsagen(0, m.kd); }
       else if (m.e === 'fang') { const maus = this.c.maeuse[m.m]; if (maus?.fangbar) this.packe(maus, nr); }
       else if (m.e === 'stups') { if (m.an === 0) this.angestupst(m); else this.sende(m, m.an); }
       return;
@@ -220,9 +278,11 @@ export class Welt {
       aufgaben.uebernimm(m.stand);
       for (const id of m.kaputt) this.zerstoere(id, false);
       this.c.sachen.uebernimm(m.sachen);
+      if (m.kind) this.kindGehoert(m.kind.wen, m.kind.kd);
       for (const a of m.aquarien) this.c.aquarium.kippe(a.i, a.rest);
     }
     else if (m.e === 'stand') aufgaben.uebernimm(m.stand);
+    else if (m.e === 'kindwen') { this.kindGehoert(m.wen, m.kd); if (m.wen === this.nr) this.kindFolgt(); }
     else if (m.e === 'scherbe') this.zerstoere(m.id, true);
     else if (m.e === 'sache') this.c.sachen.hoere(m);
     else if (m.e === 'aquarium') this.c.aquarium.kippe(m.i);

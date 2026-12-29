@@ -34,7 +34,7 @@ export class Zusammen {
   meine() {
     const k = this.katze, p = k.body.translation(), r = v => Math.round(v * 1000) / 1000;
     return { p: [r(p.x), r(p.y), r(p.z)], y: r(k.yaw), t: r(k.tempo), b: k.amBoden, w: k.wasser ? (k.unterWasser ? 2 : 1) : 0,
-      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar, g: this.welt.getragen() };
+      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar, g: this.welt.getragen(), kd: this.welt.kindMelden() };
   }
   senden() {
     if (!this.leitung) return;
@@ -78,6 +78,8 @@ export class Zusammen {
   // Sitzt oder steht jemand bei der Rakete? (dann darf sie nicht in den Boden)
   nahDran(nah) { return [...this.andere.values()].some(k => k.stand.o === 'erde' && (k.stand.r.z !== 'frei' || nah(k.pos))); }
   anBord() { return [...this.andere.values()].filter(k => k.stand.r.z !== 'frei' && k.stand.r.z !== 'raus' && (k.stand.o === this.raum.ort || this.raum.mit !== null)).length; }
+  // Wo ist die Katze, die gerade das Kind hat? frei | rein | drin | …
+  raketeVon(nr) { return this.andere.get(nr)?.stand.r.z; }
   abstand(k) { const p = this.katze.body.translation(); return Math.hypot(p.x - k.pos.x, p.y - k.pos.y, p.z - k.pos.z); }
   weg(nr) {
     const k = this.andere.get(nr); if (!k) return;
@@ -134,7 +136,7 @@ export class Zusammen {
       <div id="zStatus"></div>
       <button id="zLos">▶ Spielen</button>
       <button class="leise" id="zZurueck">← Zurück</button>
-      <div class="klein">Gemeinsam: alle Sachen, Aufgaben, Oma und Opa, Maus, Hund, Staubsauger, die Rakete.</div></div>`;
+      <div class="klein">Gemeinsam: alle Sachen, Aufgaben, Oma und Opa, das Kind, Maus, Hund, Staubsauger, die Rakete.</div></div>`;
     // damit Tippen nicht die Katze steuert
     f.addEventListener('keydown', e => e.stopPropagation());
     try { $('zPasswort').value = localStorage.getItem(SPEICHER) || ''; } catch {}
@@ -177,7 +179,7 @@ export class Zusammen {
             if (m.e) return this.welt.hoere(0, m);
             if (!m.alle) return;
             this.nr = m.du; this.welt.figurenHoeren(m.figuren);
-            for (const [nr, s] of Object.entries(m.alle)) { const neu = !this.andere.has(nr); this.hoere(nr, s); if (neu) this.anzeigen(); }
+            for (const [name, s] of Object.entries(m.alle)) { const nr = Number(name), neu = !this.andere.has(nr); this.hoere(nr, s); if (neu) this.anzeigen(); }
             for (const nr of [...this.andere.keys()]) if (!(nr in m.alle)) this.weg(nr);
           },
           onZu: () => { this.beenden(); this.meldung('📡 Das gemeinsame Spiel ist zu Ende.'); this.seite('zsWahl'); sag('Verbindung weg. Du kannst nochmal mitmachen.'); },

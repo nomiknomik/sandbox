@@ -6,6 +6,7 @@ import { Fortschritt } from '../js/fortschritt.js';
 import { Maus } from '../js/tiere.js';
 import { Hund } from '../js/hund.js';
 import { Sauger } from '../js/sauger.js';
+import { Vector3 } from '../vendor/three.js';
 import { GLTFLoader } from '../vendor/three.js';
 GLTFLoader.prototype.load = () => {};          // das Hundemodell braucht es hier nicht
 
@@ -15,16 +16,23 @@ const netz = { zelle: () => 0, frei: [true], pfad: (e, x, z, e2, zx, zz) => [{ x
 const haus = { etagen: [{ id: 'eg', y: 0 }] };
 const szene = { add() {} };
 
+// Ein Kind ohne 3D-Bild: nur das, was zwischen den Geräten wandert
+const kindAttrappe = () => ({ pos: new Vector3(1, 0, 1), yaw: 0, tempo: 0, art: 'zuhause', ort: 'erde', winken: 0, fremd: false,
+  m: { wurzel: { scale: { x: 1, setScalar(v) { this.x = v; } } } }, anzug: { an: false, setze(an) { this.an = an; } },
+  heimsetzen() { this.art = 'zuhause'; this.ort = 'erde'; this.pos.set(1, 0, 1); } });
+
 // Ein Gerät mit allem, was die Welt braucht
 function geraet(nr, x, z) {
   const pos = { x, y: 0.18, z };
   const katze = { pos, get fuesse() { return { x: pos.x, y: pos.y - 0.18, z: pos.z }; }, yaw: 0, versteckt: false, gesundheit: { verwundbar: true } };
   const g = { nr, katze, gefangen: 0, meldungen: [], aufgaben: new Fortschritt(null),
     maeuse: [new Maus(szene, netz, haus, { etage: 'eg', x: 0, z: 0 })], hunde: [], sauger: [] };
+  g.kind = kindAttrappe();
+  g.kindRufen = () => { g.kind.art = 'folgt'; g.gerufen = (g.gerufen || 0) + 1; };
   g.zusammen = { nr, andere: new Map(), ereignis: (m, an) => g.post(JSON.parse(JSON.stringify(m)), an) };
   const sachen = { beginne() {}, ende() {}, stand: () => [], uebernimm() {} };
   g.welt = new Welt({ zusammen: g.zusammen, sachen, aquarium: { umgekippte: () => [], kippe() {} }, bewohner: [], maeuse: g.maeuse, hunde: g.hunde, sauger: g.sauger,
-    bau: { dyn: [] }, aufgaben: g.aufgaben, katze, raum: { ort: 'erde', frei: true }, ton: { wuff() {} },
+    bau: { dyn: [] }, aufgaben: g.aufgaben, katze, kind: g.kind, kindRufen: () => g.kindRufen(), raum: { ort: 'erde', frei: true }, ton: { wuff() {} },
     meldung: t => g.meldungen.push(t), gefangen: () => { g.gefangen++; g.aufgaben.melde('maus'); }, mausRaus() {}, hundBellt() { g.gebellt = (g.gebellt || 0) + 1; } });
   return g;
 }
@@ -35,11 +43,11 @@ function paar(a = [3, 3], b = [8, 8]) {
   wirt.post = m => gast.welt.hoere(0, m); gast.post = m => wirt.welt.hoere(1, m);
   // was sonst zusammen.js 20-mal in der Sekunde erledigt
   const abgleich = () => {
-    for (const [ich, du] of [[wirt, gast], [gast, wirt]]) ich.zusammen.andere.set(du.nr, { pos: du.katze.pos, yaw: 0, stand: stand(du) });
+    for (const [ich, du] of [[wirt, gast], [gast, wirt]]) ich.zusammen.andere.set(du.nr, { pos: du.katze.pos, yaw: 0, stand: JSON.parse(JSON.stringify({ ...stand(du), kd: du.welt.kindMelden() })) });
     gast.welt.figurenHoeren(JSON.parse(JSON.stringify(wirt.welt.figuren())));
   };
   wirt.welt.beginne('wirt'); gast.welt.beginne('gast'); abgleich(); wirt.welt.dazu(1);
-  const lauf = (s = DT) => { for (let t = 0; t < s - 1e-9; t += DT) { wirt.welt.tiereSchritt(DT); abgleich(); gast.welt.tiereSchritt(DT); } };
+  const lauf = (s = DT) => { for (let t = 0; t < s - 1e-9; t += DT) { wirt.welt.tiereSchritt(DT); abgleich(); gast.welt.tiereSchritt(DT); wirt.welt.kindSchritt(1); gast.welt.kindSchritt(1); } };
   return { wirt, gast, lauf };
 }
 // die Maus sitzt beim Gastgeber an dieser Stelle und schnuppert
@@ -133,4 +141,57 @@ test('macht der Gastgeber Pause, geht es für die anderen weiter – ihn sieht d
   const o = oma(); wirt.welt.c.bewohner.push(o); wirt.welt.bewohnerSchritt(DT);
   assert.equal(o.gesehen[0].versteckt, true);
   assert.deepEqual([...wirt.welt.katzen().keys()], [1]);
+});
+
+// ---------- Ein Kind für alle ----------
+const ort = k => [k.pos.x, k.pos.z, k.art, k.ort];
+test('das Kind ist bei allen am selben Ort', () => {
+  const { wirt, gast, lauf } = paar();
+  wirt.kind.pos.set(4, 0, 5); lauf();
+  assert.deepEqual(ort(gast.kind), [4, 5, 'zuhause', 'erde']);
+  assert.equal(gast.kind.fremd, true); assert.equal(wirt.kind.fremd, false);
+});
+test('ruft der Mitspieler, folgt es ihm – und alle sehen, wohin es läuft', () => {
+  const { wirt, gast, lauf } = paar();
+  lauf(); gast.welt.kindUebernehmen();
+  assert.deepEqual([gast.kind.fremd, wirt.kind.fremd, gast.gerufen], [false, true, 1]);
+  gast.kind.pos.set(7, 0, 7); lauf();
+  assert.deepEqual(ort(wirt.kind), [7, 7, 'folgt', 'erde']);
+});
+test('der Gastgeber kann es zurückrufen', () => {
+  const { wirt, gast, lauf } = paar();
+  lauf(); gast.welt.kindUebernehmen(); lauf();
+  wirt.welt.kindUebernehmen();
+  assert.deepEqual([wirt.kind.fremd, gast.kind.fremd, wirt.gerufen], [false, true, 1]);
+});
+test('es fliegt mit auf den Planeten und hat dort bei allen den Atemanzug an', () => {
+  const { wirt, gast, lauf } = paar();
+  lauf(); gast.welt.kindUebernehmen();
+  Object.assign(gast.kind, { art: 'bord', ort: 'glibbon' }); lauf();
+  assert.deepEqual([wirt.kind.art, wirt.kind.ort, wirt.kind.anzug.an], ['bord', 'glibbon', true]);
+});
+test('wer dazukommt, findet das Kind dort, wo es gerade ist', () => {
+  const { wirt, gast } = paar();
+  Object.assign(wirt.kind, { art: 'wartet', ort: 'aurelia' }); wirt.kind.pos.set(2, 0, 9);
+  wirt.welt.dazu(1);
+  assert.deepEqual(ort(gast.kind), [2, 9, 'wartet', 'aurelia']);
+});
+test('ist es wieder zu Hause, passt der Gastgeber darauf auf', () => {
+  const { wirt, gast, lauf } = paar();
+  lauf(); gast.welt.kindUebernehmen(); gast.kind.art = 'zuhause'; lauf();
+  assert.deepEqual([wirt.kind.fremd, gast.kind.fremd], [false, true]);
+});
+test('geht die Katze, der es folgt: auf der Erde ist es daheim, auf einem Planeten wartet es', () => {
+  for (const [wo, soll] of [['erde', 'zuhause'], ['glibbon', 'wartet']]) {
+    const { wirt, gast, lauf } = paar();
+    lauf(); gast.welt.kindUebernehmen(); gast.kind.ort = wo; lauf();
+    wirt.zusammen.andere.clear(); wirt.welt.kindSchritt(DT);
+    assert.deepEqual([wirt.kind.fremd, wirt.kind.art, wirt.kind.ort], [false, soll, wo]);
+  }
+});
+test('nach dem gemeinsamen Spiel hat der Mitspieler wieder sein eigenes Kind zu Hause', () => {
+  const { wirt, gast, lauf } = paar();
+  wirt.kind.ort = 'glibbon'; wirt.kind.art = 'wartet'; lauf();
+  gast.welt.ende();
+  assert.deepEqual([gast.kind.fremd, gast.kind.art, gast.kind.ort, gast.kind.anzug.an], [false, 'zuhause', 'erde', false]);
 });

@@ -39,7 +39,7 @@ import { Raumfahrt } from './raumfahrt.js';
 import { landeLoch } from './rakete.js';
 import { Tasche } from './schmuck.js';
 import { Zusammen } from './zusammen.js';
-import { Welt } from './welt.js';
+import { Welt, NIEMAND } from './welt.js';
 import { folgeBlick } from './steuerregeln.js';
 import { einstellungen, knopf as einstellKnopf, zeigen as einstellZeigen } from './einstellungen.js';
 
@@ -127,6 +127,11 @@ for (const b of bewohner) b.m.kamera = kamera;
 let leben = null;
 // (zusammen gespielt rechnet der Gastgeber die Figuren zu Hause: js/welt.js)
 let welt = null;
+// Ein Kind zu Hause läuft auch weiter, wenn meine Katze gerade woanders ist (andere sehen es ja)
+function kindDaheim(dt) {
+  if (!welt.rolle) return;
+  for (const kd of kinder) if (!kd.fremd && kd.ort === 'erde' && (kd.art === 'zuhause' || kd.art === 'heim')) kd.schritt(dt, NIEMAND, [], false);
+}
 // Zusammen spielen und zu Hause? Dann gehören alle Figuren allen
 const geteilt = () => !!welt?.rolle && leben.bewohner === bewohner;
 const aergern = (wo, plus, laut) => geteilt() ? welt.aergern(wo, plus, laut) : leben.bewohner.forEach(b => b.aergern(wo, plus, laut));
@@ -501,11 +506,15 @@ function unterwasserBild() {
 
 // ---------- Zusammen spielen: die Katzen der anderen Geräte ----------
 const zusammen = new Zusammen({ scene, katze, raum, garderobe, ton, meldung });
+raum.c.uebernehmen = () => welt.kindUebernehmen();
+// Die Katze, der das Kind folgt: sitzt sie in der Rakete?
+raum.c.kindSteigtEin = () => !['frei', 'raus'].includes(zusammen.raketeVon(welt.kindWen));
+raum.c.kindParkt = () => zusammen.raketeVon(welt.kindWen) === 'drin';
 raum.c.andereNah = nah => zusammen.nahDran(nah); raum.c.anBord = () => zusammen.anBord();
 // Verschobene und getragene Sachen gehören beim Zusammenspielen allen
 const sachen = new Sachen({ dyn: bau.dyn, R, katze, maul, andere: zusammen.andere, nr: () => zusammen.nr,
   stelle: (typ, x, y, z) => { const n = bau.dyn.length; bau.stelle({ typ, x, z, y: 0 }, y, -1); return bau.dyn[n]; }, sende: m => welt.sache(m) });
-welt = zusammen.welt = new Welt({ zusammen, sachen, aquarium, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton, meldung, getroffen, gefangen: mausGefangen, mausRaus, hundBellt, pause: () => !laeuft });
+welt = zusammen.welt = new Welt({ kind: kinder[0], kindRufen: () => raum.kindRufen(), zusammen, sachen, aquarium, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton, meldung, getroffen, gefangen: mausGefangen, mausRaus, hundBellt, pause: () => !laeuft });
 
 // ---------- Игровой цикл ----------
 let laeuft = false, uhr = performance.now() / 1000, rest = 0, zeit = 0;
@@ -521,6 +530,7 @@ function frame() {
   if (laeuft && raum.imFlug) {                       // im Weltall: eigene Szene
     raum.flugSchritt(dt, { ...ein, x: ein.x || ein.dreh, z: ein.z || ein.neig }, zeit);      // im All lenkt auch WASD
     if (welt.wirt) { welt.bewohnerSchritt(dt); welt.tiereSchritt(dt); world.step(); }       // zu Hause geht es weiter
+    kindDaheim(dt); welt.kindSchritt(dt);
     if (raum.imFlug) { nachbild.mEnde.uniforms.uHell.value = 1; nachbild.male(raum.weltall.szene, raum.weltall.kamera); fps(dt); return; }
   }
   if (laeuft) {
@@ -547,8 +557,10 @@ function frame() {
     }
     for (const b of bewohner) if (b.opa && !welt.gast) { if (b.zustand === 'puste' && !b.pusteGemeldet) aufgaben.melde('opa'); b.pusteGemeldet = b.zustand === 'puste'; }
     for (const kd of kinder) {
-      if (kd.ort !== raum.ort) { raum.kindSchritt(dt, {}); continue; }
-      const e = kd.schritt(dt, katze, leben.bewohner, ein.miau); raum.kindSchritt(dt, e);
+      if (kd.ort !== raum.ort) { kindDaheim(dt); raum.kindSchritt(dt, {}); continue; }
+      // gerettet wird nur, wer selbst gejagt wird
+      const jaeger = geteilt() ? bewohner.filter(b => (b.wen || 0) === welt.nr) : leben.bewohner;
+      const e = kd.schritt(dt, katze, jaeger, ein.miau); raum.kindSchritt(dt, e);
       if (e.leckerli) {
         ton.mampf(); setTimeout(ton.schnurren, 600);
         gesundheit.heilen();
@@ -613,12 +625,14 @@ function frame() {
   }
   // Macht der Gastgeber Pause (Krankenhaus, Klötzchen), geht die Welt für die anderen weiter
   else if (welt.wirt) {
+    kindDaheim(dt);
     for (rest += dt; rest >= SCHRITT; rest -= SCHRITT) { welt.bewohnerSchritt(SCHRITT); world.step(); }
     welt.tiereSchritt(dt);
   }
   unfall.schritt(katze);
   if (imKH && !unfall.aktiv('kh')) ausDemKrankenhaus();
   if (welt.rolle) sachen.schritt(dt);
+  welt.kindSchritt(dt);
   // Bewegliche Sachen nachziehen + zerbrechen?
   for (const d of bau.dyn) {
     if (d.weg) continue;
