@@ -29,6 +29,8 @@ function zettel(code, rolle, passwort, onZettel, onZu) {
 const sende = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
 // Für Spielbewegungen: lieber eine Nachricht verlieren als auf sie warten
 const KANAL = { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 };
+// Für Ereignisse (Vase kaputt, Treffer …): darf nichts verloren gehen
+const SICHER = { negotiated: true, id: 1 };
 
 // Gastgeber: eröffnet einen Raum. onDa(nr) / onNachricht(nr, m) / onWeg(nr)
 export async function eroeffnen(passwort, { onDa, onNachricht, onWeg }) {
@@ -38,14 +40,14 @@ export async function eroeffnen(passwort, { onDa, onNachricht, onWeg }) {
   const weg = nr => { const g = gaeste.get(nr); if (!g) return; gaeste.delete(nr); g.pc.close(); onWeg(nr); };
 
   async function neuerGast(platz, plaetze) {
-    const nr = naechste++, pc = new RTCPeerConnection({ iceServers: wege }), kanal = pc.createDataChannel('katze', KANAL);
-    gaeste.set(nr, { pc, kanal });
+    const nr = naechste++, pc = new RTCPeerConnection({ iceServers: wege }), kanal = pc.createDataChannel('katze', KANAL), sicher = pc.createDataChannel('ereignis', SICHER);
+    gaeste.set(nr, { pc, kanal, sicher });
     plaetze.set(platz, pc);
     pc.onicecandidate = e => e.candidate && sende(ws, { an: platz, d: { ice: e.candidate } });
     pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) weg(nr); };
-    kanal.onopen = () => onDa(nr);
-    kanal.onclose = () => weg(nr);
-    kanal.onmessage = e => onNachricht(nr, JSON.parse(e.data));
+    sicher.onopen = () => onDa(nr);
+    sicher.onclose = () => weg(nr);
+    kanal.onmessage = sicher.onmessage = e => onNachricht(nr, JSON.parse(e.data));
     await pc.setLocalDescription();
     sende(ws, { an: platz, d: { sdp: pc.localDescription } });
   }
@@ -72,7 +74,7 @@ export async function eroeffnen(passwort, { onDa, onNachricht, onWeg }) {
   }
   return {
     code,
-    sende: (nr, m) => { const k = gaeste.get(nr)?.kanal; if (k?.readyState === 'open') k.send(JSON.stringify(m)); },
+    sende: (nr, m, wichtig) => { const g = gaeste.get(nr), k = wichtig ? g?.sicher : g?.kanal; if (k?.readyState === 'open') k.send(JSON.stringify(m)); },
     gaeste: () => [...gaeste.keys()].filter(nr => gaeste.get(nr).kanal.readyState === 'open'),
     schliessen: () => { zu = true; ws.close(); for (const nr of [...gaeste.keys()]) weg(nr); },
   };
@@ -81,7 +83,7 @@ export async function eroeffnen(passwort, { onDa, onNachricht, onWeg }) {
 // Mitspieler: dazukommen. onNachricht(m) / onZu()
 export async function beitreten(code, passwort, { onNachricht, onZu }) {
   const wege = await holeWege(passwort);
-  const pc = new RTCPeerConnection({ iceServers: wege }), kanal = pc.createDataChannel('katze', KANAL);
+  const pc = new RTCPeerConnection({ iceServers: wege }), kanal = pc.createDataChannel('katze', KANAL), sicher = pc.createDataChannel('ereignis', SICHER);
   let ws, fertig = false, aus = false;
   const ende = () => { if (aus) return; aus = true; pc.close(); ws.close(); if (fertig) onZu(); };
   await new Promise((ok, nein) => {
@@ -96,9 +98,9 @@ export async function beitreten(code, passwort, { onNachricht, onZu }) {
     }, grund => { if (!fertig && !aus) { clearTimeout(geduld); abbruch(GRUENDE[grund] || 'Der Gastgeber ist nicht mehr da.'); } });
     pc.onicecandidate = e => e.candidate && sende(ws, { d: { ice: e.candidate } });
     pc.onconnectionstatechange = () => { if (['failed', 'closed'].includes(pc.connectionState)) ende(); };
-    kanal.onopen = () => { fertig = true; clearTimeout(geduld); ok(); };
-    kanal.onclose = ende;
-    kanal.onmessage = e => onNachricht(JSON.parse(e.data));
+    sicher.onopen = () => { fertig = true; clearTimeout(geduld); ok(); };
+    sicher.onclose = ende;
+    kanal.onmessage = sicher.onmessage = e => onNachricht(JSON.parse(e.data));
   });
-  return { sende: m => { if (kanal.readyState === 'open') kanal.send(JSON.stringify(m)); }, schliessen: () => { fertig = false; ende(); } };
+  return { sende: (m, wichtig) => { const k = wichtig ? sicher : kanal; if (k.readyState === 'open') k.send(JSON.stringify(m)); }, schliessen: () => { fertig = false; ende(); } };
 }

@@ -147,7 +147,8 @@ export function neuerBaukasten(scene, world, R) {
         teil.obj.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
         teil.obj.position.set(o.x, y, o.z);
         scene.add(teil.obj);
-        const d = { body, col, obj: teil.obj, typ: o.typ, k, prev: 0, ruhig: 0 };
+        const d = { id: `${o.typ}:${o.x}:${basisY + (o.y || 0)}:${o.z}`,      // gleich auf allen Geräten
+          body, col, obj: teil.obj, typ: o.typ, k, prev: 0, ruhig: 0 };
         dyn.push(d);
         return d;
       }

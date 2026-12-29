@@ -1,3 +1,6 @@
+import { tasten } from './steuerregeln.js';
+import { einstellungen } from './einstellungen.js';
+
 // Управление: клавиатура + мышь (компьютер) и джойстик + кнопки (iPad).
 export class Steuerung {
   constructor(flaeche, knoepfe) {
@@ -75,10 +78,9 @@ export class Steuerung {
   // Was will der Spieler gerade?  (einmal-Sachen werden dabei «verbraucht»)
   holen() {
     const t = this.tasten;
-    let x = (t.has('KeyD') || t.has('ArrowRight') ? 1 : 0) - (t.has('KeyA') || t.has('ArrowLeft') ? 1 : 0);
-    let z = (t.has('KeyW') || t.has('ArrowUp') ? 1 : 0) - (t.has('KeyS') || t.has('ArrowDown') ? 1 : 0);
+    let { x, z, dreh, neig } = tasten(t, einstellungen.belegung);
     if (!x && !z) { x = this.joy.x; z = this.joy.z; }
-    const aus = { x, z, rennen: t.has('ShiftLeft') || t.has('ShiftRight'), dx: this.dx, dy: this.dy,
+    const aus = { x, z, dreh, neig, rennen: t.has('ShiftLeft') || t.has('ShiftRight'), dx: this.dx, dy: this.dy,
       hoch: t.has('Space') || !!this.halten.springen, tauchen: t.has('KeyX') || t.has('ControlLeft') || !!this.halten.tauchen, ...this.einmal };
     this.dx = this.dy = 0; this.einmal = {};
     return aus;

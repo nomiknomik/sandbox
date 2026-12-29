@@ -38,6 +38,9 @@ import { Raumfahrt } from './raumfahrt.js';
 import { landeLoch } from './rakete.js';
 import { Tasche } from './schmuck.js';
 import { Zusammen } from './zusammen.js';
+import { Welt } from './welt.js';
+import { folgeBlick } from './steuerregeln.js';
+import { einstellungen, knopf as einstellKnopf, zeigen as einstellZeigen } from './einstellungen.js';
 
 const T = THREE, R = RAPIER;
 const $ = id => document.getElementById(id);
@@ -121,7 +124,10 @@ const bewohner = (haus.bewohner || []).map(d => new Babulya(scene, world, R, net
 for (const b of bewohner) b.m.kamera = kamera;
 // Wer lebt da, wo die Katze gerade ist? (zu Hause oder auf einem Planeten)
 let leben = null;
-const aergern = (wo, plus, laut) => leben.bewohner.forEach(b => b.aergern(wo, plus, laut));
+// (zusammen gespielt rechnet der Gastgeber Oma und Opa: js/welt.js)
+let welt = null;
+const aergern = (wo, plus, laut) => welt?.rolle && leben.bewohner === bewohner ? welt.aergern(wo, plus, laut) : leben.bewohner.forEach(b => b.aergern(wo, plus, laut));
+const beruhigen = () => welt?.rolle && leben.bewohner === bewohner ? welt.ruhig() : leben.bewohner.forEach(b => b.reset());
 const maeuse = (haus.maeuse || []).map(d => new Maus(scene, netz, haus, d));
 const tropfen = new Tropfen(scene);
 const hunde = (haus.hunde || []).map(d => new Hund(scene, world, R, netz, haus, d));
@@ -195,6 +201,7 @@ const strasse = new Strasse(spiel, verkehr, angefahren);
 
 function zerbrechen(d) {
   const p = scherben.zerspringen(d);
+  welt.zerbrochen(d);
   ton.krach(1);
   aergern(p, 60, true);
   schalk(d.k.punkte || 5, `💥 ${d.k.name} – kaputt!`);
@@ -210,6 +217,7 @@ function pfote() {
   if (aquarium.angelt) { aquarium.pfote(); return; }
   // Roter Knopf, Rakete oder Goldschmuck?
   if (raum.pfote()) return;
+  if (welt.stups()) return;
   // An der Konsole im Spielzimmer? Dann Klötzchen spielen!
   if (amKonsole()) { kloetzchenStart(); return; }
   // Am Glücksrad? Drehen!
@@ -290,7 +298,7 @@ function insKrankenhaus(sofort = false) {
 function ausDemKrankenhaus() {
   imKH = false; unfall.raus();
   katze.teleport(startPunkt);
-  for (const x of bewohner) x.reset();
+  if (welt.rolle) welt.ruhig(); else for (const x of bewohner) x.reset();
   gesundheit.aufwachen(3); laeuft = true; steuer.aktiv = true;
   meldung('💚 Wieder gesund! Und ab jetzt: links und rechts schauen!');
 }
@@ -304,7 +312,7 @@ function schaden(n, text, von, endeText = '😿 Keine Herzen mehr!') {
   laeuft = false;
   setTimeout(() => {
     katze.teleport(raum.planet ? raum.aufwachen : startPunkt);
-    for (const x of leben.bewohner) x.reset();
+    beruhigen();
     gesundheit.aufwachen(); laeuft = true;
   }, 1800);
 }
@@ -344,7 +352,7 @@ function heilen(dt) {
 }
 
 // ---------- Камера ----------
-let blickYaw = Math.PI, blickPitch = -0.2, ichSicht = !matchMedia('(pointer: coarse)').matches ? false : false;
+let blickYaw = Math.PI, blickPitch = -0.2, ichSicht = false, ruhig = 0;
 const kamPos = new T.Vector3();
 function kameraSetzen(dt) {
   if (imKH) { unfall.kamera(kamera); return; }
@@ -485,6 +493,7 @@ function unterwasserBild() {
 // ---------- Zusammen spielen: die Katzen der anderen Geräte ----------
 const zusammen = new Zusammen({ scene, katze, raum, garderobe, ton, meldung });
 raum.c.andereNah = nah => zusammen.nahDran(nah); raum.c.anBord = () => zusammen.anBord();
+welt = zusammen.welt = new Welt({ zusammen, bewohner, bau, scherben, aufgaben, katze, raum, ton, meldung, getroffen });
 
 // ---------- Игровой цикл ----------
 let laeuft = false, uhr = performance.now() / 1000, rest = 0, zeit = 0;
@@ -497,12 +506,19 @@ function frame() {
   const ein = steuer.holen();
   if (laeuft) zusammen.rakete(dt);
   if (laeuft && raum.imFlug) {                       // im Weltall: eigene Szene
-    raum.flugSchritt(dt, ein, zeit);
+    raum.flugSchritt(dt, { ...ein, x: ein.x || ein.dreh, z: ein.z || ein.neig }, zeit);      // im All lenkt auch WASD
+    if (welt.wirt) { welt.bewohnerSchritt(dt); world.step(); }       // zu Hause geht es weiter
     if (raum.imFlug) { nachbild.mEnde.uniforms.uHell.value = 1; nachbild.male(raum.weltall.szene, raum.weltall.kamera); fps(dt); return; }
   }
   if (laeuft) {
-    const empf = steuer.touch ? 0.0045 : 0.0028;
-    blickYaw -= ein.dx * empf; blickPitch -= ein.dy * empf;
+    const empf = (steuer.touch ? 0.0045 : 0.0028) * einstellungen.tempo;
+    blickYaw -= ein.dx * empf + ein.dreh * 2.4 * einstellungen.tempo * dt; blickPitch -= ein.dy * empf - ein.neig * 1.6 * einstellungen.tempo * dt;
+    // Beim Laufen schwenkt die Kamera von selbst hinter die Katze (einstellbar unter ⚙️)
+    ruhig = ein.dx || ein.dy || ein.dreh || ein.neig ? 0 : ruhig + dt;
+    if (!ichSicht && raum.frei && !aquarium.angelt) {
+      const neu = folgeBlick({ blick: blickYaw, katze: katze.yaw, x: ein.x, z: ein.z, ruhig, stufe: einstellungen.folgen, dt });
+      if (neu !== blickYaw) { blickYaw = neu; blickPitch += (-0.2 - blickPitch) * Math.min(1, dt); }
+    }
     blickPitch = Math.max(ichSicht ? -1.35 : -1.2, Math.min(ichSicht ? 1.35 : 0.7, blickPitch));
     if (ein.kamera) { ichSicht = !ichSicht; $('bKamera').textContent = ichSicht ? '🎥' : '👁️'; meldung(ichSicht ? '👁️ Mit Katzenaugen' : '🎥 Von hinten'); }
     if (ein.kind) raum.kindRufen();
@@ -515,7 +531,7 @@ function frame() {
       aergern(h.pos, 12, true); aufgaben.melde('hund'); if (raum.planet) aufgaben.melde('alienhund');
       if (!h.gemeldet) { h.gemeldet = true; meldung(raum.planet ? '👽🐶 WUBB-WUBB! Ein Alienhund! Er will spielen – und weckt die Aliens!' : '🐶 WUFF! Der Hund bellt – davon werden Oma und Opa wach!'); }
     }
-    for (const b of bewohner) if (b.opa) { if (b.zustand === 'puste' && !b.pusteGemeldet) aufgaben.melde('opa'); b.pusteGemeldet = b.zustand === 'puste'; }
+    for (const b of bewohner) if (b.opa && !welt.gast) { if (b.zustand === 'puste' && !b.pusteGemeldet) aufgaben.melde('opa'); b.pusteGemeldet = b.zustand === 'puste'; }
     for (const kd of kinder) {
       if (kd.ort !== raum.ort) { raum.kindSchritt(dt, {}); continue; }
       const e = kd.schritt(dt, katze, leben.bewohner, ein.miau); raum.kindSchritt(dt, e);
@@ -525,6 +541,7 @@ function frame() {
         schalk(5, '🧒 „Na, Mieze? Hier, ein Leckerli!“ 😋 +❤️'); aufgaben.melde('leckerli');
       }
       if (e.rettet) {
+        if (welt.gast) welt.ruhig();
         const b = e.rettet; b.wut = 5; b.zustand = 'ruhe'; b.weg = null; b.warte = 4;
         meldung(`🧒 „${b.def.name}, guck mal – draußen ist ein Eichhörnchen!“ 🐿️ Gerettet!`);
         ton.juhu(); aufgaben.melde('retten');
@@ -564,7 +581,9 @@ function frame() {
       if (schwimmen.rutscht) schwimmen.rutschen(SCHRITT); else if (raum.frei) katze.schritt(SCHRITT, { ...ein, springen, pitch: blickPitch }, blickYaw, ichSicht);
       maul.schritt();
       springen = false;
-      for (const b of leben.bewohner) if (b.schritt(SCHRITT, katze) === 'treffer') getroffen(b);
+      // Zusammen: Oma und Opa rechnet nur der Gastgeber – auch wenn er gerade auf einem Planeten ist
+      if (welt.wirt) welt.bewohnerSchritt(SCHRITT);
+      if (!(welt.rolle && leben.bewohner === bewohner)) for (const b of leben.bewohner) if (b.schritt(SCHRITT, katze) === 'treffer') getroffen(b);
       world.step();
       rest -= SCHRITT; n++;
     }
@@ -668,9 +687,11 @@ $('start').onclick = () => {
   $('titel').style.display = 'none';
   laeuft = true; steuer.aktiv = true;
   liste.knopf.style.display = ''; garderobe.knopf.style.display = tasche.knopf.style.display = '';
+  einstellKnopf.style.display = 'block';
   if (!matchMedia('(pointer: coarse)').matches && renderer.domElement.requestPointerLock) { try { renderer.domElement.requestPointerLock(); } catch {} }
   meldung('🐱 Du bist in der Geheimkammer auf dem Dachboden. Los, mach Unfug!');
   if (unfall.aktiv('kh')) insKrankenhaus(true);      // noch im Krankenhaus (auch nach Neuladen)
 };
+$('bEinstellTitel').onclick = e => { e.stopPropagation(); einstellZeigen(); };
 // Für Tests im Browser
 window.__km = { zusammen, raum, tasche, unfall, insKrankenhaus, drauss, sied, raeder, verkehr, menschen, kellner, klotz, landkarte, aquarium, maul, strasse, schwimmen, scherben, liste, kinder, sauger, hunde, aufgaben, maeuse, nachbild, renderer, sonne, scene, katze, bewohner, netz, bau, world, kamera, setBlick: (y, p) => { blickYaw = y; blickPitch = p; }, setIch: v => { ichSicht = v; } };

@@ -19,6 +19,13 @@ export class Zusammen {
     this.leitung = null; this.gastgeber = false; this.miaus = 0;
     this.baueFenster();
     setInterval(() => this.senden(), 50);
+    this.welt = null;                    // setzt main.js (js/welt.js)
+  }
+  // Etwas Wichtiges weitersagen. Mitspieler → Gastgeber, Gastgeber → «nr» oder alle
+  ereignis(m, nr) {
+    if (!this.leitung) return;
+    if (!this.gastgeber) return this.leitung.sende(m, true);
+    for (const n of nr === undefined ? this.leitung.gaeste() : [Number(nr)]) this.leitung.sende(n, m, true);
   }
 
   miau() { this.miaus++; }
@@ -27,7 +34,7 @@ export class Zusammen {
   meine() {
     const k = this.katze, p = k.body.translation(), r = v => Math.round(v * 1000) / 1000;
     return { p: [r(p.x), r(p.y), r(p.z)], y: r(k.yaw), t: r(k.tempo), b: k.amBoden, w: k.wasser ? (k.unterWasser ? 2 : 1) : 0,
-      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum) };
+      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar };
   }
   senden() {
     if (!this.leitung) return;
@@ -36,7 +43,7 @@ export class Zusammen {
     for (const nr of this.leitung.gaeste()) {
       const alle = { 0: ich };
       for (const [n, k] of this.andere) if (n !== nr && jetzt - k.gehoert < STILL) alle[n] = k.stand;
-      this.leitung.sende(nr, { du: nr, alle });
+      this.leitung.sende(nr, { du: nr, alle, omas: this.welt.omas() });
     }
   }
 
@@ -127,7 +134,7 @@ export class Zusammen {
       <div id="zStatus"></div>
       <button id="zLos">▶ Spielen</button>
       <button class="leise" id="zZurueck">← Zurück</button>
-      <div class="klein">Oma, Vasen und Sachen erlebt vorerst jedes Gerät für sich.</div></div>`;
+      <div class="klein">Gemeinsam: Vasen, Aufgaben, Oma und Opa, die Rakete.</div></div>`;
     // damit Tippen nicht die Katze steuert
     f.addEventListener('keydown', e => e.stopPropagation());
     try { $('zPasswort').value = localStorage.getItem(SPEICHER) || ''; } catch {}
@@ -160,15 +167,16 @@ export class Zusammen {
     try {
       if (gastgeber) {
         this.leitung = await eroeffnen(pw, {
-          onDa: () => { this.meldung('🐱 Eine Katze ist dazugekommen!'); setTimeout(() => this.anzeigen(), 100); },
-          onNachricht: (nr, m) => { if (m.s) { const neu = !this.andere.has(nr); this.hoere(nr, m.s); if (neu) this.anzeigen(); } },
+          onDa: nr => { this.meldung('🐱 Eine Katze ist dazugekommen!'); setTimeout(() => { this.welt.dazu(nr); this.anzeigen(); }, 100); },
+          onNachricht: (nr, m) => { if (m.e) return this.welt.hoere(nr, m); if (m.s) { const neu = !this.andere.has(nr); this.hoere(nr, m.s); if (neu) this.anzeigen(); } },
           onWeg: nr => this.weg(nr),
         });
       } else {
         this.leitung = await beitreten(code, pw, {
           onNachricht: m => {
+            if (m.e) return this.welt.hoere(0, m);
             if (!m.alle) return;
-            this.nr = m.du;
+            this.nr = m.du; this.welt.omasHoeren(m.omas);
             for (const [nr, s] of Object.entries(m.alle)) { const neu = !this.andere.has(nr); this.hoere(nr, s); if (neu) this.anzeigen(); }
             for (const nr of [...this.andere.keys()]) if (!(nr in m.alle)) this.weg(nr);
           },
@@ -176,6 +184,7 @@ export class Zusammen {
         });
       }
       this.gastgeber = gastgeber; if (gastgeber) this.nr = 0;
+      this.welt.beginne(gastgeber ? 'wirt' : 'gast');
       try { localStorage.setItem(SPEICHER, pw); } catch {}
       this.seite(gastgeber ? 'zsHost' : 'zsDa');
       $('zCode').textContent = gastgeber ? this.leitung.code : '';
@@ -188,7 +197,7 @@ export class Zusammen {
   }
 
   beenden() {
-    this.leitung?.schliessen(); this.leitung = null;
+    this.leitung?.schliessen(); this.leitung = null; this.welt.ende();
     for (const k of this.andere.values()) k.modell.wurzel.removeFromParent();
     this.andere.clear();
     document.getElementById('zCode').textContent = '';

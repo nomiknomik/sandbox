@@ -174,10 +174,10 @@
       <button data-q="schoen">✨ Schön</button><button data-q="mittel">Mittel</button><button data-q="schnell">⚡ Schnell</button>
     </div>
     <div class="hilfe">
-      💻 <b>W A S D</b> laufen · <b>Maus</b> schauen · <b>Leertaste</b> springen · <b>E</b>/Klick Pfote · <b>Q</b> miauen · <b>R</b> tragen · <b>G</b> Kind rufen · <b>T</b> Aufgaben · <b>C</b> Kamera · <b>Shift</b> rennen · im Wasser <b>X</b> tauchen<br>
+      💻 <b>↑ ↓ ← →</b> laufen · <b>W A S D</b> oder <b>Maus</b> schauen · <b>Leertaste</b> springen · <b>E</b>/Klick Pfote · <b>Q</b> miauen · <b>R</b> tragen · <b>G</b> Kind rufen · <b>T</b> Aufgaben · <b>C</b> Kamera · <b>Shift</b> rennen · im Wasser <b>X</b> tauchen<br>
       📱 linker Daumen – Joystick · rechter – schauen · Knöpfe rechts
     </div>
-    <div class="reihe"><a href="plan.html">🗺 Hausplan</a></div>
+    <div class="reihe"><button id="bEinstellTitel">⚙️ Einstellungen</button><a href="plan.html">🗺 Hausplan</a></div>
   </div>
 
   <div id="zusammen"></div>
@@ -187,7 +187,7 @@
 
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '0.17.0';
+const APP_VERSION = '0.18.0';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;

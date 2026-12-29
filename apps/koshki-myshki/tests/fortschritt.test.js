@@ -26,3 +26,16 @@ test('jede gemeldete Aufgabe gibt es, und jede Aufgabe wird irgendwo gemeldet', 
   for (const id of gemeldet) assert.ok(ids.includes(id), `Aufgabe „${id}“ fehlt in der Liste`);
   for (const id of ids) assert.ok(gemeldet.has(id), `Aufgabe „${id}“ wird nie gemeldet`);
 });
+
+test('zusammen spielen: der Mitspieler meldet an den Gastgeber und behält seinen eigenen Stand', () => {
+  const s = speicher(), gast = new Fortschritt(s), wirt = new Fortschritt(speicher()), fertig = [];
+  gast.melde('maus'); gast.geschafft = a => fertig.push(a.id);
+  gast.gemeinsam((art, ...w) => wirt[art](...w));
+  gast.uebernimm(wirt.stand);                  // Stand beim Dazukommen
+  gast.melde('schlafen'); gast.einmal('verstecke', 'Sofa');
+  assert.equal(wirt.anzahl, 1); assert.equal(wirt.stand.verstecke, 1);
+  gast.uebernimm(wirt.stand);
+  assert.deepEqual(fertig, ['schlafen']); assert.equal(gast.anzahl, 1);
+  gast.allein();
+  assert.equal(gast.anzahl, 0); assert.equal(gast.stand.maus, 1); assert.equal(new Fortschritt(s).stand.maus, 1);
+});

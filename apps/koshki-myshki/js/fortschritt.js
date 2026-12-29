@@ -59,6 +59,7 @@ export class Fortschritt {
 
   // Etwas ist passiert (z. B. melde('vase'))
   melde(id, n = 1) {
+    if (this.senden) return this.senden('melde', id, n);
     const a = AUFGABEN.find(x => x.id === id);
     if (!a) { console.warn(`Aufgabe „${id}“ gibt es nicht`); return; }
     if (this.fertig(a)) return;
@@ -68,6 +69,7 @@ export class Fortschritt {
   }
   // Zählt nur, wenn es etwas Neues ist (z. B. ein Versteck, das man noch nicht kannte)
   einmal(id, was) {
+    if (this.senden) return this.senden('einmal', id, was);
     const schon = this.stand['_' + id] || (this.stand['_' + id] = []);
     if (schon.includes(was)) return;
     schon.push(was); this.melde(id); this.#sichern();
@@ -75,6 +77,19 @@ export class Fortschritt {
   // Hinweise und Entdeckungen nur einmal pro Spiel ansagen: beim ersten Mal true, danach false
   erstesMal(was) { if (this.gesehen.has(was)) return false; this.gesehen.add(was); return true; }
 
-  vonVorn() { this.stand = {}; this.gesehen.clear(); this.#sichern(); this.neuBegonnen(); }
-  #sichern() { try { this.speicher.setItem(SPEICHER, JSON.stringify(this.stand)); } catch {} this.geaendert(); }
+  vonVorn() { if (this.senden) return; this.stand = {}; this.gesehen.clear(); this.#sichern(); this.neuBegonnen(); }
+  // ---------- Zusammen spielen ----------
+  // Mitspieler: alles geht an den Gastgeber («senden»), der eigene Stand wird nur beiseitegelegt
+  gemeinsam(senden) { this.eigener ??= this.stand; this.senden = senden; this.stand = {}; this.frisch = true; }
+  // Stand vom Gastgeber übernehmen und neu Geschafftes feiern (beim Dazukommen noch nicht)
+  uebernimm(stand) {
+    const vorher = new Set(AUFGABEN.filter(a => this.fertig(a)));
+    this.stand = { ...stand };
+    const neu = AUFGABEN.filter(a => this.fertig(a) && !vorher.has(a));
+    if (!this.frisch) for (const a of neu) this.geschafft(a, this.alles);
+    this.frisch = false; this.geaendert();
+  }
+  allein() { if (!this.eigener) return; this.stand = this.eigener; this.eigener = this.senden = null; this.geaendert(); }
+  #sichern() { if (this.senden) return;
+    try { this.speicher.setItem(SPEICHER, JSON.stringify(this.stand)); } catch {} this.geaendert(); }
 }

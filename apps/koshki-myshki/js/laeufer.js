@@ -14,6 +14,7 @@ export function siehtKatze({ world, R }, auge, katze, weit, ich) {
   const k = katze.pos, dx = k.x - auge.x, dy = k.y - auge.y, dz = k.z - auge.z, l = Math.hypot(dx, dy, dz);
   if (l > weit) return false;
   const hit = world.castRay(new R.Ray(auge, { x: dx / l, y: dy / l, z: dz / l }), l + 0.2, true, R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, ich);
+  if (!katze.col) return !hit || hit.timeOfImpact > l - 0.2;     // Katze eines Mitspielers: nichts im Weg?
   return !!hit && hit.collider.handle === katze.col.handle;
 }
 
