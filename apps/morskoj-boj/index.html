@@ -482,9 +482,10 @@
 <div id="version"></div>
 
 <script src="lokal.js"></script>
+<script src="regeln.js"></script>
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '2.5';
+const APP_VERSION = '2.6';
 // Version unten rechts antippen = nach Update suchen.
 // (iPhone/iPad holen Updates für Home-Bildschirm-Apps sonst nur selten von selbst.)
 const versionEl = document.getElementById('version');
@@ -508,7 +509,6 @@ versionEl.onclick = async () => {
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const warte = ms => new Promise(r => setTimeout(r, ms));
-const zufall = n => Math.floor(Math.random() * n);
 const BUCHST = 'ABCDEFGHIJ';
 const koord = (r, c) => BUCHST[c] + (r + 1);           // z. B. "C7"
 
@@ -935,125 +935,6 @@ function schiffEl(s, klasse) {
   return d;
 }
 
-/* =====================================================================
-   SPIELREGELN
-   ===================================================================== */
-// Zwei Flotten zur Wahl. FLOTTE ist die Flotte des laufenden Spiels.
-// Unsere Flotte: je ein Schiff mit 5, 4, 3, 2 und 1 Feld.
-// (FLOTTE kann bei alten, gespeicherten Spielen noch anders aussehen.)
-const STANDARD_FLOTTE = [5, 4, 3, 2, 1];
-let FLOTTE = STANDARD_FLOTTE;
-const NAME = { 5: 'Flugzeugträger', 4: 'Schlachtschiff', 3: 'Kreuzer', 2: 'Zerstörer', 1: 'Schnellboot' };
-const gitter = () => Array.from({ length: 10 }, () => Array(10).fill(0));
-// Schuss-Gitter: 0 = unbekannt, 1 = Wasser, 2 = Treffer, 3 = versenkt
-
-function felderVon(s) { return Array.from({ length: s.len }, (_, k) => [s.r + (s.senk ? k : 0), s.c + (s.senk ? 0 : k)]); }
-
-// Passt ein Schiff hierhin? Nicht über den Rand, und kein anderes Schiff daneben (auch nicht über Eck)
-function passt(schiffe, idx, len, r, c, senk) {
-  for (let k = 0; k < len; k++) {
-    const rr = r + (senk ? k : 0), cc = c + (senk ? 0 : k);
-    if (rr < 0 || cc < 0 || rr > 9 || cc > 9) return false;
-    for (let j = 0; j < schiffe.length; j++) {
-      const o = schiffe[j]; if (j === idx || !o.gesetzt) continue;
-      for (const [r2, c2] of felderVon(o)) if (Math.abs(rr - r2) <= 1 && Math.abs(cc - c2) <= 1) return false;
-    }
-  }
-  return true;
-}
-
-function zufallsFlotte() {
-  while (true) {
-    const schiffe = FLOTTE.map(len => ({ len, r: 0, c: 0, senk: false, gesetzt: false }));
-    let ok = true;
-    for (let i = 0; i < schiffe.length && ok; i++) {
-      const s = schiffe[i]; let versuch = 0;
-      do { s.senk = Math.random() < .5; s.r = zufall(10); s.c = zufall(10); versuch++; }
-      while (!passt(schiffe, i, s.len, s.r, s.c, s.senk) && versuch < 300);
-      if (versuch >= 300) ok = false; else s.gesetzt = true;
-    }
-    if (ok) return schiffe;
-  }
-}
-
-function schiffAuf(spieler, r, c) { return spieler.schiffe.findIndex(s => felderVon(s).some(([a, b]) => a === r && b === c)); }
-const istVersenkt = (spieler, s) => felderVon(s).every(([r, c]) => spieler.schuesse[r][c] === 3);
-const alleVersenkt = spieler => spieler.schiffe.every(s => istVersenkt(spieler, s));
-
-// Ein Schuss auf das Feld (r,c) des Spielers „ziel“
-function schiessen(ziel, r, c) {
-  const g = ziel.schuesse;
-  if (g[r][c]) return null;
-  const i = schiffAuf(ziel, r, c);
-  if (i < 0) { g[r][c] = 1; return { art: 'miss' }; }
-  g[r][c] = 2;
-  const s = ziel.schiffe[i], felder = felderVon(s);
-  if (!felder.every(([a, b]) => g[a][b] === 2)) return { art: 'hit' };
-  felder.forEach(([a, b]) => g[a][b] = 3);
-  return { art: 'sunk', schiff: s, felder, rundum: wasserRundum(g, felder) };
-}
-
-// Rund um ein versenktes Schiff ist immer Wasser
-function wasserRundum(g, felder) {
-  const rundum = [];
-  felder.forEach(([a, b]) => { for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
-    const rr = a + dr, cc = b + dc;
-    if (rr >= 0 && cc >= 0 && rr < 10 && cc < 10 && !g[rr][cc]) { g[rr][cc] = 1; rundum.push([rr, cc]); }
-  } });
-  return rundum;
-}
-
-// Online: Wir kennen die feindlichen Schiffe nicht – wir tragen nur die Antwort ein
-function eintragen(sp, z) {
-  const g = sp.schuesse;
-  if (z.e === 'miss') { g[z.r][z.c] = 1; return { art: 'miss' }; }
-  if (z.e === 'hit') { g[z.r][z.c] = 2; return { art: 'hit' }; }
-  const felder = z.f;
-  felder.forEach(([a, b]) => g[a][b] = 3);
-  const senk = felder.length > 1 && felder[0][1] === felder[1][1];
-  const schiff = { len: felder.length, r: Math.min(...felder.map(f => f[0])), c: Math.min(...felder.map(f => f[1])), senk };
-  sp.schiffe.push(schiff);
-  return { art: 'sunk', schiff, felder, rundum: wasserRundum(g, felder) };
-}
-
-/* =====================================================================
-   COMPUTER-GEGNER
-   Matrose: schießt meist zufällig, sucht nach einem Treffer manchmal daneben.
-   Admiral: rechnet aus, wo noch Schiffe liegen KÖNNEN, und schießt dorthin,
-            wo die meisten Möglichkeiten sind.
-   ===================================================================== */
-function computerZiel(ziel, stufe) {
-  const g = ziel.schuesse, frei = [], treffer = [];
-  for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) { if (!g[r][c]) frei.push([r, c]); if (g[r][c] === 2) treffer.push([r, c]); }
-  const zufallsFrei = () => frei[zufall(frei.length)];
-  if (stufe === 'matrose') {
-    if (treffer.length && Math.random() < .6) {
-      const n = [];
-      treffer.forEach(([r, c]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => { const rr = r + a, cc = c + b; if (rr >= 0 && cc >= 0 && rr < 10 && cc < 10 && !g[rr][cc]) n.push([rr, cc]); }));
-      if (n.length) return n[zufall(n.length)];
-    }
-    return zufallsFrei();
-  }
-  if (!treffer.length && Math.random() < .08) return zufallsFrei();
-  const punkte = gitter();
-  ziel.schiffe.filter(s => !istVersenkt(ziel, s)).forEach(({ len }) => {
-    for (const senk of len === 1 ? [false] : [false, true])
-      for (let r = 0; r <= (senk ? 10 - len : 9); r++) for (let c = 0; c <= (senk ? 9 : 10 - len); c++) {
-        let geht = true, h = 0;
-        for (let k = 0; k < len; k++) { const v = g[r + (senk ? k : 0)][c + (senk ? 0 : k)]; if (v === 1 || v === 3) { geht = false; break; } if (v === 2) h++; }
-        if (!geht || (treffer.length && !h)) continue;
-        const gewicht = treffer.length ? h * h * 10 : 1;
-        for (let k = 0; k < len; k++) { const rr = r + (senk ? k : 0), cc = c + (senk ? 0 : k); if (!g[rr][cc]) punkte[rr][cc] += gewicht; }
-      }
-  });
-  let best = -1, wahl = [];
-  frei.forEach(([r, c]) => { const p = punkte[r][c]; if (p > best) { best = p; wahl = [[r, c]]; } else if (p === best) wahl.push([r, c]); });
-  return best > 0 ? wahl[zufall(wahl.length)] : zufallsFrei();
-}
-
-/* =====================================================================
-   BILDSCHIRME & ABLAUF
-   ===================================================================== */
 let spiel = null;     // der ganze Spielstand
 let beschaeftigt = false;
 
@@ -1094,6 +975,8 @@ function name(i) {
   return i === 0 ? 'Kapitän' : 'Computer';
 }
 const sichern = () => speicher.schreib('mb-spiel', spiel);
+// Gleich nach dem Schuss speichern: mit dem, der als Nächstes dran ist (Neuladen schenkt keinen Schuss)
+const sichernNach = weiter => weiter.sieg ? speicher.weg('mb-spiel') : speicher.schreib('mb-spiel', { ...spiel, dran: weiter.dran });
 
 // ---------- Menü ----------
 $$('[data-modus]').forEach(b => b.onclick = () => {
@@ -1356,14 +1239,17 @@ async function feuer() {
   beschaeftigt = true; $('#feuer').disabled = true; tFeld.el.classList.remove('zielen');
   const [r, c] = auswahl, wer = spiel.dran, ziel = spiel.spieler[1 - wer];
   const erg = schiessen(ziel, r, c);
-  spiel.statistik[wer].schuss++; if (erg.art !== 'miss') spiel.statistik[wer].treffer++;
+  zaehlen(wer, erg);
   if (spiel.modus === 'cpu' && wer === 0) (spiel.verlauf = spiel.verlauf || []).push(erg.art);   // für Orden
-  sichern();
+  const weiter = nachSchuss(ziel, erg, wer), partie = spiel;
+  sichernNach(weiter);
   await schussAnimation(tFeld, r, c, erg, true);
+  if (spiel !== partie) return;                       // inzwischen ins Menü gegangen
   zeichneFlotte();
-  if (alleVersenkt(ziel)) return ende(wer);
-  if (erg.art === 'miss') { await warte(900); return zugEnde(); }
+  if (weiter.sieg) return ende(wer);
+  if (erg.art === 'miss') { await warte(900); return spiel === partie && zugEnde(); }
   await warte(350);
+  if (spiel !== partie) return;
   bereitZumZielen();
   banner(erg.art === 'sunk' ? 'VERSENKT! NOCHMAL SCHIESSEN!' : 'TREFFER! NOCHMAL SCHIESSEN!');
 }
@@ -1375,8 +1261,10 @@ async function schussAnimation(feld, r, c, erg, aufGegner) {
   // Unsere Raketen starten unten, feindliche kommen von oben
   const x0 = aufGegner ? innerWidth / 2 : innerWidth * (.2 + Math.random() * .6), y0 = aufGegner ? innerHeight + 30 : -30;
   Ton.abschuss(); Ton.pfeifen(.75);
+  const partie = spiel;
   await FX.flug(x0, y0, x, y, .75);
   feld.zielen(null);
+  if (spiel !== partie) return;
   if (erg.art === 'miss') {
     FX.fontaene(x, y, z); Ton.platsch(); feld.markiere(r, c, 1, true);
     stempel('WASSER', '', 'miss');
@@ -1397,6 +1285,7 @@ async function schussAnimation(feld, r, c, erg, aufGegner) {
       feld.zeigeSchiffe(sp.schiffe.map(s => ({ ...s, klasse: !istVersenkt(sp, s) ? '' : (s.r === erg.schiff.r && s.c === erg.schiff.c ? 'sunk sinkt' : 'sunk') })));
     }
     erg.felder.forEach(([a, b]) => { const [xx, yy] = feld.mitte(a, b); FX.blasen(xx, yy, z, 7); });
+    if (spiel !== partie) return;
     for (const [a, b] of erg.rundum) { feld.markiere(a, b, 1, true); await warte(35); }
   }
   await warte(500);
@@ -1418,23 +1307,27 @@ async function computerZug() {
   beschaeftigt = true; tFeld.el.classList.remove('zielen');
   $('#feuer').disabled = true; $('#ziel').textContent = '– –';
   banner('COMPUTER ZIELT …', true); oFeld.el.classList.add('aktiv');
+  const partie = spiel;
   while (true) {
     await warte(900);
-    if (!spiel || !$('#s-battle').classList.contains('on')) return;
+    if (spiel !== partie || !$('#s-battle').classList.contains('on')) return;
     const ziel = spiel.spieler[0], [r, c] = computerZiel(ziel, spiel.stufe);
     oFeld.zielen(r, c); Ton.sonar();
     await warte(650);
+    if (spiel !== partie) return;
     const erg = schiessen(ziel, r, c);
-    spiel.statistik[1].schuss++; if (erg.art !== 'miss') spiel.statistik[1].treffer++;
-    sichern();
+    zaehlen(1, erg);
+    const weiter = nachSchuss(ziel, erg, 1);
+    sichernNach(weiter);
     await schussAnimation(oFeld, r, c, erg, false);
+    if (spiel !== partie) return;
     zeichneFlotte();
-    if (alleVersenkt(ziel)) return ende(1);
-    if (erg.art === 'miss') break;
+    if (weiter.sieg) return ende(1);
+    if (weiter.dran !== 1) break;
     banner(erg.art === 'sunk' ? 'COMPUTER VERSENKT EIN SCHIFF!' : 'COMPUTER TRIFFT – NOCHMAL …', true);
   }
   await warte(500);
-  zugEnde();
+  if (spiel === partie) zugEnde();
 }
 
 $('#b-menu').onclick = async () => {
@@ -1468,14 +1361,17 @@ async function aufgeben() {
 async function ende(sieger) {
   if (spiel.fertig) return;
   spiel.fertig = true; beschaeftigt = true;
+  const partie = spiel;
   if (spiel.modus === 'online') speicher.weg('mb-online'); else speicher.weg('mb-spiel');
   await warte(900);
+  if (spiel !== partie) return;
   const verloren = spiel.modus !== 'duo' && sieger === 1;
   if (verloren && (spiel.modus === 'cpu' || spiel.vollFlotte)) {   // Zeigen, wo die feindlichen Schiffe waren
     const g = spiel.spieler[1];
     tFeld.zeigeSchiffe(g.schiffe.map(s => ({ ...s, klasse: istVersenkt(g, s) ? 'sunk' : 'auftauchen' })));
     banner('DIE FEINDFLOTTE LAG HIER …', true);
     await warte(2600);
+    if (spiel !== partie) return;
   }
   $('#e-titel').className = verloren ? 'glow' : 'sieg';
   $('#e-titel').textContent = spiel.aufgabe === 'ich' ? 'AUFGEGEBEN' : verloren ? 'NIEDERLAGE' : 'SIEG!';
@@ -1500,6 +1396,7 @@ $('#e-nochmal').onclick = () => {
   Ton.klick();
   if (spiel.modus === 'online') return onlineMenue();
   const { modus, stufe } = spiel;
+  FLOTTE = STANDARD_FLOTTE;
   spiel = { modus, stufe, spieler: [null, null], dran: 0, phase: 'setzen', flotte: FLOTTE, statistik: [{ schuss: 0, treffer: 0 }, { schuss: 0, treffer: 0 }] };
   aufstellen(0);
 };
@@ -1557,8 +1454,7 @@ function ordenSVG(o) {
     <text x="30" y="71" font-size="20" text-anchor="middle" font-family="Apple Color Emoji,Segoe UI Emoji,Noto Color Emoji,sans-serif">${o.bild}</text></svg>`;
 }
 
-const AKTE_LEER = { spiele: 0, siege: 0, niederlagen: 0, schuesse: 0, treffer: 0, versenkt: 0, serie: 0, besteSerie: 0, punkte: 0, orden: {} };
-const akteLesen = () => Object.assign({}, AKTE_LEER, speicher.lies('mb-akte') || {});
+const akteLesen = () => { const a = Object.assign(akteLeer(), speicher.lies('mb-akte') || {}); a.orden = { ...a.orden }; return a; };
 
 // Nach jedem Spiel: Werte zählen, Punkte vergeben, neue Orden prüfen
 function akteEintragen(sieger) {
@@ -1765,7 +1661,8 @@ const Sync = {
   lesEinladung(text) {
     text = decodeURIComponent((text || '').trim()).replace(/^.*einladung=/, '').replace(/\s/g, '');
     const t = text.split('~');
-    if (t.length !== 5 || t[0] !== 'MB1' || unb64(t[4]).length !== 32) return null;
+    let lang = 0; try { lang = unb64(t[4] || '').length; } catch {}
+    if (t.length !== 5 || t[0] !== 'MB1' || lang !== 32) return null;
     return { o: t[1], r: t[2], t: t[3], k: t[4] };
   },
   speichern(cfg) { this.cfg = cfg; this.schluessel = null; this.etag = this.sha = this.stand = null; speicher.schreib('mb-sync', cfg); },
@@ -1956,6 +1853,7 @@ async function onlineSteuern(st) {
     return;
   }
   if (st.status === 'aufstellen') {
+    if (!(st.bereit && st.bereit[idx])) flotteMelden();          // z. B. nach Neuladen
     if (!$('#s-online').classList.contains('on')) zeige('s-online');
     return lobby('Deine Flotte ist bereit.\nWarte, bis der Gegner aufgestellt hat …', [['ABBRECHEN', abbrechen]]);
   }
@@ -1985,7 +1883,7 @@ function onlineSpielLaden(st, idx) {
 
 async function zuegeVerarbeiten(st) {
   gegnerFlotteUebernehmen(st);
-  const ichSp = spiel.spieler[0], gegner = spiel.spieler[1];
+  const ichSp = spiel.spieler[0], gegner = spiel.spieler[1], partie = spiel;
   let letztes = null;
   for (let k = spiel.verarbeitet; k < st.zuege.length; k++) {
     const z = st.zuege[k], meiner = z.s === spiel.idx;
@@ -2010,6 +1908,7 @@ async function zuegeVerarbeiten(st) {
       spiel.verarbeitet = k + 1;
       zaehlen(1, erg);
       await schussAnimation(oFeld, z.r, z.c, erg, false);
+      if (spiel !== partie) return;
       zeichneFlotte();
       if (verloren) return ende(1);
     } else if (meiner) {
@@ -2017,6 +1916,7 @@ async function zuegeVerarbeiten(st) {
       spiel.verarbeitet = k + 1;
       zaehlen(0, erg); (spiel.verlauf = spiel.verlauf || []).push(erg.art);
       await schussAnimation(tFeld, z.r, z.c, erg, true);
+      if (spiel !== partie) return;
       zeichneFlotte();
       letztes = erg;
     } else {
@@ -2027,6 +1927,7 @@ async function zuegeVerarbeiten(st) {
       zaehlen(1, erg);
       banner('GEGNER FEUERT AUF ' + koord(z.r, z.c) + ' …', true);
       await schussAnimation(oFeld, z.r, z.c, erg, false);
+      if (spiel !== partie) return;
       zeichneFlotte();
     }
   }
@@ -2100,7 +2001,7 @@ async function schnellFeuer() {
   }
   // ☁ Und auf GitHub (Reserve, Neustart) – läuft, während die Rakete fliegt
   const senden = (async () => {
-    for (let versuch = 0; versuch < 60; versuch++) {
+    for (let versuch = 0; spiel && spiel.id === id; versuch++) {
       let zuFrueh = false;
       try {
         await Sync.aendern(s => {
@@ -2111,12 +2012,15 @@ async function schnellFeuer() {
         });
         if (!zuFrueh) return;
       } catch (e) { if (versuch && !Direkt.verbunden()) banner('⚠ FUNK GESTÖRT – VERSUCHE ES WEITER …', true); }
-      await warte(1200);
+      await warte(Math.min(1200 + versuch * 200, 6000));
     }
   })();
+  const partie = spiel;
   await schussAnimation(tFeld, r, c, erg, true);
+  if (spiel !== partie) return;
   zeichneFlotte();
   await senden;
+  if (spiel !== partie) return;
   spiel.schiesst = false;
   if (sieg) return ende(0);
   spiel.dran = erg.art === 'miss' ? 1 : 0;
@@ -2170,16 +2074,28 @@ async function onlineFlotteFertig(schiffe) {
   speicher.schreib('mb-online', { id: spiel.id, schiffe: meine });
   spiel.spieler[0] = { schiffe: meine, schuesse: gitter() };
   zeige('s-online'); lobby('Melde Flotte …', []);
-  const id = spiel.id, idx = spiel.idx;
-  try {
-    await Sync.aendern(s => {
-      if (!s || s.id !== id) return null;
-      s.bereit[idx] = true;
-      s.flotten = s.flotten || {}; s.flotten[idx] = meine.map(({ len, r, c, senk }) => ({ len, r, c, senk }));
-      if (s.bereit[0] && s.bereit[1]) { s.status = 'laeuft'; s.dran = 0; }
-      return s;
-    });
-  } catch (e) { lobby('⚠ ' + e.message, []); }
+  await flotteMelden();
+}
+// Klappt das Melden nicht (Funkloch), versuchen wir es wieder – sonst warten beide ewig
+async function flotteMelden() {
+  const partie = spiel, id = spiel.id, idx = spiel.idx;
+  if (partie.meldet) return;
+  partie.meldet = true;
+  const meine = partie.spieler[0].schiffe.map(({ len, r, c, senk }) => ({ len, r, c, senk }));
+  while (spiel === partie) {
+    try {
+      await Sync.aendern(s => {
+        if (!s || s.id !== id || s.status !== 'aufstellen') return null;
+        s.bereit[idx] = true;
+        s.flotten = s.flotten || {}; s.flotten[idx] = meine;
+        if (s.bereit[0] && s.bereit[1]) { s.status = 'laeuft'; s.dran = 0; }
+        return s;
+      });
+      break;
+    } catch (e) { lobby('⚠ ' + e.message + '\nIch versuche es gleich nochmal …', [['ABBRECHEN', abbrechen]]); await warte(3000); }
+  }
+  partie.meldet = false;
+  if (spiel !== partie) return;
   Online.zuletzt = null; Online.tick();
 }
 
