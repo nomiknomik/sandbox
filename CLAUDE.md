@@ -43,6 +43,8 @@ das Kind entscheiden lassen. Nicht vorauseilend fertig bauen.
   Caches löschen (`k.startsWith(CACHE.replace(/\d+$/, ''))`), nie fremde.
 - Eine Datei pro App (`index.html` mit CSS+JS), solange es übersichtlich bleibt.
 - Kindgerechte Kommentare im Code sind erwünscht (kurz, deutsch).
+- **Sparsam lesen:** in großen Dateien erst die Abschnitts-Überschriften suchen, dann nur den Abschnitt lesen.
+  Lange Ausgaben in eine Datei schreiben und nur Ende oder Fehler ansehen.
 - Lokal testen: `python3 -m http.server 8000` im Repo-Wurzelordner.
 - **Prüfen:** `node tools/pruefen.mjs` (Syntax, Offline-Listen, Datenschutz, Versionen, Tests aller Spiele).
 - **Im Browser ausprobieren:** `node tools/spieltest.cjs <spiel>`; für eigene Testskripte `oeffne()` von dort

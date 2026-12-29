@@ -1,0 +1,5 @@
+# Die Suche (ripgrep) überspringt Fremdbibliotheken und 3D-Modelle: riesige Zeilen.
+vendor/
+*.min.js
+jsQR.js
+apps/*/modelle/*.json
