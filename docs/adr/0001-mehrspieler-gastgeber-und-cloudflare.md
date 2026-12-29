@@ -8,3 +8,5 @@ Cloudflare verbindet nur: kurzer Beitrittscode (Worker + Durable Object) und STU
 - Alle Spieldaten über einen Cloudflare-Server: einfacher, aber meist träger als der direkte Weg.
 - QR-Tausch ohne Server (vorhanden): geht nur im selben WLAN oder Hotspot.
 - GitHub als Ablage (vorhanden): Sekunden Verzögerung, zu langsam für ein Echtzeit-Spiel.
+
+Ausnahme (v0.20): Verschobene und getragene Sachen rechnet jedes Gerät selbst; wer etwas angefasst hat, meldet, wo es liegt. So fühlt sich Schubsen beim Mitspieler sofort an.

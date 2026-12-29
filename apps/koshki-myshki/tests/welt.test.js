@@ -23,7 +23,7 @@ function geraet(nr, x, z) {
     maeuse: [new Maus(szene, netz, haus, { etage: 'eg', x: 0, z: 0 })], hunde: [], sauger: [] };
   g.zusammen = { nr, andere: new Map(), ereignis: (m, an) => g.post(JSON.parse(JSON.stringify(m)), an) };
   const sachen = { beginne() {}, ende() {}, stand: () => [], uebernimm() {} };
-  g.welt = new Welt({ zusammen: g.zusammen, sachen, bewohner: [], maeuse: g.maeuse, hunde: g.hunde, sauger: g.sauger,
+  g.welt = new Welt({ zusammen: g.zusammen, sachen, aquarium: { umgekippte: () => [], kippe() {} }, bewohner: [], maeuse: g.maeuse, hunde: g.hunde, sauger: g.sauger,
     bau: { dyn: [] }, aufgaben: g.aufgaben, katze, raum: { ort: 'erde', frei: true }, ton: { wuff() {} },
     meldung: t => g.meldungen.push(t), gefangen: () => { g.gefangen++; g.aufgaben.melde('maus'); }, mausRaus() {}, hundBellt() { g.gebellt = (g.gebellt || 0) + 1; } });
   return g;

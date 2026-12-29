@@ -504,7 +504,7 @@ const zusammen = new Zusammen({ scene, katze, raum, garderobe, ton, meldung });
 raum.c.andereNah = nah => zusammen.nahDran(nah); raum.c.anBord = () => zusammen.anBord();
 // Verschobene und getragene Sachen gehören beim Zusammenspielen allen
 const sachen = new Sachen({ dyn: bau.dyn, R, katze, maul, andere: zusammen.andere, nr: () => zusammen.nr,
-  stelle: (typ, x, y, z) => { bau.stelle({ typ, x, z, y: 0 }, y, -1); return bau.dyn.at(-1); }, sende: m => welt.sache(m) });
+  stelle: (typ, x, y, z) => { const n = bau.dyn.length; bau.stelle({ typ, x, z, y: 0 }, y, -1); return bau.dyn[n]; }, sende: m => welt.sache(m) });
 welt = zusammen.welt = new Welt({ zusammen, sachen, aquarium, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton, meldung, getroffen, gefangen: mausGefangen, mausRaus, hundBellt, pause: () => !laeuft });
 
 // ---------- Игровой цикл ----------
@@ -627,7 +627,8 @@ function frame() {
     const v = d.body.linvel(), sp = Math.hypot(v.x, v.y, v.z);
     if (d.startY === undefined) d.startY = p.y;
     // im Maul (meinem oder fremdem) oder von jemand anderem bewegt: nichts zählen, nichts zerbrechen
-    if (maul.haelt(d) || d.traeger !== undefined || d.fremd) { d.prev = 0; continue; }
+    if (maul.haelt(d)) { d.prev = 0; continue; }
+    if (!sachen.meins(d)) { if (p.y < d.startY - 0.4) d.gezaehlt = true; d.prev = 0; continue; }
     if (d.prev > 2.3 && d.prev - sp > 1.6) {
       if (d.k.zerbrechlich) { zerbrechen(d); continue; }
       ton.plopp(d.prev / 4);

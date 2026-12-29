@@ -34,7 +34,7 @@ export class Zusammen {
   meine() {
     const k = this.katze, p = k.body.translation(), r = v => Math.round(v * 1000) / 1000;
     return { p: [r(p.x), r(p.y), r(p.z)], y: r(k.yaw), t: r(k.tempo), b: k.amBoden, w: k.wasser ? (k.unterWasser ? 2 : 1) : 0,
-      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar, g: this.welt.c.sachen.getragen() };
+      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar, g: this.welt.getragen() };
   }
   senden() {
     if (!this.leitung) return;

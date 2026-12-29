@@ -34,7 +34,7 @@ function geraet(nr, x, z) {
   g.sachen = new Sachen({ dyn, R, katze, maul: g.maul, andere: g.andere, nr: () => nr, stelle: (typ, x, y, z) => stelle(`${typ}:${x}:${y}:${z}`, x, y, z) });
   g.zusammen = { nr, andere: g.andere, ereignis: (m, an) => g.post(JSON.parse(JSON.stringify(m)), an) };
   g.sachen.c.sende = m => g.welt.sache(m);
-  g.welt = new Welt({ zusammen: g.zusammen, sachen: g.sachen, bewohner: [], maeuse: [], hunde: [], sauger: [],
+  g.welt = new Welt({ zusammen: g.zusammen, sachen: g.sachen, aquarium: { umgekippte: () => [], kippe() {} }, bewohner: [], maeuse: [], hunde: [], sauger: [],
     bau: { dyn }, aufgaben: g.aufgaben, katze, raum: { ort: 'erde', frei: true } });
   return g;
 }
@@ -154,4 +154,52 @@ test('das umgekippte Aquarium sehen beide', () => {
 test('wer später dazukommt, sieht das umgekippte Aquarium', () => {
   const { gast } = paar((wirt, gast) => { mitAquarium(wirt); mitAquarium(gast); wirfUm(wirt); });
   assert.equal(gast.becken.umgekippt, true);
+});
+
+// ---------- Kniffliges (aus dem Code-Review) ----------
+test('ein frischer Glücksstern ist sofort bei beiden da, auch im Maul für Nachzügler', () => {
+  const stern = 'gluecksstern:4:0:4';
+  const p = paar();
+  p.gast.sachen.c.stelle('gluecksstern', 4, 0, 4); p.lauf(1);
+  assert.ok(p.wirt.dyn.some(d => d.id === stern), 'liegt beim Gastgeber');
+  const q = paar(wirt => { wirt.sachen.c.stelle('gluecksstern', 4, 0, 4); Object.assign(wirt.katze.pos, { x: 4, z: 3.8 }); wirt.maul.nehmen(); });
+  assert.equal(q.wirt.maul.beute?.id, stern);
+  assert.equal(q.gast.dyn.find(d => d.id === stern)?.traeger, 0);
+});
+test('was das Geschubste anstößt, liegt auch bei beiden gleich', () => {
+  const zwei = 'ball:1.5:0:1';
+  const { wirt, gast, lauf } = paar((wirt, gast) => { for (const g of [wirt, gast]) g.sachen.c.stelle('ball', 1.5, 0, 1); });
+  stupse(gast);      // der erste Ball rollt in den zweiten
+  lauf(4);
+  nah(wo(wirt, zwei), wo(gast, zwei), 'zweiter Ball');
+});
+test('direkt wieder an dieselbe Stelle gelegt, liegt es auch beim anderen dort', () => {
+  const { wirt, gast, lauf } = paar();
+  nimm(gast); lauf(0.2);
+  geh(gast, 1, 0.73); gast.maul.ablegen(); lauf(3);
+  nah(wo(wirt), wo(gast), 'Ball');
+});
+test('kommt „abgelegt“ vor dem neuen Katzen-Zettel an, bleibt es abgelegt', () => {
+  const { wirt, gast } = paar();
+  nimm(gast);
+  wirt.andere.set(1, { pos: gast.katze.pos, yaw: 0, stand: stand(gast) }); wirt.sachen.schritt(DT);
+  wirt.sachen.hoere({ id: BALL, p: [3, 0.1, 3], q: [0, 0, 0, 1], v: [0, 0, 0] });
+  for (let i = 0; i < 30; i++) { wirt.world.step(); wirt.sachen.schritt(DT); }     // der alte Zettel sagt noch «im Maul»
+  wirt.andere.clear(); for (let i = 0; i < 60; i++) { wirt.world.step(); wirt.sachen.schritt(DT); }
+  nah(wo(wirt), { x: 3, y: 0.1, z: 3 }, 'Ball');
+});
+test('Punkte und Scherben macht nur, wer es war', () => {
+  const { wirt, gast, lauf } = paar();
+  assert.equal(gast.sachen.meins(gast.dyn[0]), false, 'beim Mitspieler zählt nur Angefasstes');
+  stupse(gast); lauf(0.1);
+  assert.deepEqual([gast.sachen.meins(gast.dyn[0]), wirt.sachen.meins(wirt.dyn[0])], [true, false]);
+  lauf(4); gast.sachen.ende(); wirt.sachen.ende();
+  assert.deepEqual([gast.sachen.meins(gast.dyn[0]), wirt.sachen.meins(wirt.dyn[0])], [true, true], 'allein zählt wieder alles');
+});
+test('wer am umkippenden Aquarium angelt, hört auf', () => {
+  const p = paar((wirt, gast) => { mitAquarium(wirt); mitAquarium(gast); });
+  Object.assign(p.gast.katze.pos, { x: 0, y: 0.18, z: 0.5 }); p.gast.aquarium.pfote();
+  assert.equal(p.gast.aquarium.angelt, true);
+  wirfUm(p.wirt);
+  assert.equal(p.gast.aquarium.angelt, false);
 });

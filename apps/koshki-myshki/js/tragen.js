@@ -1,9 +1,11 @@
 // Im Maul tragen: kleine Sachen nehmen, herumtragen und ablegen. In einem Geheimraum zu Hause wird Beute zur Trophäe.
 import * as THREE from '../vendor/three.js';
 import * as ton from './ton.js';
-import { maulOrt } from './sachen.js';
 
 const T = THREE;
+
+// Wo eine Sache im Maul hängt
+export const maulOrt = (p, yaw) => ({ x: p.x + Math.sin(yaw) * 0.27, y: p.y + 0.06, z: p.z + Math.cos(yaw) * 0.27 });
 
 export class Maul {
   constructor(spiel) { this.spiel = spiel; this.beute = null; }

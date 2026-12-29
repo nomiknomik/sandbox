@@ -78,6 +78,7 @@ export class Aquarium {
   // Was man sieht und hört, wenn es kippt
   #kippen(aq, rest = AUFRAEUMEN) {
     const { scene, tropfen } = this.spiel;
+    if (this.angelt && this.angeln.aq === aq) this.angeln.stop();
     aq.schubs = 0; aq.umgekippt = true; aq.kipp = 0; aq.aufraeumen = rest;
     aq.cols.slice(1).forEach(c => c.setEnabled(false));   // nur das Becken – der Schrank bleibt stehen
     // Pfütze vor dem Aquarium

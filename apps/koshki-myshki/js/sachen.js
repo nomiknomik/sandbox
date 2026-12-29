@@ -2,10 +2,11 @@
 // Jedes Gerät rechnet seine Physik selbst. Wer etwas bewegt hat, sagt den anderen, wo es ist:
 // einmal beim Losfliegen (mit Schwung) und einmal, wenn es wieder ruhig liegt.
 // Der Gastgeber meldet alles, was sich bei ihm bewegt; ein Mitspieler nur, was seine Katze angefasst hat.
+import { maulOrt } from './tragen.js';
+
 const WEIT = 0.05;       // so weit (Meter) verschoben lohnt sich eine Nachricht
 const RUHIG = 0.3;       // so lange (Sekunden) still = liegt
 
-export const maulOrt = (p, yaw) => ({ x: p.x + Math.sin(yaw) * 0.27, y: p.y + 0.06, z: p.z + Math.cos(yaw) * 0.27 });
 const drehung = yaw => ({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
 const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const ort = d => { const p = d.body.translation(); return { x: p.x, y: p.y, z: p.z }; };
@@ -23,14 +24,19 @@ export class Sachen {
     d.still = 0;
   }
   // Meine Katze hat es geschubst oder abgelegt: jetzt erzähle ich davon
-  angefasst(d) { d.fremd = false; d.meins = true; }
+  angefasst(d) { d.fremd = false; d.meins = d.sagen = true; d.still = 0; }
+  // War ich das? Nur dann gibt es hier Punkte und Scherben
+  meins(d) { return d.traeger === undefined && !d.fremd && (!this.gast || !!d.meins); }
   getragen() { return this.c.maul.beute?.id; }
 
   beginne(rolle) {
     this.gast = rolle === 'gast';
-    for (const d of this.c.dyn) { if (!d.lage) this.#merke(d); d.meins = d.fremd = d.rollt = false; d.still = 0; }
+    for (const d of this.c.dyn) { if (!d.lage) this.#merke(d); d.meins = d.fremd = d.rollt = d.sagen = false; d.abgelegt = undefined; d.still = 0; }
   }
-  ende() { for (const d of this.c.dyn) if (d.traeger !== undefined) this.#fallen(d); }
+  ende() {
+    for (const d of this.c.dyn) { if (d.traeger !== undefined) this.#fallen(d); d.fremd = false; }
+    this.gast = false;
+  }
 
   // Einmal pro Bild
   schritt(dt) {
@@ -38,7 +44,7 @@ export class Sachen {
     const k = this.c.katze;
     for (const d of this.c.dyn) {
       if (d.weg || d.traeger !== undefined || this.c.maul.beute === d) continue;
-      if (!d.lage) this.#merke(d);         // neu dazugekommen (Glücksstern)
+      if (!d.lage) { this.#merke(d); d.meins = d.sagen = true; }      // hier neu dazugekommen (Glücksstern): allen zeigen
       const v = tempo(d);
       // mit der Katze dagegengelaufen?
       if (v > 0.15 && k.tempo > 0.3 && abstand(k.pos, d.body.translation()) < 0.6) this.angefasst(d);
@@ -50,8 +56,8 @@ export class Sachen {
       const weit = abstand(ort(d), d.lage) > WEIT;
       if (!d.rollt && weit && v > 0.3) { d.rollt = true; this.#melde(d); }
       if (d.still > RUHIG) {
-        if (weit || d.rollt) this.#melde(d);
-        d.rollt = d.meins = false;
+        if (weit || d.rollt || d.sagen) this.#melde(d);
+        d.rollt = d.meins = d.sagen = false;
       }
     }
   }
@@ -59,9 +65,12 @@ export class Sachen {
   #maeuler() {
     const { dyn, maul, andere, nr, R } = this.c, halter = new Map();
     for (const [n, k] of andere) if (k.stand?.g) halter.set(k.stand.g, { nr: Number(n), k });
+    for (const id of halter.keys()) this.#finde(id);       // z. B. ein Glücksstern, den ich noch nicht kenne
     for (const d of dyn) {
       if (d.weg) continue;
       let h = halter.get(d.id);
+      // «abgelegt» kam schon an, der Katzen-Zettel hinkt noch nach
+      if (h && d.abgelegt === h.nr) h = null; else d.abgelegt = undefined;
       // Zwei gleichzeitig zugepackt? Die kleinere Nummer behält es
       if (h && maul.beute === d) { if (h.nr > nr()) h = null; else maul.loslassen(); }
       if (!h) { if (d.traeger !== undefined) this.#fallen(d); continue; }
@@ -88,23 +97,26 @@ export class Sachen {
   #melde(d) { d.lage = ort(d); this.c.sende(this.#zettel(d)); }
   // Jemand hat etwas bewegt: bei mir genauso hinlegen
   hoere(m) {
-    let d = this.c.dyn.find(d => d.id === m.id && !d.weg);
-    if (!d) {
-      if (this.c.dyn.some(d => d.id === m.id)) return;          // bei mir schon kaputt
-      const [typ, ...xyz] = m.id.split(':');
-      d = this.c.stelle(typ, ...xyz.map(Number));
-      if (!d) return;
-    }
+    const d = this.#finde(m.id);
+    if (!d) return;
     if (this.c.maul.beute === d) return;                        // ich habe es gerade selbst im Maul
+    if (d.traeger !== undefined) { d.abgelegt = d.traeger; this.#fallen(d); }
     const [x, y, z] = m.p, [qx, qy, qz, qw] = m.q, [vx, vy, vz] = m.v;
     this.#setze(d, { x, y, z }, { x: qx, y: qy, z: qz, w: qw }, { x: vx, y: vy, z: vz });
     if (m.t) d.trophae = true;
+  }
+  #finde(id) {
+    const da = this.c.dyn.find(d => d.id === id);
+    if (da) return da.weg ? null : da;                          // weg = bei mir schon kaputt
+    const [typ, ...xyz] = id.split(':'), d = this.c.stelle(typ, ...xyz.map(Number));
+    if (d) this.#merke(d);
+    return d;
   }
   #setze(d, p, q, v) {
     d.body.setTranslation(p, true); d.body.setRotation(q, true);
     d.body.setLinvel(v, true); d.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
     // das hat jemand anderes getan: keine Punkte, nicht zerbrechen, nicht zurückmelden
-    d.fremd = d.gezaehlt = true; d.meins = d.rollt = false; d.prev = 0; d.still = 0; d.lage = p;
+    d.fremd = true; d.meins = d.rollt = d.sagen = false; d.prev = 0; d.still = 0; d.lage = p;
   }
   // Für Nachzügler: alles, was nicht mehr am Anfangsplatz liegt
   stand() {
