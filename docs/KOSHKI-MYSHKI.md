@@ -48,6 +48,12 @@ bzw. ein Werkzeug, das diese Datei schreibt.
   „Wo ist die Katze?“, Verstecke, Näpfe: `landkarte.js` · Laufen und Sehen aller Figuren: `laeufer.js` ·
   Häuser bauen: `baukasten.js` (genutzt von `haus.js`, `siedlung.js`, `draussen.js`, Planeten) · Maße draußen: `plan.js`.
   Jede Spielidee hat ihre Datei: `strasse.js`, `schwimmen.js`, `aquarium.js`, `tragen.js`, `scherben.js`, `huckepack.js`.
+  Zusammen spielen: Verbindung `netz.js` (Dienst: `server/verbinden/`) · Katzen der anderen `zusammen.js` ·
+  gemeinsame Welt (Figuren, Vasen, Aufgaben, Kind) `welt.js` · Sachen `sachen.js` · Rakete `mitfliegen.js`.
+  Weltraum: Ablauf `raumfahrt.js` · Rakete und Landeplatz `rakete.js` · Flug `weltall.js` · Planeten `planeten.js` ·
+  Atemanzug `anzug.js` · Goldschmuck und Tasche `schmuck.js`.
+  Figuren: Oma/Opa `bewohner.js` · Maus und Fische `tiere.js` · Hund `hund.js` · Staubsauger `sauger.js` ·
+  Kind `kind.js` · Leute draußen `leute.js` · Autos `verkehr.js`, `unfall.js`.
   Neue Spielidee = neue Klasse mit `schritt(dt)`, bekommt in `main.js` das `spiel` (Katze, Landkarte, Aufgaben, Meldung …).
 - **Tests** (ohne Browser, unter 1 Sekunde): `cd apps/koshki-myshki && node --test tests/*.test.js`.
   Sie merken auch, wenn eine neue Datei in `sw.js` fehlt oder eine Aufgabe nie gemeldet wird.

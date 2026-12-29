@@ -14,6 +14,9 @@ node tools/pruefen.mjs --seit "$ALT"
 SPIELE=$(git diff --name-only "$ALT" HEAD | sed -nE 's#^apps/([^/_][^/]*)/.*#\1#p' | sort -u)
 [ -z "$SPIELE" ] || node tools/spieltest.cjs $SPIELE
 if git diff --name-only "$ALT" HEAD | grep -qE '^(index\.html|sw\.js)$'; then node tools/spieltest.cjs ''; fi
+# Zusammen spielen: Verbindungs-Dienst und drei Browser (dauert etwa 3 Minuten)
+if git diff --name-only "$ALT" HEAD | grep -q '^server/verbinden/'; then (cd server/verbinden && node test.mjs); fi
+if git diff --name-only "$ALT" HEAD | grep -qE '^(server/verbinden|apps/koshki-myshki)/'; then node apps/koshki-myshki/tests/zusammen-im-browser.cjs; fi
 
 git push -q origin "HEAD:$ZIEL"          # nur Fast-Forward, nie mit Force
 SHA=$(git rev-parse HEAD); echo "Hochgeladen: ${SHA:0:7}. Warte auf GitHub …"

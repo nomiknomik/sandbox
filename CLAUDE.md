@@ -48,11 +48,12 @@ das Kind entscheiden lassen. Nicht vorauseilend fertig bauen.
 - **Im Browser ausprobieren:** `node tools/spieltest.cjs <spiel>`; für eigene Testskripte `oeffne()` von dort
   benutzen, für Katz und Maus `apps/koshki-myshki/tests/im-browser.cjs`. Neue Testhelfer kommen dort dazu, nicht nach `/tmp`.
 - **Veröffentlichen (dauerhaft erlaubt, auch große Neuerungen, ohne Testentwurf oder Rückfrage):** nach jedem
-  Commit `bash tools/veroeffentlichen.sh`. Es prüft, lädt auf den Standard-Branch
+  Commit `bash tools/veroeffentlichen.sh` (Timeout 600000 ms: bei Katz und Maus mit Mehrspieler-Test gut 3 Minuten). Es prüft, lädt auf den Standard-Branch
   `claude/clever-fermi-123ssk` (GitHub Pages, ein `main` gibt es nicht) und wartet auf GitHub.
   Schlägt es fehl: Ursache beheben und erneut starten, nicht von Hand hochladen.
   Niemand liest den Code gegen, darum sind diese Prüfungen das einzige Netz: Für jeden behobenen
   Spielregel-Fehler kommt ein kleiner Test dazu, wo es ohne Browser geht (`apps/<name>/tests/*.test.js`).
+- **Katz und Maus ändern:** zuerst „Wo gehört was hin?“ in `docs/KOSHKI-MYSHKI.md` lesen, dann nur die passenden Dateien.
 - Code-Review: Maßstab ist `CODING_STANDARDS.md`.
 
 ## Agent skills
