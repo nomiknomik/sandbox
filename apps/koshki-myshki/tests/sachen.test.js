@@ -19,6 +19,7 @@ const BALL = 'ball:1:0:1';
 function geraet(nr, x, z) {
   const world = new R.World({ x: 0, y: -9.81, z: 0 });
   world.createCollider(R.ColliderDesc.cuboid(20, 0.5, 20).setTranslation(0, -0.5, 0));
+  world.createCollider(R.ColliderDesc.cuboid(5, 0.5, 5).setTranslation(300, -0.5, 0));     // Boden auf dem Planeten
   const dyn = [];
   const stelle = (id, sx, sy, sz) => {
     const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(sx, sy + 0.1, sz).setLinearDamping(1));
@@ -202,4 +203,28 @@ test('wer am umkippenden Aquarium angelt, hört auf', () => {
   assert.equal(p.gast.aquarium.angelt, true);
   wirfUm(p.wirt);
   assert.equal(p.gast.aquarium.angelt, false);
+});
+
+// ---------- Sachen auf Planeten: es gibt sie erst, wenn der Planet gebaut ist ----------
+const VASE = 'ball:300:0:1';
+function mitPlanet(g) {
+  let gebaut = false;
+  g.baue = () => {
+    if (gebaut) return; gebaut = true;
+    const d = g.sachen.c.stelle('ball', 300, 0, 1); g.sachen.anfang([d]);
+  };
+  g.sachen.c.baue = g.baue;
+}
+test('baut der Gastgeber einen Planeten, meldet er dessen Sachen nicht als neu', () => {
+  const { wirt, gast, lauf } = paar();
+  const gesendet = [], sende = wirt.post; wirt.post = m => { gesendet.push(m); sende(m); };
+  mitPlanet(wirt); wirt.baue(); lauf(1);
+  assert.deepEqual(gesendet.filter(m => m.e === 'sache'), []);
+  assert.equal(gast.dyn.filter(d => d.id === VASE).length, 0);
+});
+test('wird etwas auf einem noch nicht gebauten Planeten bewegt, entsteht es nur einmal', () => {
+  const { wirt, gast, lauf } = paar();
+  mitPlanet(wirt); mitPlanet(gast); gast.baue();
+  stupse(gast, VASE); lauf(2); wirt.baue();
+  assert.equal(wirt.dyn.filter(d => d.id === VASE).length, 1);
 });

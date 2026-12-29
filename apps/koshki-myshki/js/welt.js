@@ -28,8 +28,13 @@ export class Welt {
   beginne(rolle) { this.rolle = rolle; this.schmuck = null; this.jemandDort = false; this.c.sachen.beginne(rolle); }
   ende() {
     if (this.rolle) { this.tiereZurueck(); this.kindZurueck(); this.c.sachen.ende(); }
+    const ich = this.nr;
     this.rolle = null; this.schmuck = null; this.c.aufgaben.allein();
-    for (const ort of this.orte()) for (const b of this.leben(ort).bewohner) { b.wen = 0; b.sagtGehoert = 0; }
+    for (const ort of this.orte()) for (const b of this.leben(ort).bewohner) {
+      // wer eine andere Katze jagte, soll nicht auf meine losgehen
+      if ((b.wen || 0) !== ich) Object.assign(b, { wut: 0, zustand: 'ruhe', weg: null });
+      b.wen = 0; b.sagtGehoert = 0;
+    }
   }
   // Ein Mitspieler ist da: ihm die Welt erzählen
   dazu(nr) { this.sende({ e: 'welt', kaputt: [...this.kaputt], sachen: this.c.sachen.stand(), aquarien: this.c.aquarium.umgekippte(), stand: this.c.aufgaben.stand, kind: { wen: this.kindWen, kd: this.kindStand() }, schmuck: this.schmuck }, nr); }
@@ -42,6 +47,8 @@ export class Welt {
 
   // ---------- Zerbrochene Sachen ----------
   zerbrochen(d) { this.kaputt.add(d.id); this.sende({ e: 'scherbe', id: d.id }); }
+  // Ein Planet wurde gerade gebaut: Was dort schon zerbrochen ist, gleich zerbrechen
+  neueSachen(liste) { if (this.rolle) for (const d of liste) if (this.kaputt.has(d.id)) this.zerstoere(d.id, false); }
   zerstoere(id, laut) {
     this.kaputt.add(id);
     const d = this.c.bau.dyn.find(d => d.id === id && !d.weg); if (!d) return;
@@ -125,6 +132,7 @@ export class Welt {
   orte() { return ['erde', ...Object.keys(this.c.raum.planeten)]; }
   // Wo ist meine Katze / die Katze «nr»?
   get hier() { return this.c.raum.ort; }
+  jemandAuf(ort) { return [...this.c.zusammen.andere.values()].some(k => k.stand.o === ort); }
   ortVon(nr) { return nr ? this.c.zusammen.andere.get(nr)?.stand.o : this.hier; }
 
   // ---------- Oma, Opa und die Aliens ----------
@@ -196,7 +204,7 @@ export class Welt {
     }
     if (!this.wirt) return;
     // Ein Mitspieler ist auf Glibbon und ich war noch nie dort: erst bauen
-    if ([...zusammen.andere.values()].some(k => k.stand.o === 'glibbon')) raum.baue('glibbon');
+    if (this.jemandAuf('glibbon')) raum.baue('glibbon');
     for (const ort of this.orte()) this.lebenSchritt(dt, ort);
     for (const s of sauger) s.fahre(dt);
   }
@@ -255,7 +263,7 @@ export class Welt {
       hunde: hunde.map(h => ({ p: punkt(h.pos), y: h.yaw, z: h.zustand, t: h.tempo, w: h.gebellt })),
     });
     // Planeten nur, solange dort jemand ist (spart Funk)
-    const belebt = this.orte().slice(1).filter(o => [...this.c.zusammen.andere.values()].some(k => k.stand.o === o));
+    const belebt = this.orte().slice(1).filter(o => this.jemandAuf(o));
     return { ...erzaehle(this.leben('erde')), sauger: this.c.sauger.map(s => ({ p: punkt(s.pos), r: s.richtung })),
       planeten: Object.fromEntries(belebt.map(o => [o, erzaehle(this.leben(o))])) };
   }
@@ -305,7 +313,7 @@ export class Welt {
     if (!this.rolle) return;
     if (this.wirt) {
       // Kommt die erste Katze auf den Goldplaneten, liegt wieder überall etwas
-      const jemand = this.hier === 'aurelia' || [...this.c.zusammen.andere.values()].some(k => k.stand.o === 'aurelia');
+      const jemand = this.hier === 'aurelia' || this.jemandAuf('aurelia');
       if (jemand && !this.jemandDort) { this.schmuck = { runde: 1 + Math.floor(Math.random() * 1e6), weg: [] }; this.sende({ e: 'schmuck', schmuck: this.schmuck }); }
       this.jemandDort = jemand;
     }

@@ -118,6 +118,11 @@ const { starte } = require('./im-browser.cjs');
     for (const o of [ag, bg]) wg.forEach((v, i) => assert(Math.abs(v - o[i]) < 0.6, `Glibbon: ${wg} ≠ ${o}`));
     console.log('✓ Aliens, Alienmaus und Alienhund stehen überall an derselben Stelle, auch beim Gastgeber zu Hause');
 
+    const doppelt = g => in_(g, () => { const ids = __km.bau.dyn.filter(d => !d.weg).map(d => d.id); return [ids.filter((v, i) => ids.indexOf(v) !== i), ids.filter(v => Number(v.split(':')[1]) > 250).length]; });
+    const zahl = await Promise.all(geraete.map(doppelt));
+    for (const [d, n] of zahl) { assert.deepEqual(d, [], 'Sachen doppelt'); assert(n > 20 && n === zahl[0][1], `Sachen auf Glibbon: ${zahl.map(z => z[1])}`); }
+    console.log('✓ die Sachen auf Glibbon gibt es überall genau einmal');
+
     // A macht Unsinn neben einem Alien: es jagt A
     await in_(a, () => { const q = __km.raum.planeten.glibbon.bewohner[0].fuesse; __km.katze.teleport({ x: q.x + 1.5, y: 0.3, z: q.z }); });
     await lauf(0.5); await in_(a, () => { __km.welt.aergern(__km.katze.fuesse, 60, true); }); await lauf(0.5);

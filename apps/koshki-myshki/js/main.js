@@ -193,7 +193,7 @@ const nebelErde = { farbe: scene.fog.color.clone(), nah: scene.fog.near, fern: s
 const raum = new Raumfahrt({ scene, kamera, world, R, bau, katze, kind: kinder[0], tasche, aufgaben, umgebung, Q, meldung: t => meldung(t), schalk: (p, t) => schalk(p, t),
   umgebungBauen: frag => umgebung.mach(frag), wasser: () => katze.wasser,
   garderobeAus: an => { if (garderobe.angezogen) garderobe.angezogen.visible = !an; if (katze.krone) katze.krone.visible = !an; garderobe.knopf.style.display = an ? 'none' : ''; garderobe.liste.classList.remove('zeig'); },
-  neuerPlanet: p => { for (const b of p.bewohner) b.m.kamera = kamera; for (const a of p.bewohner) a.streichelWarte = 0; },
+  neuerPlanet: (p, neu) => { sachen.anfang(neu); welt.neueSachen(neu); for (const b of p.bewohner) b.m.kamera = kamera; for (const a of p.bewohner) a.streichelWarte = 0; },
   ortswechsel: p => {
     leben = p || { bewohner, maeuse, hunde }; letzterRaum = ''; landkarte.planet = p;
     Object.assign(nebelNormal, p ? { farbe: new T.Color(p.licht.nebel), nah: p.licht.nah, fern: p.licht.fern } : nebelErde); if (p) sonne.color.set(p.licht.sonne); else sonne.color.copy(sonneErde);
@@ -514,7 +514,7 @@ raum.c.kindParkt = () => zusammen.raketeVon(welt.kindWen) === 'drin';
 raum.c.andereNah = nah => zusammen.nahDran(nah); raum.c.anBord = () => zusammen.anBord();
 // Verschobene und getragene Sachen gehören beim Zusammenspielen allen
 const sachen = new Sachen({ dyn: bau.dyn, R, katze, maul, andere: zusammen.andere, nr: () => zusammen.nr,
-  stelle: (typ, x, y, z) => { const n = bau.dyn.length; bau.stelle({ typ, x, z, y: 0 }, y, -1); return bau.dyn[n]; }, sende: m => welt.sache(m) });
+  stelle: (typ, x, y, z) => { const n = bau.dyn.length; bau.stelle({ typ, x, z, y: 0 }, y, -1); return bau.dyn[n]; }, sende: m => welt.sache(m), baue: () => raum.baue('glibbon') });
 welt = zusammen.welt = new Welt({ kind: kinder[0], kindRufen: () => raum.kindRufen(), zusammen, sachen, aquarium, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton, meldung, getroffen, gefangen: mausGefangen, mausRaus, hundBellt, pause: () => !laeuft });
 
 // ---------- Игровой цикл ----------

@@ -288,3 +288,20 @@ test('nach dem gemeinsamen Spiel stehen auch die Aliens wieder allein da', () =>
   gast.welt.ende();
   assert.equal(gast.raum.planeten.glibbon.maeuse[0].zustand, 'loch');
 });
+test('wird Glibbon erst später gebaut, liegen dort schon die Scherben', () => {
+  const { wirt } = paar();
+  const weg = [], vase = { id: 'vase:300:0:1' };
+  wirt.welt.c.scherben = { zerspringen: d => { weg.push(d.id); return { x: 0, y: 0, z: 0 }; } };
+  wirt.welt.zerstoere(vase.id, false);
+  wirt.welt.c.bau.dyn.push(vase); wirt.welt.neueSachen([vase]);
+  assert.deepEqual(weg, [vase.id]);
+});
+test('nach dem gemeinsamen Spiel jagen die Aliens nicht die falsche Katze weiter', () => {
+  const { wirt, gast, lauf } = paar();
+  for (const g of [wirt, gast]) fliege(g, 'glibbon');
+  lauf(0.1);
+  Object.assign(wirt.raum.planeten.glibbon.bewohner[0], { zustand: 'jagd', wut: 80, wen: 0 }); lauf(0.1);
+  gast.welt.ende();
+  const alien = gast.raum.planeten.glibbon.bewohner[0];
+  assert.deepEqual([alien.zustand, alien.wut], ['ruhe', 0]);
+});

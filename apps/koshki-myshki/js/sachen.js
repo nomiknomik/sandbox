@@ -13,7 +13,7 @@ const ort = d => { const p = d.body.translation(); return { x: p.x, y: p.y, z: p
 const tempo = d => { const v = d.body.linvel(); return Math.hypot(v.x, v.y, v.z); };
 
 export class Sachen {
-  // c = { dyn, R, katze, maul, andere (die fremden Katzen), nr() = meine Nummer, stelle(typ, x, y, z), sende(m) }
+  // c = { dyn, R, katze, maul, andere (die fremden Katzen), nr() = meine Nummer, stelle(typ, x, y, z), sende(m), baue() = Planet bauen }
   constructor(c) {
     this.c = c; this.gast = false;
     for (const d of c.dyn) this.#merke(d, true);
@@ -23,6 +23,8 @@ export class Sachen {
     if (vonAnfang) { const q = d.body.rotation(); d.start = { p: d.lage, q: { x: q.x, y: q.y, z: q.z, w: q.w } }; }
     d.still = 0;
   }
+  // Gerade wurde ein Planet gebaut: seine Sachen stehen am Anfangsplatz, das ist für niemanden neu
+  anfang(liste) { for (const d of liste) this.#merke(d, true); }
   // Meine Katze hat es geschubst oder abgelegt: jetzt erzähle ich davon
   angefasst(d) { d.fremd = false; d.meins = d.sagen = true; d.still = 0; }
   // War ich das? Nur dann gibt es hier Punkte und Scherben
@@ -106,6 +108,8 @@ export class Sachen {
     if (m.t) d.trophae = true;
   }
   #finde(id) {
+    // eine Sache von einem Planeten (weit weg vom Dorf): erst den bauen, sonst gäbe es sie später doppelt
+    if (Number(id.split(':')[1]) > 250) this.c.baue?.();
     const da = this.c.dyn.find(d => d.id === id);
     if (da) return da.weg ? null : da;                          // weg = bei mir schon kaputt
     const [typ, ...xyz] = id.split(':'), d = this.c.stelle(typ, ...xyz.map(Number));

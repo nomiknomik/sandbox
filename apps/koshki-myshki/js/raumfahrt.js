@@ -112,8 +112,8 @@ export class Raumfahrt {
   // Einen Planeten bauen, falls es ihn noch nicht gibt – auch ohne hinzufliegen (js/welt.js)
   baue(id) {
     if (this.planeten[id]) return this.planeten[id];
-    const c = this.c, p = this.planeten[id] = (id === 'glibbon' ? baueGlibbon : baueAurelia)(c);
-    this.kolliderFuer(id, p.pad.x, p.pad.z); p.env = c.umgebungBauen(p.licht.umgebung); c.neuerPlanet(p);
+    const c = this.c, vorher = c.bau.dyn.length, p = this.planeten[id] = (id === 'glibbon' ? baueGlibbon : baueAurelia)(c);
+    this.kolliderFuer(id, p.pad.x, p.pad.z); p.env = c.umgebungBauen(p.licht.umgebung); c.neuerPlanet(p, c.bau.dyn.slice(vorher));
     if (p.gras) p.gras.halme.visible = p.gras.blumen.visible = false;
     return p;
   }

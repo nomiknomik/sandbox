@@ -137,7 +137,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 11. ✅ v0.14 – **Raumfahrt**. Raketenlandeplatz auf der Wiese westlich vom Haus (Gartentor im Zaun), großer **roter Knopf**:
    Boden geht auf, kleine **Reiserakete** (Katzengröße) fährt heraus; nochmal drücken = wieder in den Boden (`js/rakete.js`).
    Ablauf Einsteigen → Start → Flug → Landung in `js/raumfahrt.js`, Weltall mit Lenken + Autopilot in `js/weltall.js`.
-   Planeten (`js/planeten.js`, erst beim ersten Landen gebaut): **Glibbon** (3 Alienhäuser, 3 Aliens, Alienmäuse, Alienhunde,
+   Planeten (`js/planeten.js`, erst gebaut, wenn man sie braucht: beim ersten Landen, zusammen gespielt auch schon früher): **Glibbon** (3 Alienhäuser, 3 Aliens, Alienmäuse, Alienhunde,
    Geheimlabor; Miau neben einem ruhigen Alien = Streicheln) und **Aurelia** (Goldplanet, halbe Schwerkraft, Goldschmuck).
    **Atemanzug** (Glaskugel, Schlauch, Flaschen, `js/anzug.js`) geht beim Aussteigen auf fremden Planeten von selbst an.
    **Tragetasche/Rucksack** (`js/schmuck.js`, 10 Plätze, `km-tasche`): Schmuck in der Geheimkammer auspacken → Schatzecke.
