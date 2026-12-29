@@ -157,6 +157,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 - Ohne Herzen wacht die Katze in der Geheimkammer auf, die anderen spielen weiter.
 - Reihenfolge: erst sehen sich die Katzen im Haus, dann Oma, Vasen, Rakete.
 - Technik: `docs/adr/0001-mehrspieler-gastgeber-und-cloudflare.md`.
+- Verbindungs-Dienst: `server/verbinden/` (Test `node test.mjs`, einrichten `bash server/verbinden/einrichten.sh`).
 
 ## Steuerung
 - Computer: WASD laufen, Maus schauen (Klick = Zeiger fangen), Leertaste springen,

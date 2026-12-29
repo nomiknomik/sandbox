@@ -1,0 +1,8 @@
+// Verbindungs-Dienst für „Zusammen spielen“ (läuft bei Cloudflare, Gratis-Tarif reicht)
+{
+  "name": "spiele-verbinden",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "RAUM", "class_name": "Raum" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Raum"] }]
+}
