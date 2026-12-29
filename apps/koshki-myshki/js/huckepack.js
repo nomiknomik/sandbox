@@ -4,7 +4,7 @@
 import { maulOrt } from './tragen.js';
 
 // Wo die getragene Katze baumelt: quer vor der Schnauze
-const platz = (p, yaw) => { const m = maulOrt(p, yaw); return { x: m.x, y: m.y + 0.04, z: m.z, yaw: yaw + Math.PI / 2 }; };
+const platz = (p, yaw) => { const m = maulOrt(p, yaw); return { x: m.x, y: m.y + 0.12, z: m.z, yaw: yaw + Math.PI / 2 }; };
 const MITTE = 0.18;            // von den Pfoten bis zur Körpermitte
 
 export class Huckepack {
