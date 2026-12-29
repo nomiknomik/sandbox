@@ -258,9 +258,10 @@
 <div id="version"></div>
 
 <script src="lokal.js"></script>
+<script src="regeln.js"></script>
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '1.61';
+const APP_VERSION = '1.62';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;
@@ -302,28 +303,6 @@ const WIND_MAX = 160;
 const ZUGZEIT = 45;            // Sekunden pro Zug
 const SCHRITT = 1 / 60;        // die Welt rechnet 60-mal pro Sekunde
 
-// Die Waffen – hier kann man Werte ändern!
-//   sterne = wie stark, ab = ab welcher Runde es sie gibt, start = wie oft (fehlt = unendlich)
-const WAFFEN = {
-  bazooka:    { icon: '🚀', name: 'Bazooka',      sterne: 2, radius: 38, schaden: 40, ab: 1, info: 'Der Wind lenkt sie ab' },
-  granate:    { icon: '💣', name: 'Granate',      sterne: 2, radius: 42, schaden: 45, ab: 1, zuender: 3, info: 'Hüpft – explodiert nach 3 Sekunden' },
-  banane:     { icon: '🍌', name: 'Bananenbombe', sterne: 4, radius: 50, schaden: 40, ab: 2, zuender: 3, start: 1, info: 'Zerplatzt in 5 Mini-Bananen' },
-  schaf:      { icon: '🐑', name: 'Schaf',        sterne: 3, radius: 62, schaden: 60, ab: 3, zuender: 10, start: 2, info: 'Läuft los – mit 💥 ZÜNDEN sprengst du es' },
-  luftschlag: { icon: '✈️', name: 'Luftschlag',   sterne: 4, radius: 30, schaden: 26, ab: 4, start: 1, info: 'Tippe auf das Ziel!' },
-  dynamit:    { icon: '🧨', name: 'Dynamit',      sterne: 5, radius: 80, schaden: 75, ab: 5, zuender: 5, start: 1, info: 'Hinlegen – und schnell weglaufen!' },
-  graben:     { icon: '', name: 'Pressluftbohrer', sterne: 0, ab: 1, info: 'In die Richtung ziehen, in die du bohren willst – bohrt, bis die Zeit um ist (⤴ = aufhören). Danach darfst du nicht mehr schießen!' },
-  erdbrecher: { icon: '🪨', name: 'Erdbrecher',   sterne: 0, radius: 55, schaden: 0, ab: 1, nurErde: true, info: 'Sprengt nur Erde weg – tut keinem Wurm weh' },
-  trampolin:  { icon: '', name: 'Trampolin',    sterne: 0, ab: 1, start: 2, schaden: 10, info: 'Zielen wie mit der Bazooka – du fliegst selbst und wirfst andere Würmer um!' },
-  flinte:     { icon: '🔫', name: 'Schrotflinte',  sterne: 2, schaden: 18, ab: 1, info: '2 Schüsse kurz hintereinander, geradeaus – kein Wind, keine Kurve' },
-  zielsuch:   { icon: '🎯', name: 'Zielsuchrakete', sterne: 4, radius: 38, schaden: 42, ab: 3, start: 1, info: 'Erst kurz auf das Ziel tippen 🎯, dann wie die Bazooka abschießen' },
-  molotow:    { icon: '🔥', name: 'Molotow',       sterne: 3, schaden: 4, ab: 2, start: 2, info: 'Zerplatzt und setzt den Boden in Brand' },
-  mine:       { icon: '💥', name: 'Landmine',      sterne: 3, radius: 40, schaden: 40, ab: 2, start: 2, info: 'Hinlegen – wer drauftritt, fliegt in die Luft' },
-  seil:       { icon: '🪢', name: 'Ninja-Seil',    sterne: 0, ab: 1, info: 'Seil schießen, mit ◀ ▶ schaukeln, ⤴ = loslassen. Der Zug geht weiter' },
-  uboot:      { icon: '', name: 'U-Boot', sterne: 5, radius: 48, schaden: 50, ab: 4, start: 1, info: 'Ziel antippen – ein U-Boot taucht auf und schießt eine Rakete dorthin' },
-  panzer:     { icon: '', name: 'Panzer', sterne: 5, ab: 1, start: 0, nurKiste: true, schuesse: 1, info: 'Einsteigen! ◀ ▶ fahren, zielen wie immer – 1 Schuss. Im Panzer nur halber Schaden.' },
-  bunker:     { icon: '🛡️', name: 'Bunker', sterne: 0, ab: 1, start: 0, nurKiste: true, info: 'Ziehen und loslassen – ein Bunker schützt deinen Wurm bis zu seinem nächsten Zug. Der Zug ist danach vorbei.' },
-  teleport:   { icon: '🌀', name: 'Teleporter',   sterne: 0, ab: 1, start: 0, nurKiste: true, info: 'Tippe, wohin du willst! – der Zug geht danach weiter' },
-};
 // Statistik dieses Geräts (bleibt nur hier gespeichert)
 function statistik() {
   const leer = () => ({ spiele: 0, siege: 0, niederlagen: 0, farben: {} });
@@ -714,7 +693,7 @@ function updateWurm(w, dt) {
       if (!fest(w.seil.x, w.seil.y) && !fest(w.seil.x, w.seil.y + 3)) w.seil = null;   // Erde weggesprengt: Seil reißt
     }
     if (w.weich) for (const o of wuermer) {                // Trampolin-Flug: andere Würmer umwerfen
-      if (o === w || o.tot || (w.umgeworfen || []).includes(o) || Math.hypot(o.x - w.x, o.y - w.y) > R * 2 + 2) continue;
+      if (o === w || o.tot || o.bunker || (w.umgeworfen || []).includes(o) || Math.hypot(o.x - w.x, o.y - w.y) > R * 2 + 2) continue;
       (w.umgeworfen = w.umgeworfen || []).push(o);
       o.vx += w.vx * .7; o.vy = Math.min(o.vy, -220) + w.vy * .3; o.luft = true; o.y -= 2;
       schaden(o, WAFFEN.trampolin.schaden); w.vx *= .5;
@@ -732,7 +711,7 @@ function updateWurm(w, dt) {
 // Ins Wasser gefallen: Die Rettungsweste geht auf – der Wurm treibt oben und kann ans Ufer schwimmen
 function ertrinken(w) {
   const neu = !w.weste;
-  w.weste = true; w.luft = false; w.seil = null; w.vx = w.vy = 0; w.dreh = 0; w.doppel = false; w.weich = false;
+  w.weste = true; w.luft = false; w.seil = null; w.vx = w.vy = 0; w.dreh = 0; w.doppel = false; w.weich = false; w.umgeworfen = null;
   w.x = Math.max(15, Math.min(W - 15, w.x));          // nicht aus der Welt treiben
   platsch(w.x); ton.platsch();
   if (neu) { sag(w, 'blubb', true); texte.push({ x: w.x, y: WASSER - 30, t: 0, text: '🦺 Rettungsweste!', farbe: '#ff9a2e' }); }
@@ -854,7 +833,7 @@ function flinteSchuss(w, winkel) {
   teilchen.push({ art: 'strahl', x: x0, y: y0, x2: z.x, y2: z.y, t: 0, max: .18, farbe: '#fff6b0' });
   teilchen.push({ art: 'blitz', x: x0, y: y0, r: 10, t: 0 });
   ton.bumm(10); wackeln = Math.max(wackeln, 3);
-  if (z.wurm) { const f = staerkeFaktor(); schaden(z.wurm, Math.round(WAFFEN.flinte.schaden * f.d)); z.wurm.vx += Math.cos(winkel) * 260; z.wurm.vy += Math.sin(winkel) * 200 - 120; z.wurm.luft = true; z.wurm.seil = null; }
+  if (z.wurm) { const f = staerkeFaktor(); schaden(z.wurm, Math.round(WAFFEN.flinte.schaden * f.d)); if (!z.wurm.bunker) { z.wurm.vx += Math.cos(winkel) * 260; z.wurm.vy += Math.sin(winkel) * 200 - 120; z.wurm.luft = true; z.wurm.seil = null; } }
   else if (z.erde) explosion(z.x, z.y, 13, 0, true);
 }
 
@@ -884,7 +863,7 @@ function feuern(staerke, zielX, zielY) {
     dinge.push({ art: 'panzergranate', x: w.x + Math.cos(a) * 24, y: w.y - 6 + Math.sin(a) * 24, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 4, t: 0, besitzer: w, dreh: a });
     wackeln = Math.max(wackeln, 4); ton.bumm(14); zeigeWaffen(); return;
   }
-  if (!WAFFEN[art] || team.munition[art] === 0 || WAFFEN[art].ab > rundeNr()) return;
+  if (!darfBenutzen(team.munition, art, rundeNr())) return;
   if (team.munition[art] > 0) team.munition[art]--;
   if (art === 'graben') { spiel.graben = { winkel: w.ziel, takt: 0 }; return; }   // bohrt, bis die Zeit um ist – schießen darf man danach nicht mehr
   if (art === 'panzer' && !w.panzer) {                // Panzer: einsteigen – geschossen wird danach
@@ -1098,13 +1077,14 @@ function updateTeilchen(dt) {
 // Online schickt das Gerät, das dran ist, diese Liste. Die anderen Geräte spielen sie nach.
 function neuesSpiel({ n, startzahl, modus = 'lokal', ich = -1, id = null, art = null, stufe = 'mittel', host = false, mitWind = true, anzahl = null, schwer = 0 }) {
   mitWind = mitWind || schwer >= AB.wind;              // ab dieser Stufe ist der Wind immer an
+  KI.plan = null;
   W = weltBreite((anzahl || Array(n).fill(4)).slice(0, n).reduce((a, b) => a + b, 0));   // Inselbreite nach Wurmzahl
   baueLandschaft(startzahl);
   wuermer = []; dinge = []; teilchen = []; texte = []; graeber = []; kisten = []; minen = [];
   spiel = { n, startzahl, modus, ich, id, art: art || Array(n).fill('m'), stufe, host, mitWind, schwer, anzahl: anzahl || Array(n).fill(4), zug: -1, dran: 0, wurm: null, phase: 'warten', zugzeit: ZUGZEIT,
             rueckzug: 0, warte: 0, wind: 0, waffe: 'bazooka', erster: true, bild: 0, ein: {}, eingaben: [], log: [],
             krater: [], quelle: 'live', zuege: [], ausstehend: [],
-            teams: TEAMS.slice(0, n).map(() => ({ zeiger: -1, munition: Object.fromEntries(Object.entries(WAFFEN).map(([k, v]) => [k, v.start ?? -1])) })) };
+            teams: TEAMS.slice(0, n).map(() => ({ zeiger: -1, munition: startMunition() })) };
   if (!regel().trampolin) spiel.teams.forEach(t => t.munition.trampolin = 0);
   for (let i = 0; i < Math.max(...spiel.anzahl); i++) for (let t = 0; t < n; t++) if (i < spiel.anzahl[t]) wuermer.push(neuerWurm(t));
   // Wie im Original: ein paar Landminen liegen schon herum
@@ -1197,15 +1177,21 @@ function naechsterZug() {
 // Der Zug ist vorbei: online abschicken oder abgleichen, dann weiter
 function toteGegner() { return wuermer.filter(x => x.tot && x.team !== spiel.dran).length; }
 function zugEnde() {
-  // Regel: Wer in seinem Zug einen Gegner besiegt, darf gleich nochmal schießen
   const w = aktiver();
-  if (w && !w.tot && toteGegner() > spiel.toteStart && spiel.teams.map((_, t) => t).filter(lebt).length > 1) {
-    spiel.toteStart = toteGegner(); spiel.schuss++;
-    Object.assign(spiel, { phase: 'zielen', zugzeit: 20, warte: 0 });
-    kam.frei = false;
-    ansage('💀 Besiegt!', 'Bonus: noch ein Schuss!', TEAMS[spiel.dran].hell);
-    zeigeWaffen();
-    return;
+  const nochmal = nochEinSchuss({ lebt: !!w && !w.tot, teams: spiel.teams.map((_, t) => t).filter(lebt).length,
+    neuBesiegt: toteGegner() > spiel.toteStart, geschossen: spiel.geschossen,
+    panzerSchuesse: w && w.panzer ? w.panzer.schuss : 0, bonusSchuesse: spiel.bonusSchuesse });
+  const weiter = (kopf, text) => {
+    spiel.schuss++; Object.assign(spiel, { phase: 'zielen', zugzeit: 20, warte: 0 });
+    kam.frei = false; ansage(kopf, text, TEAMS[spiel.dran].hell); zeigeWaffen();
+  };
+  // Ein leer geschossener Panzer ist kein Panzer mehr
+  const aussteigen = x => { x.panzer = null; teilchen.push({ art: 'puff', x: x.x, y: x.y - 4, vx: 0, vy: -20, t: 0, max: .8, r: 14 }); };
+  // Wer in seinem Zug einen Gegner besiegt, darf gleich nochmal schießen
+  if (nochmal === 'besiegt') {
+    spiel.toteStart = toteGegner();
+    if (w.panzer && w.panzer.schuss <= 0) aussteigen(w);
+    return weiter('💀 Besiegt!', 'Bonus: noch ein Schuss!');
   }
   // Daneben geschossen? Dann lacht ein Gegner
   if (w && spiel.geschossen && !spiel.trafGegner) {
@@ -1214,25 +1200,12 @@ function zugEnde() {
   }
   spiel.trafGegner = false;
   for (const x of wuermer) x.seil = null;
-  // Panzer: noch Schüsse übrig?
-  if (w && !w.tot && w.panzer && w.panzer.schuss > 0 && spiel.geschossen && spiel.teams.map((_, t) => t).filter(lebt).length > 1) {
-    spiel.geschossen = false; spiel.schuss++;
-    Object.assign(spiel, { phase: 'zielen', zugzeit: 20, warte: 0 });
-    kam.frei = false;
-    ansage('Panzer', 'Noch ' + w.panzer.schuss + (w.panzer.schuss > 1 ? ' Schüsse!' : ' Schuss!'), TEAMS[spiel.dran].hell);
-    zeigeWaffen();
-    return;
+  if (nochmal === 'panzer') {
+    spiel.geschossen = false;
+    return weiter('Panzer', 'Noch ' + w.panzer.schuss + (w.panzer.schuss > 1 ? ' Schüsse!' : ' Schuss!'));
   }
-  for (const x of wuermer) if (x.panzer) { x.panzer = null; teilchen.push({ art: 'puff', x: x.x, y: x.y - 4, vx: 0, vy: -20, t: 0, max: .8, r: 14 }); }   // aussteigen
-  // Bonus-Kiste: noch ein Schuss
-  if (w && !w.tot && spiel.geschossen && spiel.bonusSchuesse > 0 && spiel.teams.map((_, t) => t).filter(lebt).length > 1) {
-    spiel.bonusSchuesse--; spiel.geschossen = false; spiel.schuss++;
-    Object.assign(spiel, { phase: 'zielen', zugzeit: 20, warte: 0 });
-    kam.frei = false;
-    ansage('🎁 Bonus!', 'Noch ein Schuss!', TEAMS[spiel.dran].hell);
-    zeigeWaffen();
-    return;
-  }
+  for (const x of wuermer) if (x.panzer) aussteigen(x);
+  if (nochmal === 'bonus') { spiel.bonusSchuesse--; spiel.geschossen = false; return weiter('🎁 Bonus!', 'Noch ein Schuss!'); }
   const stand = schnappschuss();
   if (spiel.modus === 'online') {
     if (spiel.quelle === 'live') {
@@ -1287,7 +1260,7 @@ function standSetzen(s) {
     if (tot && !w.tot && !w.ertrunken) graeber.push({ x, y, vy: 0, r: 6, farbe: TEAMS[w.team].farbe });
     Object.assign(w, { x, y, hp, tot: !!tot, richtung: ri, vx: 0, vy: 0, luft: false, weste: !!we });
   });
-  s.m.forEach((m, t) => spiel.teams[t].munition = { ...m });
+  s.m.forEach((m, t) => spiel.teams[t].munition = ladeMunition(m));
   s.z.forEach((z, t) => spiel.teams[t].zeiger = z);
   spiel.dran = s.d;
   if (s.x) s.x.forEach((x, t) => spiel.teams[t].extra = x);
@@ -1604,6 +1577,7 @@ function symbol(art, groesse = '1.4em') {
 }
 function zeigeWaffen() {
   if (!spiel || !spiel.teams[spiel.dran]) return;
+  if (spiel.phase === 'zielen' && !aktiver()?.panzer && !darfBenutzen(spiel.teams[spiel.dran].munition, spiel.waffe, rundeNr())) spiel.waffe = 'bazooka';
   const vt = vorwahlTeam(), team = spiel.teams[vt >= 0 ? vt : spiel.dran], m = team.munition, nr = rundeNr();
   const gew = vt >= 0 ? (team.vorwahl || 'bazooka') : spiel.waffe;   // was als gewählt leuchtet
   const frei = w => m[w] !== 0 && WAFFEN[w].ab <= nr;
@@ -1655,7 +1629,7 @@ addEventListener('keyup', e => {
   const t = TASTEN[e.key]; if (!t) return;
   tasten[t] = false;
   if (t === 'L' || t === 'R') eingeben([t, 0, 0]);
-  if (t === 'leertaste' && darfZielen() && spiel.ladung) { const w = aktiver(); eingeben(['F', 0, runde(Math.max(.15, spiel.ladung)), runde(w.ziel), w.richtung, spiel.waffe]); }
+  if (t === 'leertaste' && darfZielen() && spiel.ladung && !brauchtZiel(spiel.waffe)) { const w = aktiver(); eingeben(['F', 0, runde(Math.max(.15, spiel.ladung)), runde(w.ziel), w.richtung, spiel.waffe]); }
   if (t === 'leertaste' && spiel) spiel.ladung = 0;
 });
 // Was nur auf dem Gerät passiert, das gerade dran ist (zielen mit Tasten)
@@ -1726,7 +1700,7 @@ function kiProbe(w, winkel, kraft, art) {
     } else {
       o.vx += spiel.wind * SCHRITT;
       if (bewege(o, SCHRITT, () => {})) return o;
-      for (const x of wuermer) if (!x.tot && !(x === w && i < 15) && Math.hypot(x.x - o.x, x.y - o.y) < R + o.r + 2) return o;
+      for (const x of wuermer) if (!x.tot && !(x === w && i < 15) && trifftWurm(x, o.x, o.y, o.r)) return o;
     }
     if (o.y > WASSER + 5) return { x: o.x, y: WASSER + 200 };
     if (o.x < -400 || o.x > W + 400) return null;
@@ -1736,10 +1710,10 @@ function kiProbe(w, winkel, kraft, art) {
 function kiBewerten(x, y, r, d, team, ohne) {
   let s = 0, naechster = 1e9;
   for (const o of wuermer) {
-    if (o.tot || o === ohne) continue;
+    if (o.tot || o === ohne || o.bunker) continue;     // im Bunker passiert nichts
     const ab = Math.hypot(o.x - x, o.y - y);
     if (o.team !== team) naechster = Math.min(naechster, ab);
-    if (ab < r + 16) { let v = d * (1 - ab / (r + 16)); if (o.hp - v <= 0) v += 25; s += o.team === team ? -1.5 * v : v; }
+    if (ab < r + 16) { let v = d * (1 - ab / (r + 16)) * (o.panzer ? .5 : 1); if (o.hp - v <= 0) v += 25; s += o.team === team ? -1.5 * v : v; }
   }
   return s > 0 ? s : s - naechster / 40;
 }
@@ -1806,7 +1780,10 @@ $('ton').onclick = () => { ton.stumm = !ton.stumm; $('ton').textContent = ton.st
 $('raus').onclick = async () => {
   if (!spiel) return;
   if (spiel.fertig) return spiel.modus === 'online' ? onlineMenue() : startMenue();
+  const wartete = pausiert;
+  if (spiel.modus === 'lokal') { pausiert = true; zielt = null; spiel.ein = {}; }
   const ok = await frage('Spiel beenden?', spiel.modus === 'online' ? 'Das Spiel wird für <b>alle Geräte</b> beendet.' : 'Der Spielstand geht verloren.', 'Ja, beenden', 'Weiterspielen');
+  pausiert = wartete;
   if (!ok) { $('menu').classList.add('versteckt'); return; }
   if (spiel.modus === 'online') {
     const id = spiel.id;
@@ -2896,7 +2873,8 @@ function pausieren(an) {
   if (pausiert) { zielt = null; if (spiel) spiel.ein = {}; }   // gedrückte Knöpfe loslassen
 }
 function schleife(jetzt) {
-  if (pausiert) { vorher = jetzt; zeichne(); requestAnimationFrame(schleife); return; }
+  requestAnimationFrame(schleife);     // zuerst: so läuft es auch nach einem Fehler weiter
+  if (pausiert) { vorher = jetzt; zeichne(); return; }
   rest += Math.min(.1, (jetzt - vorher) / 1000); vorher = jetzt;
   while (rest >= SCHRITT) {
     rest -= SCHRITT; zeit += SCHRITT;
@@ -2932,7 +2910,6 @@ function schleife(jetzt) {
   }
   zeichne();
   if (jetzt - hudZeit > 100) { hud(); hudZeit = jetzt; }
-  requestAnimationFrame(schleife);
 }
 
 /* =====================================================================
