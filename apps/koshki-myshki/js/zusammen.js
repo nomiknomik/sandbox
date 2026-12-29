@@ -20,6 +20,7 @@ export class Zusammen {
     this.baueFenster();
     setInterval(() => this.senden(), 50);
     this.welt = null;                    // setzt main.js (js/welt.js)
+    this.huckepack = null;               // setzt main.js (js/huckepack.js)
   }
   // Etwas Wichtiges weitersagen. Mitspieler → Gastgeber, Gastgeber → «nr» oder alle
   ereignis(m, nr) {
@@ -34,7 +35,8 @@ export class Zusammen {
   meine() {
     const k = this.katze, p = k.body.translation(), r = v => Math.round(v * 1000) / 1000;
     return { p: [r(p.x), r(p.y), r(p.z)], y: r(k.yaw), t: r(k.tempo), b: k.amBoden, w: k.wasser ? (k.unterWasser ? 2 : 1) : 0,
-      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar, g: this.welt.getragen(), kd: this.welt.kindMelden() };
+      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar, g: this.welt.getragen(), kd: this.welt.kindMelden(),
+      ...this.huckepack.melden() };
   }
   senden() {
     if (!this.leitung) return;
@@ -46,6 +48,9 @@ export class Zusammen {
       this.leitung.sende(nr, { du: nr, alle, figuren: this.welt.figuren() });
     }
   }
+
+  // Die Katzen, von denen ich gerade noch höre
+  da() { const jetzt = performance.now(); return new Map([...this.andere].filter(([, k]) => jetzt - k.gehoert < STILL)); }
 
   // ---------- Fremde Katzen ----------
   hoere(nr, s) {
@@ -96,6 +101,10 @@ export class Zusammen {
       for (const i of ['x', 'y', 'z']) k.pos[i] += (ziel[i] - k.pos[i]) * a;
       k.yaw = dreheZu(k.yaw, s.y, dt * 14);
       k.tempo = s.t; k.amBoden = s.b; k.wasser = s.w > 0; k.unterWasser = s.w === 2;
+    }
+    this.huckepack.zeige(this.andere);                      // getragene Katzen ans Maul hängen
+    for (const k of this.andere.values()) {
+      const s = k.stand;
       Katze.prototype.zeichne.call(k, dt, zeit, s.s && s.o === this.raum.ort && jetzt - k.gehoert < STILL);
     }
   }
@@ -136,7 +145,7 @@ export class Zusammen {
       <div id="zStatus"></div>
       <button id="zLos">▶ Spielen</button>
       <button class="leise" id="zZurueck">← Zurück</button>
-      <div class="klein">Gemeinsam: alle Sachen, Aufgaben, Oma und Opa, das Kind, Maus, Hund, Staubsauger, die Rakete, die Planeten.</div></div>`;
+      <div class="klein">Gemeinsam: alle Sachen, Aufgaben, Oma und Opa, das Kind, Maus, Hund, Staubsauger, die Rakete, die Planeten. Mit 👄 kannst du eine andere Katze tragen.</div></div>`;
     // damit Tippen nicht die Katze steuert
     f.addEventListener('keydown', e => e.stopPropagation());
     try { $('zPasswort').value = localStorage.getItem(SPEICHER) || ''; } catch {}
@@ -199,7 +208,7 @@ export class Zusammen {
   }
 
   beenden() {
-    this.leitung?.schliessen(); this.leitung = null; this.welt.ende();
+    this.leitung?.schliessen(); this.leitung = null; this.welt.ende(); this.huckepack.ende();
     for (const k of this.andere.values()) k.modell.wurzel.removeFromParent();
     this.andere.clear();
     document.getElementById('zCode').textContent = '';

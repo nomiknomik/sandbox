@@ -47,7 +47,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
   Herzen und Schonzeit: `gesundheit.js` · Aufgaben zählen: `fortschritt.js`, anzeigen: `aufgaben.js` ·
   „Wo ist die Katze?“, Verstecke, Näpfe: `landkarte.js` · Laufen und Sehen aller Figuren: `laeufer.js` ·
   Häuser bauen: `baukasten.js` (genutzt von `haus.js`, `siedlung.js`, `draussen.js`, Planeten) · Maße draußen: `plan.js`.
-  Jede Spielidee hat ihre Datei: `strasse.js`, `schwimmen.js`, `aquarium.js`, `tragen.js`, `scherben.js`.
+  Jede Spielidee hat ihre Datei: `strasse.js`, `schwimmen.js`, `aquarium.js`, `tragen.js`, `scherben.js`, `huckepack.js`.
   Neue Spielidee = neue Klasse mit `schritt(dt)`, bekommt in `main.js` das `spiel` (Katze, Landkarte, Aufgaben, Meldung …).
 - **Tests** (ohne Browser, unter 1 Sekunde): `cd apps/koshki-myshki && node --test tests/*.test.js`.
   Sie merken auch, wenn eine neue Datei in `sw.js` fehlt oder eine Aufgabe nie gemeldet wird.
@@ -153,7 +153,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 - Beitreten mit kurzem Code; Dazukommen und Gehen jederzeit, ohne Gastgeber endet es.
 - Jede Katze läuft frei; die Rakete nimmt mit, wer drinsitzt.
 - Gemeinsam: Aufgaben, Pokale, kaputte Vasen. Je Katze: Herzen, Anzug, Getragenes.
-- Oma jagt die Katze, die den Unsinn gemacht hat. Katzen sehen, anmiauen und anstupsen sich (Tragen evtl. später).
+- Oma jagt die Katze, die den Unsinn gemacht hat. Katzen sehen, anmiauen und anstupsen sich und tragen sich.
 - Ohne Herzen wacht die Katze in der Geheimkammer auf, die anderen spielen weiter.
 - Reihenfolge: erst sehen sich die Katzen im Haus, dann Oma, Vasen, Rakete.
 - Technik: `docs/adr/0001-mehrspieler-gastgeber-und-cloudflare.md`.
@@ -164,6 +164,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 - ✅ v0.20: verschobene und getragene Sachen und das umgekippte Aquarium für alle (`js/sachen.js`, #17). Jedes Gerät rechnet die Physik selbst; wer etwas bewegt, meldet Start und Ruheplatz, Getragenes steht im 20-mal-Zettel der Katze.
 - ✅ v0.21: ein Kind für alle (#18). Es rechnet das Gerät der Katze, die es zuletzt gerufen hat, sonst der Gastgeber (`js/welt.js`, Abschnitt „Das Kind“).
 - ✅ v0.22: die Planeten für alle (#19). Der Gastgeber rechnet auch Aliens, Alienmäuse und Alienhunde (er baut Glibbon dafür, ohne hinzufliegen) und merkt sich den weggenommenen Goldschmuck (`js/welt.js`). Kommt wieder die erste Katze auf Aurelia, liegt überall neuer Schmuck.
+- ✅ v0.23: eine Katze trägt die andere (`js/huckepack.js`, #20; Test `tests/huckepack.test.js`). 👄 nimmt und setzt ab, Springen befreit. Jedes Gerät bewegt nur seine eigene Katze.
 - Verbindungs-Dienst: `server/verbinden/` (Test `node test.mjs`, einrichten `bash server/verbinden/einrichten.sh`).
 
 ## Steuerung

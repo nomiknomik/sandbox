@@ -70,6 +70,25 @@ const { starte } = require('./im-browser.cjs');
     for (const g of geraete) assert.equal(await in_(g, () => __km.aquarium.umgekippte().length), 1, 'Aquarium');
     console.log('✓ das umgekippte Aquarium sehen alle');
 
+    // B trägt A, alle sehen es; A strampelt sich mit Springen los
+    const platz = await in_(a, () => __km.katze.teleport({ x: __km.kinder[0].pos.x + 1, y: __km.kinder[0].pos.y + 0.1, z: __km.kinder[0].pos.z }) ?? __km.katze.fuesse);
+    await in_(b, p => { __km.katze.yaw = Math.PI / 2; __km.katze.teleport({ x: p.x - 0.4, y: p.y + 0.05, z: p.z }); }, platz);
+    await lauf(1); await b.seite.keyboard.press('KeyR'); await lauf(0.5);
+    await in_(b, () => { __km.katze.schub = { x: -3, z: 0 }; }); await lauf(1);
+    // wo jedes Gerät die Katzen A (1) und B (2) sieht
+    const paar = () => Promise.all(geraete.map(g => in_(g, () => [1, 2].map(n => { const p = n === __km.zusammen.nr ? __km.katze.pos : __km.zusammen.andere.get(n).pos; return [p.x, p.y, p.z]; }))));
+    const abstand = ([p, q]) => Math.hypot(p[0] - q[0], p[2] - q[2]);
+    assert.equal(await in_(a, () => __km.zusammen.huckepack.getragen), true, 'A wird nicht getragen');
+    for (const p of await paar()) assert(abstand(p) < 0.45 && p[0][1] > p[1][1] - 0.05, `A hängt nicht an B: ${JSON.stringify(p)}`);
+    console.log('✓ B trägt A, alle sehen es');
+    await in_(b, () => __km.setBlick(Math.PI / 2 - 1.2, -0.3)); await lauf(0.3); await b.bild('zusammen-tragen');
+    await a.seite.keyboard.press('Space'); await lauf(1);
+    assert.equal(await in_(a, () => __km.zusammen.huckepack.getragen), false, 'A ist nicht frei');
+    assert.equal(await in_(b, () => __km.zusammen.huckepack.melden().h), undefined);
+    await in_(b, () => { __km.katze.schub = { x: -4, z: 0 }; }); await lauf(1);
+    for (const p of await paar()) assert(abstand(p) > 0.5, `A hängt noch an B: ${JSON.stringify(p)}`);
+    console.log('✓ A springt und ist frei');
+
     // Ein Kind für alle: B ruft es im Kinderzimmer, es läuft bei allen mit
     const kind = g => in_(g, () => { const k = __km.kinder[0]; return { p: k.pos.toArray(), a: k.art, o: k.ort, fremd: k.fremd }; });
     const kindGleich = async was => {

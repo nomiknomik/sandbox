@@ -18,6 +18,7 @@ import { Aufgabenliste, krone } from './aufgaben.js';
 import { Landkarte } from './landkarte.js';
 import { Aquarium } from './aquarium.js';
 import { Maul } from './tragen.js';
+import { Huckepack } from './huckepack.js';
 import { Sachen } from './sachen.js';
 import { Strasse } from './strasse.js';
 import { Schwimmen } from './schwimmen.js';
@@ -305,7 +306,7 @@ function getroffen(b) {
 // Aua: n Herzen weg, die Katze fliegt von «von» weg.  Keine Herzen mehr → Geheimkammer
 // Krankenhaus: 30 echte Minuten im Krankenzimmer, solange ist Pause
 function insKrankenhaus(sofort = false) {
-  laeuft = false; steuer.aktiv = false;
+  laeuft = false; steuer.aktiv = false; huckepack.loslassen();
   if (!sofort) meldung('🚑 Tatütata! Die Katze muss ins Krankenhaus!');
   setTimeout(() => { unfall.insBett(katze); imKH = true; }, sofort ? 0 : 1800);
 }
@@ -323,7 +324,7 @@ function schaden(n, text, von, endeText = '😿 Keine Herzen mehr!') {
   sterne(1.6);
   if (wie === 'aua') { meldung(text); return; }
   meldung(`${endeText} Die Katze wacht ${raum.planet ? 'neben der Rakete' : 'in der Geheimkammer'} auf …`);
-  laeuft = false;
+  laeuft = false; huckepack.loslassen();
   setTimeout(() => {
     katze.teleport(raum.planet ? raum.aufwachen : startPunkt);
     beruhigen();
@@ -512,6 +513,9 @@ raum.c.genommen = i => welt.schmuckGenommen(i);
 raum.c.kindSteigtEin = () => !['frei', 'raus'].includes(zusammen.raketeVon(welt.kindWen));
 raum.c.kindParkt = () => zusammen.raketeVon(welt.kindWen) === 'drin';
 raum.c.andereNah = nah => zusammen.nahDran(nah); raum.c.anBord = () => zusammen.anBord();
+// Eine Katze trägt die andere
+const huckepack = zusammen.huckepack = new Huckepack({ katze, andere: () => zusammen.da(), nr: () => zusammen.nr, ort: () => raum.ort, frei: () => raum.frei,
+  tragbar: () => laeuft && !unfall.aktiv('kh') && !aquarium.angelt && !schwimmen.rutscht, meldung });
 // Verschobene und getragene Sachen gehören beim Zusammenspielen allen
 const sachen = new Sachen({ dyn: bau.dyn, R, katze, maul, andere: zusammen.andere, nr: () => zusammen.nr,
   stelle: (typ, x, y, z) => { const n = bau.dyn.length; bau.stelle({ typ, x, z, y: 0 }, y, -1); return bau.dyn[n]; }, sende: m => welt.sache(m), baue: () => raum.baue('glibbon') });
@@ -547,9 +551,15 @@ function frame() {
     if (ein.kamera) { ichSicht = !ichSicht; $('bKamera').textContent = ichSicht ? '🎥' : '👁️'; meldung(ichSicht ? '👁️ Mit Katzenaugen' : '🎥 Von hinten'); }
     if (ein.kind) raum.kindRufen();
     if (!raum.frei) { ein.x = ein.z = 0; ein.springen = ein.pfote = ein.tragen = ein.miau = ein.kamera = false; }
+    // wer getragen wird, kann nur miauen, sich umschauen – und sich mit Springen losstrampeln
+    if (huckepack.getragen) {
+      if (ein.springen) huckepack.springen();
+      ein.x = ein.z = 0; ein.springen = ein.pfote = ein.tragen = false;
+    }
     if (ein.miau) { ton.miau(); katze.miauZeit = 0.6; zusammen.miau(); aergern(katze.fuesse, 4, false); }
     if (ein.pfote) pfote();
-    if (ein.tragen) maul.umschalten();
+    // Maul-Knopf: erst die Sache im Maul ablegen, sonst eine Katze nehmen oder absetzen, sonst eine Sache
+    if (ein.tragen && (maul.beute || !huckepack.maulKnopf())) maul.umschalten();
     if (ein.liste) liste.umschalten();
     if (welt.rolle) welt.tiereSchritt(dt);
     if (!geteilt()) for (const h of leben.hunde) if (h.schritt(dt, katze) === 'wuff') {
@@ -606,7 +616,8 @@ function frame() {
     rest += dt;
     let n = 0, springen = ein.springen;
     while (rest >= SCHRITT && n < 5) {
-      if (schwimmen.rutscht) schwimmen.rutschen(SCHRITT); else if (raum.frei) katze.schritt(SCHRITT, { ...ein, springen, pitch: blickPitch }, blickYaw, ichSicht);
+      if (huckepack.getragen) { huckepack.haenge(); katze.gesundheit.schritt(SCHRITT); katze.wasser = null; }
+      else if (schwimmen.rutscht) schwimmen.rutschen(SCHRITT); else if (raum.frei) katze.schritt(SCHRITT, { ...ein, springen, pitch: blickPitch }, blickYaw, ichSicht);
       maul.schritt();
       springen = false;
       // Zusammen: Oma und Opa rechnet nur der Gastgeber – auch wenn er gerade auf einem Planeten ist
@@ -632,7 +643,7 @@ function frame() {
   }
   unfall.schritt(katze);
   if (imKH && !unfall.aktiv('kh')) ausDemKrankenhaus();
-  if (welt.rolle) sachen.schritt(dt);
+  if (welt.rolle) { huckepack.schritt(); if (huckepack.getragen && maul.beute) maul.ablegen(); sachen.schritt(dt); }
   welt.kindSchritt(dt); welt.schmuckSchritt();
   // Bewegliche Sachen nachziehen + zerbrechen?
   for (const d of bau.dyn) {
