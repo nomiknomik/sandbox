@@ -102,7 +102,7 @@ export class Zusammen {
       k.yaw = dreheZu(k.yaw, s.y, dt * 14);
       k.tempo = s.t; k.amBoden = s.b; k.wasser = s.w > 0; k.unterWasser = s.w === 2;
     }
-    this.huckepack.zeige(this.andere);                      // getragene Katzen ans Maul hängen
+    this.huckepack.zeige(this.da());                      // getragene Katzen ans Maul hängen
     for (const k of this.andere.values()) {
       const s = k.stand;
       Katze.prototype.zeichne.call(k, dt, zeit, s.s && s.o === this.raum.ort && jetzt - k.gehoert < STILL);

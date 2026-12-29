@@ -53,6 +53,11 @@ export class Huckepack {
       if (!this.c.tragbar() || !this.c.frei() || andere.get(von).stand.o !== this.c.ort()) { this.los = von; von = null; }
       else if (this.von === null) this.c.meldung('🙀 Du wirst getragen! Spring, um dich loszustrampeln.');
     }
+    // Neu gepackt wird nur aus der Nähe: nach einer Funkpause bin ich vielleicht längst weitergelaufen
+    if (von !== null && this.von === null) {
+      const p = andere.get(von).pos, m = this.c.katze.pos;
+      if (Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z) > 1.5) { this.los = von; this.wen = null; von = null; }
+    }
     if (von !== null) { const k = andere.get(von); this.zuletzt = { x: k.pos.x, y: k.pos.y, z: k.pos.z, yaw: k.yaw }; }
     else if (this.von !== null) this.#absetzen();
     this.von = von;
@@ -89,13 +94,16 @@ export class Huckepack {
     this.wen = null;
     if (this.von !== null) { this.los = this.von; this.von = null; }
   }
-  ende() { this.loslassen(); this.los = null; }
+  ende() {
+    if (this.von !== null) { this.von = null; this.#absetzen(); }
+    this.wen = this.los = null;
+  }
 
   // Bei den fremden Katzen: wer getragen wird, hängt am Maul (ohne hinterherzuhinken)
   zeige(andere) {
     const meine = this.c.katze, ich = this.c.nr();
     const haenge = (nr, traegerPos, yaw) => {
-      const k = andere.get(nr); if (!k || k.stand.los === undefined && nr === ich) return;
+      const k = andere.get(nr); if (!k) return;
       const p = platz(traegerPos, yaw);
       Object.assign(k.pos, { x: p.x, y: p.y, z: p.z }); k.yaw = p.yaw; k.amBoden = false; k.tempo = 0;
     };

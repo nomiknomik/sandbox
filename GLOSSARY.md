@@ -15,6 +15,7 @@ So heißen die Dinge in „Katz und Maus“ (`apps/koshki-myshki`). Dieselben W�
 - **Öffnung**: Lücke in einer Wand (Tür, Fenster, Katzenklappe). Ihre Stelle zählt immer ab dem Anfangspunkt der Wand.
 - **Kollider**: Unsichtbare feste Wand für die Physik.
 - **Zusammen spielen**: Zwei oder drei Katzen auf eigenen Geräten im selben Spiel.
+- **Huckepack**: Eine Katze trägt eine andere im Maul (**Trägerin** und getragene Katze). Sachen im Maul tragen ist etwas anderes.
 - **Gastgeber**: Das Gerät, das **Zusammen spielen** eröffnet. Sein Fortschritt zählt; geht es, endet das gemeinsame Spiel.
 - **Mitspieler**: Ein Gerät, das mit dem **Beitrittscode** dazukommt. Sein Fortschritt vom Alleinspielen bleibt unverändert.
 - **Beitrittscode**: Kurzes Wort oder Zahl, die der Gastgeber zeigt und die Mitspieler eintippen.

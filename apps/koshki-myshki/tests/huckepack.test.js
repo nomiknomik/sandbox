@@ -93,3 +93,15 @@ test('geht die Trägerin, sitzt die getragene wieder frei', () => {
   b.andere.clear(); b.h.schritt();
   assert.equal(b.h.getragen, false);
 });
+test('wer nach einer Funkpause noch «ich trage dich» sagt, holt niemanden von weit her', () => {
+  const [a, b] = paar(); a.h.maulKnopf(); lauf(a, b);
+  b.andere.clear(); b.h.schritt(); b.katze.pos.x = 8;
+  lauf(a, b);
+  assert.deepEqual([b.h.getragen, a.h.melden().h, b.katze.pos.x], [false, undefined, 8]);
+});
+test('endet das gemeinsame Spiel, steht die getragene Katze wieder bei der Trägerin auf dem Boden', () => {
+  const [a, b] = paar(); a.h.maulKnopf(); lauf(a, b);
+  b.h.ende();
+  assert.equal(b.h.getragen, false);
+  assert.ok(nah(b.katze.pos, a.katze.pos) && b.katze.pos.x === a.katze.pos.x);
+});

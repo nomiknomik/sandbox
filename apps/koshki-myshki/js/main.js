@@ -451,7 +451,8 @@ function angefahren(auto) {
 }
 function draussenSchritt(dt, ein) {
   const k = katze.fuesse;
-  schwimmen.schritt(dt);
+  // getragen wird man übers Wasser: nicht schwimmen, nicht tauchen
+  if (zusammen.huckepack.getragen) schwimmen.trocken(); else schwimmen.schritt(dt);
   strasse.schritt(dt, zeit, blickYaw, menschen.filter(m => m.aufStrasse).map(m => m.pos));
   // --- Leute ---
   for (const m of menschen) {
@@ -616,7 +617,7 @@ function frame() {
     rest += dt;
     let n = 0, springen = ein.springen;
     while (rest >= SCHRITT && n < 5) {
-      if (huckepack.getragen) { huckepack.haenge(); katze.gesundheit.schritt(SCHRITT); katze.wasser = null; }
+      if (huckepack.getragen) { huckepack.haenge(); katze.gesundheit.schritt(SCHRITT); }
       else if (schwimmen.rutscht) schwimmen.rutschen(SCHRITT); else if (raum.frei) katze.schritt(SCHRITT, { ...ein, springen, pitch: blickPitch }, blickYaw, ichSicht);
       maul.schritt();
       springen = false;
