@@ -53,6 +53,17 @@ function bauSache(id) {
   return g;
 }
 
+// Fell färben und Sache anziehen (auch für die Katzen der Mitspieler). «alt» wird ausgezogen.
+export function kleide(modell, wahl, alt) {
+  const f = FELLE.find(x => x.id === wahl.fell) || FELLE[0], st = modell.stoff;
+  st.fell.color.set(f.farben[0]); st.hell.color.set(f.farben[1]); st.dunkel.color.set(f.farben[2]);
+  alt?.removeFromParent();
+  if (!SACHEN.some(x => x.id === wahl.sache) || wahl.sache === 'nichts') return null;
+  const g = bauSache(wahl.sache);
+  (g.userData.kopf ? modell.kopf : modell.koerper).add(g);
+  return g;
+}
+
 export class Garderobe {
   constructor(katze, aufgaben, meldung) {
     this.katze = katze; this.aufgaben = aufgaben; this.meldung = meldung;
@@ -77,15 +88,11 @@ export class Garderobe {
     this.anziehen();
   }
   speichern() { try { localStorage.setItem(SPEICHER, JSON.stringify(this.wahl)); } catch {} }
-  anziehen() {
-    const f = FELLE.find(x => x.id === this.wahl.fell) || FELLE[0], st = this.katze.modell.stoff;
-    st.fell.color.set(f.farben[0]); st.hell.color.set(f.farben[1]); st.dunkel.color.set(f.farben[2]);
-    if (this.angezogen) this.angezogen.removeFromParent();
+  anziehen() { this.angezogen = kleide(this.katze.modell, this.aussehen(), this.angezogen); }
+  // was die Katze gerade wirklich trägt (noch nicht Freigeschaltetes zählt nicht)
+  aussehen() {
     const s = SACHEN.find(x => x.id === this.wahl.sache);
-    if (!s || s.id === 'nichts' || this.aufgaben.anzahl < s.ab) { this.angezogen = null; return; }
-    const g = bauSache(s.id);
-    (g.userData.kopf ? this.katze.modell.kopf : this.katze.modell.koerper).add(g);
-    this.angezogen = g;
+    return { fell: this.wahl.fell, sache: s && this.aufgaben.anzahl >= s.ab ? s.id : 'nichts' };
   }
   malen() {
     const n = this.aufgaben.anzahl;

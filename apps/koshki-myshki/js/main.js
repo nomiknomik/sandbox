@@ -37,6 +37,7 @@ import { setzeSchichten } from './fell.js';
 import { Raumfahrt } from './raumfahrt.js';
 import { landeLoch } from './rakete.js';
 import { Tasche } from './schmuck.js';
+import { Zusammen } from './zusammen.js';
 
 const T = THREE, R = RAPIER;
 const $ = id => document.getElementById(id);
@@ -481,6 +482,9 @@ function unterwasserBild() {
   else { scene.fog.color.copy(nebelNormal.farbe); scene.fog.near = nebelNormal.nah; scene.fog.far = nebelNormal.fern; }
 }
 
+// ---------- Zusammen spielen: die Katzen der anderen Geräte ----------
+const zusammen = new Zusammen({ scene, katze, raum, garderobe, ton, meldung });
+
 // ---------- Игровой цикл ----------
 let laeuft = false, uhr = performance.now() / 1000, rest = 0, zeit = 0;
 const SCHRITT = 1 / 60;
@@ -501,7 +505,7 @@ function frame() {
     if (ein.kamera) { ichSicht = !ichSicht; $('bKamera').textContent = ichSicht ? '🎥' : '👁️'; meldung(ichSicht ? '👁️ Mit Katzenaugen' : '🎥 Von hinten'); }
     if (ein.kind) raum.kindRufen();
     if (!raum.frei) { ein.x = ein.z = 0; ein.springen = ein.pfote = ein.tragen = ein.miau = ein.kamera = false; }
-    if (ein.miau) { ton.miau(); katze.miauZeit = 0.6; aergern(katze.fuesse, 4, false); }
+    if (ein.miau) { ton.miau(); katze.miauZeit = 0.6; zusammen.miau(); aergern(katze.fuesse, 4, false); }
     if (ein.pfote) pfote();
     if (ein.tragen) maul.umschalten();
     if (ein.liste) liste.umschalten();
@@ -593,6 +597,7 @@ function frame() {
   for (const a of bau.anim) a(zeit);
   katze.zeichne(dt, zeit, raum.frei ? !ichSicht : raum.zustand === 'rein' || raum.zustand === 'raus');
   for (const b of leben.bewohner) b.zeichne(dt, zeit);
+  zusammen.zeichne(dt, zeit);
   for (const m of leben.maeuse) m.zeichne(dt, zeit);
   for (const h of leben.hunde) h.zeichne(dt);
   for (const kd of kinder) if (kd.ort === raum.ort) kd.zeichne(dt, zeit);
@@ -666,4 +671,4 @@ $('start').onclick = () => {
   if (unfall.aktiv('kh')) insKrankenhaus(true);      // noch im Krankenhaus (auch nach Neuladen)
 };
 // Für Tests im Browser
-window.__km = { raum, tasche, unfall, insKrankenhaus, drauss, sied, raeder, verkehr, menschen, kellner, klotz, landkarte, aquarium, maul, strasse, schwimmen, scherben, liste, kinder, sauger, hunde, aufgaben, maeuse, nachbild, renderer, sonne, scene, katze, bewohner, netz, bau, world, kamera, setBlick: (y, p) => { blickYaw = y; blickPitch = p; }, setIch: v => { ichSicht = v; } };
+window.__km = { zusammen, raum, tasche, unfall, insKrankenhaus, drauss, sied, raeder, verkehr, menschen, kellner, klotz, landkarte, aquarium, maul, strasse, schwimmen, scherben, liste, kinder, sauger, hunde, aufgaben, maeuse, nachbild, renderer, sonne, scene, katze, bewohner, netz, bau, world, kamera, setBlick: (y, p) => { blickYaw = y; blickPitch = p; }, setIch: v => { ichSicht = v; } };
