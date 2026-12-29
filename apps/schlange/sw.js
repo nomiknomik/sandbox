@@ -1,7 +1,7 @@
 // Service Worker: macht die App offline-fähig.
 // WICHTIG: Bei jeder Änderung CACHE hochzählen (und APP_VERSION in index.html).
-const CACHE = 'schlange-v9';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './grafik3d.js', './vendor/three.js',
+const CACHE = 'schlange-v10';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './grafik3d.js', './regeln.js', './vendor/three.js',
   './bilder/logo.webp'];
 
 self.addEventListener('install', e => {
