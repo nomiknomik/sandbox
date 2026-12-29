@@ -13,17 +13,19 @@ export class Sauger extends Laeufer {
     super({ x: def.x, y, z: def.z }, netz, e);
     this.y = y;
     this.richtung = Math.random() * Math.PI * 2; this.drehen = 0; this.schreckWarte = 3;
+    this.bewegt = { x: 0, z: 0 }; this.dreh = 0; this.ziel = null;
     this.body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(def.x, this.y + HOEHE / 2, def.z));
     world.createCollider(R.ColliderDesc.cylinder(HOEHE / 2, RADIUS).setFriction(1), this.body);
     this.m = baueSauger(); scene.add(this.m.wurzel);
   }
 
-  // Gibt zurück: { schreck: true } oder { fahren: true } (oder nichts)
-  schritt(dt, katze, scherben, scene) {
-    const aus = {};
-    this.schreckWarte -= dt;
+  // Allein spielen: fahren und die Katze bemerken
+  schritt(dt, katze, scherben, scene) { this.fahre(dt); return this.beruehre(dt, katze, scherben, scene); }
+
+  fahre(dt) {
+    this.dreh = 0;
     if (this.drehen > 0) {                       // auf der Stelle drehen
-      this.drehen -= dt; this.richtung += dt * 2.2 * this.drehSeite;
+      this.drehen -= dt; this.dreh = dt * 2.2 * this.drehSeite; this.richtung += this.dreh;
       this.bewegt = { x: 0, z: 0 };
     } else {
       const dx = Math.sin(this.richtung), dz = Math.cos(this.richtung);
@@ -37,11 +39,29 @@ export class Sauger extends Laeufer {
         this.pos.x += this.bewegt.x; this.pos.z += this.bewegt.z;
       }
     }
-    this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.y + HOEHE / 2, z: this.pos.z });
+    this.#koerper();
+  }
+  #koerper() { this.body.setNextKinematicTranslation({ x: this.pos.x, y: this.y + HOEHE / 2, z: this.pos.z }); }
+
+  // Zusammen spielen, Mitspieler: der Gastgeber sagt, wo er ist – weich hinterherfahren
+  hoere(o) { this.ziel = o; }
+  folge(dt) {
+    if (!this.ziel) return;
+    const a = Math.min(1, dt * 15), [x, , z] = this.ziel.p, d = this.ziel.r - this.richtung;
+    this.bewegt = { x: (x - this.pos.x) * a, z: (z - this.pos.z) * a };
+    this.dreh = Math.atan2(Math.sin(d), Math.cos(d)) * a;
+    this.pos.x += this.bewegt.x; this.pos.z += this.bewegt.z; this.richtung += this.dreh;
+    this.#koerper();
+  }
+
+  // Was er mit der eigenen Katze macht. Gibt zurück: { schreck: true } oder { fahren: true } (oder nichts)
+  beruehre(dt, katze, scherben, scene) {
+    const aus = {};
+    this.schreckWarte -= dt;
     // Katze oben drauf? Dann fährt sie mit
     const k = katze.fuesse, d = Math.hypot(k.x - this.pos.x, k.z - this.pos.z);
     if (d < RADIUS + 0.06 && Math.abs(k.y - (this.y + HOEHE)) < 0.06) {
-      katze.plattform = { x: this.bewegt.x, z: this.bewegt.z, dreh: this.drehen > 0 ? dt * 2.2 * this.drehSeite : 0 };
+      katze.plattform = { x: this.bewegt.x, z: this.bewegt.z, dreh: this.dreh };
       aus.fahren = true;
     } else if (d < RADIUS + 0.22 && Math.abs(k.y - this.y) < 0.08 && this.schreckWarte <= 0) {
       this.schreckWarte = 8; aus.schreck = true;

@@ -1,9 +1,13 @@
 // Zusammen spielen: die gemeinsame Welt. Der Gastgeber hat recht:
-// er rechnet Oma und Opa und führt Aufgaben und die Liste der zerbrochenen Sachen.
+// er rechnet Oma, Opa, Maus, Hund und Staubsauger und führt Aufgaben und die Liste der zerbrochenen Sachen.
 const MITTE = 0.18;            // von den Pfoten bis zur Körpermitte
+// Ist keine Katze da, schauen die Tiere ins Leere
+const WEIT_WEG = { x: 0, y: -99, z: 0 };
+const NIEMAND = { pos: WEIT_WEG, fuesse: WEIT_WEG, yaw: 0, versteckt: true };
 
 export class Welt {
-  // c = { zusammen, bewohner, bau, scherben, aufgaben, katze, raum, ton, meldung, getroffen }
+  // c = { zusammen, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton,
+  //       meldung, getroffen, gefangen, mausRaus, hundBellt }
   constructor(c) {
     Object.assign(this, { c, kaputt: new Set(), rolle: null, stand: '' });
     const vorher = c.aufgaben.geaendert;
@@ -15,6 +19,7 @@ export class Welt {
 
   beginne(rolle) { this.rolle = rolle; }
   ende() {
+    if (this.rolle) this.tiereZurueck();
     this.rolle = null; this.c.aufgaben.allein();
     for (const b of this.c.bewohner) { b.wen = 0; b.sagtGehoert = 0; }
   }
@@ -49,7 +54,7 @@ export class Welt {
     const k = nr && this.c.zusammen.andere.get(nr);
     if (!k) return this.c.katze;
     const s = k.stand, p = k.pos;
-    return { pos: p, fuesse: { x: p.x, y: p.y - MITTE, z: p.z }, versteckt: s.v || !s.s || s.o !== 'erde', gesundheit: { verwundbar: s.vw } };
+    return { pos: p, fuesse: { x: p.x, y: p.y - MITTE, z: p.z }, yaw: k.yaw, versteckt: s.v || !s.s || s.o !== 'erde', gesundheit: { verwundbar: s.vw } };
   }
   // Ein Physik-Schritt für Oma und Opa (nur beim Gastgeber)
   bewohnerSchritt(dt) {
@@ -76,6 +81,96 @@ export class Welt {
     });
   }
 
+  // ---------- Maus, Hund und Staubsauger ----------
+  // Welche Katzen sind gerade zu Hause auf der Erde? Nummer → so wie die Tiere sie sehen
+  katzen() {
+    const { raum, katze, zusammen } = this.c, da = new Map();
+    if (raum.frei && raum.ort === 'erde') da.set(0, katze);
+    for (const [nr, k] of zusammen.andere) if (k.stand.s && k.stand.o === 'erde') da.set(Number(nr), this.ziel(nr));
+    return da;
+  }
+  // Einmal pro Bild. Der Gastgeber rechnet die Tiere, Mitspieler zeigen sie nur.
+  tiereSchritt(dt) {
+    const { maeuse, hunde, sauger, raum, katze, zusammen } = this.c;
+    if (this.gast) {
+      if (raum.ort !== 'erde') return;
+      for (const s of sauger) s.folge(dt);
+      // die Maus in meinem eigenen Maul soll nicht hinterherhinken
+      for (const m of maeuse) if (m.zustand === 'gefangen' && m.wen === zusammen.nr) m.insMaul(katze);
+      return;
+    }
+    if (!this.wirt) return;
+    const katzen = this.katzen();
+    const naechste = p => [...katzen.keys()].sort((a, b) => p.distanceTo(katzen.get(a).pos) - p.distanceTo(katzen.get(b).pos));
+    for (const m of maeuse) {
+      m.stumm = raum.ort !== 'erde';
+      if (m.zustand === 'gefangen' && !katzen.has(m.wen)) m.warte = 0;      // der Fänger ist weg
+      const wer = m.zustand === 'gefangen' ? m.wen : naechste(m.pos)[0];
+      const e = m.schritt(dt, katzen.get(wer) ?? NIEMAND);
+      if (e === 'gefangen') { m.wen = wer; this.fuerKatze(wer, { e }); }
+      else if (e === 'entwischt') this.fuerKatze(wer, { e });
+      else if (e === 'raus') this.c.mausRaus(m);
+    }
+    for (const h of hunde) {
+      // Wen er jagt, den jagt er weiter. Sonst: die nächste Katze, die er sieht
+      const nah = naechste(h.pos);
+      h.wen = h.zustand === 'jagd' && katzen.has(h.wen) ? h.wen : nah.find(n => h.siehtKatze(katzen.get(n))) ?? nah[0];
+      if (h.schritt(dt, katzen.get(h.wen) ?? NIEMAND) !== 'wuff') continue;
+      this.aergern(h.pos, 12, true, h.wen); this.c.aufgaben.melde('hund');
+      if (raum.ort === 'erde') this.c.hundBellt(h);
+    }
+    for (const s of sauger) s.fahre(dt);
+  }
+  // Die Pfote: eine Maus erwischt? Als Mitspieler fragt man erst den Gastgeber.
+  fange() {
+    const i = this.c.maeuse.findIndex(m => m.erreicht(this.c.katze));
+    if (i < 0) return false;
+    if (this.gast) this.sende({ e: 'fang', m: i }); else this.packe(this.c.maeuse[i], 0);
+    return true;
+  }
+  packe(m, wer) { m.packe(); m.wen = wer; this.fuerKatze(wer, { e: 'gefangen' }); }
+  // Etwas, das nur eine Katze angeht: selbst erleben oder ihr schicken
+  fuerKatze(nr, m) { if (nr === 0) this.erlebe(m); else this.sende(m, nr); }
+  erlebe(m) {
+    if (m.e === 'gefangen') this.c.gefangen();
+    else this.c.meldung('🐭 Die Maus ist entwischt!');
+  }
+  // Das gemeinsame Spiel ist vorbei: Tiere, die nur gezeigt wurden, fangen sauber neu an
+  tiereZurueck() {
+    for (const m of this.c.maeuse) if (this.gast || (m.zustand === 'gefangen' && m.wen)) m.insLoch();
+    if (this.gast) for (const h of this.c.hunde) h.zurRunde();
+  }
+
+  // Was der Gastgeber 20-mal in der Sekunde über alle Figuren erzählt
+  figuren() {
+    const { maeuse, hunde, sauger } = this.c, ort = p => [p.x, p.y, p.z];
+    return {
+      omas: this.omas(),
+      maeuse: maeuse.map(m => ({ p: ort(m.pos), y: m.yaw, z: m.zustand, t: m.tempo, wen: m.wen, s: m.schutz > 0, pieps: m.pieps })),
+      hunde: hunde.map(h => ({ p: ort(h.pos), y: h.yaw, z: h.zustand, t: h.tempo, w: h.gebellt })),
+      sauger: sauger.map(s => ({ p: ort(s.pos), r: s.richtung })),
+    };
+  }
+  figurenHoeren(f) {
+    if (!f) return;
+    const da = this.c.raum.ort === 'erde';
+    this.omasHoeren(f.omas);
+    f.maeuse.forEach((o, i) => {
+      const m = this.c.maeuse[i]; if (!m) return;
+      if (da && m.zustand === 'loch' && o.z === 'raus') this.c.mausRaus(m);
+      if (da && m.gehoert !== undefined && o.pieps !== m.gehoert) { m.piepWarte = 0; m.piep(); }
+      m.gehoert = o.pieps;
+      m.pos.set(...o.p); Object.assign(m, { yaw: o.y, zustand: o.z, tempo: o.t, wen: o.wen, schutz: o.s ? 1 : 0 });
+    });
+    f.hunde.forEach((o, i) => {
+      const h = this.c.hunde[i]; if (!h) return;
+      h.pos.set(...o.p); Object.assign(h, { yaw: o.y, zustand: o.z, tempo: o.t });
+      if (da && h.gehoert !== undefined && o.w !== h.gehoert) this.c.hundBellt(h);
+      h.gehoert = o.w;
+    });
+    f.sauger.forEach((o, i) => this.c.sauger[i]?.hoere(o));
+  }
+
   // ---------- Anstupsen ----------
   stups() {
     const { katze, zusammen, raum } = this.c, p = katze.pos, fx = Math.sin(katze.yaw), fz = Math.cos(katze.yaw);
@@ -100,6 +195,7 @@ export class Welt {
       else if (m.e === 'aufgabe' && ['melde', 'einmal'].includes(m.art)) aufgaben[m.art](...m.w);
       else if (m.e === 'aerger') this.aergern(m.wo, m.plus, m.laut, nr);
       else if (m.e === 'ruhig') this.ruhig(nr);
+      else if (m.e === 'fang') { const maus = this.c.maeuse[m.m]; if (maus?.fangbar) this.packe(maus, nr); }
       else if (m.e === 'stups') { if (m.an === 0) this.angestupst(m); else this.sende(m, m.an); }
       return;
     }
@@ -113,5 +209,6 @@ export class Welt {
     else if (m.e === 'scherbe') this.zerstoere(m.id, true);
     else if (m.e === 'treffer') { if (this.c.raum.frei && this.c.raum.ort === 'erde') this.c.getroffen(this.c.bewohner[m.b]); }
     else if (m.e === 'stups') this.angestupst(m);
+    else if (m.e === 'gefangen' || m.e === 'entwischt') this.erlebe(m);
   }
 }

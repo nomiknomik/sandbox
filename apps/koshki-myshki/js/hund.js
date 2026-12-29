@@ -3,7 +3,6 @@
 // Er tut der Katze nichts – aber er ist laut. Auf Schränke springen kann er nicht.
 import * as THREE from '../vendor/three.js';
 import { GLTFLoader } from '../vendor/three.js';
-import * as ton from './ton.js';
 import { hundeFell } from './fell.js';
 import { Laeufer, siehtKatze } from './laeufer.js';
 
@@ -46,13 +45,15 @@ export class Hund extends Laeufer {
     return Math.abs(katze.fuesse.y - this.y) <= 1.6 && siehtKatze(this, { x: this.pos.x, y: this.pos.y + 0.35, z: this.pos.z }, katze, 7);
   }
 
+  zurRunde() { this.zustand = 'runde'; this.warte = 1; this.weg = null; }
+
   // Gibt 'wuff' zurück, wenn er gerade bellt (dann ärgern sich die Menschen)
   schritt(dt, katze) {
     let ergebnis = null, tempo = 0;
     this.bellWarte -= dt;
     const k = katze.fuesse, dxz = this.abstand(k);
     const sieht = this.siehtKatze(katze);
-    const bellen = () => { if (this.bellWarte <= 0) { this.bellWarte = 1.4; ton.wuff(); ergebnis = 'wuff'; this.gebellt++; this.bellAnim = 0.6; } };
+    const bellen = () => { if (this.bellWarte <= 0) { this.bellWarte = 1.4; ergebnis = 'wuff'; this.gebellt++; this.bellAnim = 0.6; } };
 
     if (this.zustand === 'runde') {
       if (sieht) { this.zustand = 'jagd'; this.jagdZeit = 0; this.weg = null; bellen(); }

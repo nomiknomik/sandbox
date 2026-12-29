@@ -43,7 +43,7 @@ export class Zusammen {
     for (const nr of this.leitung.gaeste()) {
       const alle = { 0: ich };
       for (const [n, k] of this.andere) if (n !== nr && jetzt - k.gehoert < STILL) alle[n] = k.stand;
-      this.leitung.sende(nr, { du: nr, alle, omas: this.welt.omas() });
+      this.leitung.sende(nr, { du: nr, alle, figuren: this.welt.figuren() });
     }
   }
 
@@ -134,7 +134,7 @@ export class Zusammen {
       <div id="zStatus"></div>
       <button id="zLos">▶ Spielen</button>
       <button class="leise" id="zZurueck">← Zurück</button>
-      <div class="klein">Gemeinsam: Vasen, Aufgaben, Oma und Opa, die Rakete.</div></div>`;
+      <div class="klein">Gemeinsam: Vasen, Aufgaben, Oma und Opa, Maus, Hund, Staubsauger, die Rakete.</div></div>`;
     // damit Tippen nicht die Katze steuert
     f.addEventListener('keydown', e => e.stopPropagation());
     try { $('zPasswort').value = localStorage.getItem(SPEICHER) || ''; } catch {}
@@ -176,7 +176,7 @@ export class Zusammen {
           onNachricht: m => {
             if (m.e) return this.welt.hoere(0, m);
             if (!m.alle) return;
-            this.nr = m.du; this.welt.omasHoeren(m.omas);
+            this.nr = m.du; this.welt.figurenHoeren(m.figuren);
             for (const [nr, s] of Object.entries(m.alle)) { const neu = !this.andere.has(nr); this.hoere(nr, s); if (neu) this.anzeigen(); }
             for (const nr of [...this.andere.keys()]) if (!(nr in m.alle)) this.weg(nr);
           },

@@ -47,7 +47,8 @@ export class Maus extends Laeufer {
     this.loch = { x: def.x, z: def.z };
     this.tuer = { x: def.x + this.richtung.x * 0.45, z: def.z + this.richtung.z * 0.45 };   // vor dem Loch
     this.yaw = r; this.zustand = 'loch'; this.warte = 4;
-    this.phase = 0; this.piepWarte = 0; this.schutz = 0;
+    this.phase = 0; this.piepWarte = 0; this.schutz = 0; this.pieps = 0;
+    this.wen = 0;                      // zusammen gespielt: in wessen Maul?
     this.m = baueMaus(def.farben); if (def.umbau) def.umbau(this.m);
     scene.add(this.m.wurzel);
     // Mauseloch an der Wand: dunkler Bogen
@@ -109,10 +110,8 @@ export class Maus extends Laeufer {
       }
     } else if (this.zustand === 'gefangen') {
       this.warte -= dt;
-      // zappelt im Maul der Katze
-      const p = katze.pos, fx = Math.sin(katze.yaw), fz = Math.cos(katze.yaw);
-      this.pos.set(p.x + fx * 0.3, p.y + 0.02, p.z + fz * 0.3);
-      this.yaw = katze.yaw + Math.PI / 2 + Math.sin(this.warte * 30) * 0.4;
+      this.insMaul(katze);
+      const fx = Math.sin(katze.yaw), fz = Math.cos(katze.yaw);
       if (this.warte <= 0) {
         // entwischt! Fällt vor der Katze auf den Boden und rennt heim
         const b = katze.fuesse;
@@ -143,17 +142,29 @@ export class Maus extends Laeufer {
     return ergebnis;
   }
 
-  piep() { if (this.piepWarte <= 0) { ton.piep(); this.piepWarte = 1.2; } }
+  piep() { if (this.piepWarte <= 0) { if (!this.stumm) ton.piep(); this.pieps++; this.piepWarte = 1.2; } }
+  // zappelt im Maul der Katze
+  insMaul(katze) {
+    const p = katze.pos, fx = Math.sin(katze.yaw), fz = Math.cos(katze.yaw);
+    this.pos.set(p.x + fx * 0.3, p.y + 0.02, p.z + fz * 0.3);
+    this.yaw = katze.yaw + Math.PI / 2 + Math.sin(this.warte * 30) * 0.4;
+  }
+  packe() { this.zustand = 'gefangen'; this.warte = 2.5; this.piep(); }
+  // zurück ins Mauseloch, als wäre nichts gewesen
+  insLoch() { this.zustand = 'loch'; this.warte = 4; this.weg = null; this.wen = 0; this.pos.set(this.loch.x, this.y, this.loch.z); }
 
   // Die Pfote der Katze: erwischt? (vor der Katze, nicht zu weit)
   fangen(katze) {
+    if (!this.erreicht(katze)) return false;
+    this.packe();
+    return true;
+  }
+  erreicht(katze) {
     if (!this.fangbar) return false;
     const k = katze.fuesse, fx = Math.sin(katze.yaw), fz = Math.cos(katze.yaw);
     const px = k.x + fx * 0.18, pz = k.z + fz * 0.18;
     if (Math.abs(k.y - this.y) > 0.4) return false;
-    if (Math.hypot(px - this.pos.x, pz - this.pos.z) > 0.6 && Math.hypot(k.x - this.pos.x, k.z - this.pos.z) > 0.45) return false;
-    this.zustand = 'gefangen'; this.warte = 2.5; this.piep();
-    return true;
+    return Math.hypot(px - this.pos.x, pz - this.pos.z) <= 0.6 || Math.hypot(k.x - this.pos.x, k.z - this.pos.z) <= 0.45;
   }
 
   zeichne(dt, zeit) {

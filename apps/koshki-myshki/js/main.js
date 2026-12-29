@@ -124,7 +124,7 @@ const bewohner = (haus.bewohner || []).map(d => new Babulya(scene, world, R, net
 for (const b of bewohner) b.m.kamera = kamera;
 // Wer lebt da, wo die Katze gerade ist? (zu Hause oder auf einem Planeten)
 let leben = null;
-// (zusammen gespielt rechnet der Gastgeber Oma und Opa: js/welt.js)
+// (zusammen gespielt rechnet der Gastgeber die Figuren zu Hause: js/welt.js)
 let welt = null;
 const aergern = (wo, plus, laut) => welt?.rolle && leben.bewohner === bewohner ? welt.aergern(wo, plus, laut) : leben.bewohner.forEach(b => b.aergern(wo, plus, laut));
 const beruhigen = () => welt?.rolle && leben.bewohner === bewohner ? welt.ruhig() : leben.bewohner.forEach(b => b.reset());
@@ -223,10 +223,9 @@ function pfote() {
   // Am Glücksrad? Drehen!
   const rad = raeder.find(r => r.nah(katze.fuesse));
   if (rad) { if (rad.drehen()) { ton.plopp(1); meldung('🎡 Das Glücksrad dreht sich …'); aufgaben.melde('gluecksrad'); } return; }
-  // Maus erwischt?
-  for (const m of leben.maeuse) if (m.fangen(katze)) { mausGefangen();
-    return;
-  }
+  // Maus erwischt? (zusammen entscheidet der Gastgeber, wer sie hat)
+  if (geteilt()) { if (welt.fange()) return; }
+  else for (const m of leben.maeuse) if (m.fangen(katze)) { mausGefangen(); return; }
   // Am Aquarium? Oben drauf = schubsen, davor = angeln!
   if (aquarium.pfote()) return;
   let bester = null, bestD = 0.55;
@@ -259,6 +258,13 @@ function pfote() {
   }
 }
 
+// Zusammen spielen und zu Hause? Dann gehören Maus, Hund und Staubsauger allen
+const geteilt = () => !!welt.rolle && leben.bewohner === bewohner;
+function mausRaus(m) { if (!raum.planet && omasHaus.raumAn(katze.fuesse).etage === omasHaus.etagen[m.e]) meldung('🐭 Piep! Die Maus ist aus ihrem Loch gekommen!'); }
+function hundBellt(h) {
+  ton.wuff();
+  if (!h.gemeldet) { h.gemeldet = true; meldung(raum.planet ? '👽🐶 WUBB-WUBB! Ein Alienhund! Er will spielen – und weckt die Aliens!' : '🐶 WUFF! Der Hund bellt – davon werden Oma und Opa wach!'); }
+}
 function mausGefangen() {
   ton.juhu(); aufgaben.melde('maus');
   if (raum.planet) aufgaben.melde('alienmaus');
@@ -493,7 +499,7 @@ function unterwasserBild() {
 // ---------- Zusammen spielen: die Katzen der anderen Geräte ----------
 const zusammen = new Zusammen({ scene, katze, raum, garderobe, ton, meldung });
 raum.c.andereNah = nah => zusammen.nahDran(nah); raum.c.anBord = () => zusammen.anBord();
-welt = zusammen.welt = new Welt({ zusammen, bewohner, bau, scherben, aufgaben, katze, raum, ton, meldung, getroffen });
+welt = zusammen.welt = new Welt({ zusammen, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton, meldung, getroffen, gefangen: mausGefangen, mausRaus, hundBellt });
 
 // ---------- Игровой цикл ----------
 let laeuft = false, uhr = performance.now() / 1000, rest = 0, zeit = 0;
@@ -507,7 +513,7 @@ function frame() {
   if (laeuft) zusammen.rakete(dt);
   if (laeuft && raum.imFlug) {                       // im Weltall: eigene Szene
     raum.flugSchritt(dt, { ...ein, x: ein.x || ein.dreh, z: ein.z || ein.neig }, zeit);      // im All lenkt auch WASD
-    if (welt.wirt) { welt.bewohnerSchritt(dt); world.step(); }       // zu Hause geht es weiter
+    if (welt.wirt) { welt.bewohnerSchritt(dt); welt.tiereSchritt(dt); world.step(); }       // zu Hause geht es weiter
     if (raum.imFlug) { nachbild.mEnde.uniforms.uHell.value = 1; nachbild.male(raum.weltall.szene, raum.weltall.kamera); fps(dt); return; }
   }
   if (laeuft) {
@@ -527,9 +533,10 @@ function frame() {
     if (ein.pfote) pfote();
     if (ein.tragen) maul.umschalten();
     if (ein.liste) liste.umschalten();
-    for (const h of leben.hunde) if (h.schritt(dt, katze) === 'wuff') {
+    if (welt.rolle) welt.tiereSchritt(dt);
+    if (!geteilt()) for (const h of leben.hunde) if (h.schritt(dt, katze) === 'wuff') {
       aergern(h.pos, 12, true); aufgaben.melde('hund'); if (raum.planet) aufgaben.melde('alienhund');
-      if (!h.gemeldet) { h.gemeldet = true; meldung(raum.planet ? '👽🐶 WUBB-WUBB! Ein Alienhund! Er will spielen – und weckt die Aliens!' : '🐶 WUFF! Der Hund bellt – davon werden Oma und Opa wach!'); }
+      hundBellt(h);
     }
     for (const b of bewohner) if (b.opa && !welt.gast) { if (b.zustand === 'puste' && !b.pusteGemeldet) aufgaben.melde('opa'); b.pusteGemeldet = b.zustand === 'puste'; }
     for (const kd of kinder) {
@@ -550,7 +557,8 @@ function frame() {
     raum.schritt(dt, zeit);
     if (raum.planet && ein.miau) alienStreicheln();
     if (!raum.planet) for (const s of sauger) {
-      const e = s.schritt(dt, katze, scherben.liste, scene);
+      // zusammen fährt ihn der Gastgeber (welt.tiereSchritt), hier zählt nur die eigene Katze
+      const e = welt.rolle ? s.beruehre(dt, katze, scherben.liste, scene) : s.schritt(dt, katze, scherben.liste, scene);
       if (e.schreck) {
         katze.vy = 6.5; katze.schub = { x: e.weg.x * 3, z: e.weg.z * 3 }; ton.miau();
         meldung('😱 Huch! Der Staubsauger! Spring oben drauf und fahr mit!');
@@ -569,11 +577,11 @@ function frame() {
     // beim Angeln sitzt die Katze still
     if (aquarium.angelt) { ein.x = 0; ein.z = 0; ein.springen = false; }
     if (!raum.planet) aquarium.schritt(dt, zeit);
-    for (const m of leben.maeuse) {
+    if (!geteilt()) for (const m of leben.maeuse) {
       const e = m.schritt(dt, katze);
       if (e === 'entwischt') meldung('🐭 Die Maus ist entwischt!');
       if (e === 'gefangen') mausGefangen();
-      if (e === 'raus' && !raum.planet && omasHaus.raumAn(katze.fuesse).etage === omasHaus.etagen[m.e]) meldung('🐭 Piep! Die Maus ist aus ihrem Loch gekommen!');
+      if (e === 'raus') mausRaus(m);
     }
     rest += dt;
     let n = 0, springen = ein.springen;

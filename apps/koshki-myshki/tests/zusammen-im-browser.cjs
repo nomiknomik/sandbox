@@ -1,0 +1,58 @@
+// Zusammen spielen mit drei Browsern gegen den Verbindungs-Dienst auf dem eigenen Rechner:
+//   node apps/koshki-myshki/tests/zusammen-im-browser.cjs       (lädt wrangler über npx)
+const { spawn } = require('node:child_process');
+const assert = require('node:assert/strict');
+const { starte } = require('./im-browser.cjs');
+
+(async () => {
+  const turn = require('node:http').createServer((q, a) => { a.writeHead(201, { 'Content-Type': 'application/json' }); a.end('{"iceServers":[]}'); }).listen(8798);
+  const dienst = spawn('npx', ['--yes', 'wrangler@4', 'dev', '--port', '8799', '--var', 'PASSWORT:geheim',
+    '--var', 'TURN_KEY_ID:a', '--var', 'TURN_KEY_API_TOKEN:b', '--var', 'TURN_API:http://127.0.0.1:8798'],
+    { cwd: `${__dirname}/../../../server/verbinden`, stdio: 'ignore', detached: true });
+  const geraete = [];
+  try {
+    for (let i = 0; ; i++) { try { await fetch('http://127.0.0.1:8799'); break; } catch { assert(i < 180, 'Dienst startet nicht'); await new Promise(r => setTimeout(r, 1000)); } }
+    for (let i = 0; i < 3; i++) geraete.push(await starte({ speicher: { 'km-dienst': 'http://127.0.0.1:8799', 'km-familie': 'geheim' } }));
+    const [wirt, a, b] = geraete, in_ = (g, f, x) => g.seite.evaluate(f, x);
+    await in_(wirt, () => __km.zusammen.los(true));
+    const code = await in_(wirt, () => __km.zusammen.leitung.code);
+    for (const g of [a, b]) await in_(g, c => { document.getElementById('zZahl').value = c; return __km.zusammen.los(false); }, code);
+    const lauf = async sek => { for (let t = 0; t < sek; t += 0.1) { for (const g of geraete) await g.lauf(0.1); await wirt.seite.waitForTimeout(60); } };
+    await lauf(1);
+
+    const tiere = g => in_(g, () => ({ m: [__km.maeuse[0].zustand, ...__km.maeuse[0].pos.toArray()], h: __km.hunde[0].pos.toArray(), s: __km.sauger[0].pos.toArray() }));
+    const gleich = async was => {
+      const [w, ...andere] = await Promise.all(geraete.map(tiere));
+      for (const o of andere) for (const k of ['m', 'h', 's']) w[k].forEach((v, i) => typeof v === 'number' ? assert(Math.abs(v - o[k][i]) < 0.6, `${was}: ${k} ${w[k]} ≠ ${o[k]}`) : assert.equal(o[k][i], v, `${was}: ${k}`));
+    };
+    await lauf(3); await gleich('nach 3 Sekunden'); console.log('✓ alle sehen Maus, Hund und Staubsauger an derselben Stelle');
+
+    // Mitspieler A fängt die Maus
+    await in_(wirt, () => { const m = __km.maeuse[0]; Object.assign(m, { zustand: 'raus', warte: 99, weg: null, schutz: 0, schreck: 9 }); m.pos.set(m.tuer.x, m.y, m.tuer.z); });
+    const stelle = await in_(wirt, () => ({ x: __km.maeuse[0].pos.x, y: __km.maeuse[0].y + 0.05, z: __km.maeuse[0].pos.z }));
+    await in_(a, p => __km.katze.teleport(p), stelle);
+    await lauf(1);
+    assert.equal(await in_(wirt, () => __km.maeuse[0].zustand), 'gefangen', 'Maus nicht gefangen');
+    assert.equal(await in_(wirt, () => __km.maeuse[0].wen), 1);
+    for (const g of geraete) assert.equal(await in_(g, () => __km.aufgaben.stand.maus), 1, 'Aufgabe Maus');
+    await gleich('beim Fangen'); console.log('✓ A fängt die Maus für alle, die Aufgabe zählt einmal');
+    await a.bild('zusammen-maus');
+
+    // Der Hund sieht die Katze von B
+    const hund = await in_(wirt, () => __km.hunde[0].pos.toArray());
+    const vorher = await in_(wirt, () => __km.aufgaben.stand.hund || 0);
+    await in_(b, p => __km.katze.teleport({ x: p[0] + 0.8, y: p[1] + 0.1, z: p[2] }), hund);
+    await lauf(2);
+    const bellen = await in_(wirt, () => __km.aufgaben.stand.hund || 0);
+    assert(bellen > vorher, 'Hund bellt nicht');
+    for (const g of [a, b]) assert.equal(await in_(g, () => __km.aufgaben.stand.hund), bellen);
+    await gleich('beim Bellen'); console.log(`✓ der Hund jagt B, ${bellen}-mal Bellen zählt für alle gleich`);
+    await b.bild('zusammen-hund');
+
+    for (const g of geraete) assert.deepEqual(g.fehler, []);
+  } finally {
+    for (const g of geraete) await g.ende();
+    try { process.kill(-dienst.pid); } catch {}
+    turn.close();
+  }
+})().catch(e => { console.error(e.message); process.exitCode = 1; });

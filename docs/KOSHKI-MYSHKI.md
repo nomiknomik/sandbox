@@ -160,6 +160,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 - ✅ v0.16: Katzen sehen und hören sich (`js/zusammen.js`, Verbindung `js/netz.js`). Oma, Sachen, Aufgaben noch je Gerät.
 - ✅ v0.17: gemeinsame Rakete (`js/mitfliegen.js`): Knopf gilt für alle, wer drinsitzt fliegt mit, wer startet lenkt. Neues Fenster „Zusammen spielen“.
 - ✅ v0.18: gemeinsame Welt (`js/welt.js`: Vasen, Aufgaben, Oma/Opa, Anstupsen), Kamera folgt, ⚙️ Einstellungen (`js/einstellungen.js`), Pfeile laufen und WASD schauen (`js/steuerregeln.js`). Spezifikation: Issue 15.
+- ✅ v0.19: Maus, Hund und Staubsauger sind für alle dieselben (Gastgeber rechnet, `js/welt.js`; Test `tests/welt.test.js`). Wer die Maus fängt, hat sie im Maul.
 - Verbindungs-Dienst: `server/verbinden/` (Test `node test.mjs`, einrichten `bash server/verbinden/einrichten.sh`).
 
 ## Steuerung
