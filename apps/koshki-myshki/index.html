@@ -170,7 +170,6 @@
     <button id="start" disabled>Lädt …</button>
     <div id="laden">Lade …</div>
     <div class="reihe"><button id="bZusammen">👥 Zusammen spielen</button></div>
-    <div id="zusammen"></div>
     <div class="reihe">
       <button data-q="schoen">✨ Schön</button><button data-q="mittel">Mittel</button><button data-q="schnell">⚡ Schnell</button>
     </div>
@@ -181,12 +180,14 @@
     <div class="reihe"><a href="plan.html">🗺 Hausplan</a></div>
   </div>
 
+  <div id="zusammen"></div>
+
   <a id="portal" href="../../">🕹 Alle Spiele</a>
   <div id="version"></div>
 
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '0.16.0';
+const APP_VERSION = '0.17.0';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;

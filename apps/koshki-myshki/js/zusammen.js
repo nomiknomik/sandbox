@@ -6,6 +6,8 @@ import { baueFellkatze } from './fell.js';
 import { kleide } from './garderobe.js';
 import { eroeffnen, beitreten } from './netz.js';
 import { dreheZu } from './laeufer.js';
+import { katzenAnzug } from './anzug.js';
+import { meineRakete, raketeSchritt } from './mitfliegen.js';
 
 const SPEICHER = 'km-familie';          // Familien-Passwort, bleibt nur auf diesem Gerät
 const STILL = 3000;                     // so lange nichts gehört → Katze verstecken
@@ -25,7 +27,7 @@ export class Zusammen {
   meine() {
     const k = this.katze, p = k.body.translation(), r = v => Math.round(v * 1000) / 1000;
     return { p: [r(p.x), r(p.y), r(p.z)], y: r(k.yaw), t: r(k.tempo), b: k.amBoden, w: k.wasser ? (k.unterWasser ? 2 : 1) : 0,
-      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen() };
+      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum) };
   }
   senden() {
     if (!this.leitung) return;
@@ -34,7 +36,7 @@ export class Zusammen {
     for (const nr of this.leitung.gaeste()) {
       const alle = { 0: ich };
       for (const [n, k] of this.andere) if (n !== nr && jetzt - k.gehoert < STILL) alle[n] = k.stand;
-      this.leitung.sende(nr, { alle });
+      this.leitung.sende(nr, { du: nr, alle });
     }
   }
 
@@ -46,6 +48,7 @@ export class Zusammen {
       // eine „Puppe“: sieht aus und bewegt die Beine wie die eigene Katze, hat aber keine Physik
       const pos = { x: s.p[0], y: s.p[1], z: s.p[2] };
       k = { modell, pos, body: { translation: () => pos }, yaw: s.y, phase: 0, vy: 0, pfoteZeit: 0, miauZeit: 0, miaus: s.m, gesundheit: { verwundbar: true } };
+      k.anzug = katzenAnzug(modell);
       this.andere.set(nr, k);
     }
     if (s.m > k.miaus) { k.miauZeit = 0.6; if (s.o === this.raum.ort && this.abstand(k) < 9) this.ton.miau(); }
@@ -53,8 +56,21 @@ export class Zusammen {
     if (s.f && !k.stand?.f) k.pfoteZeit = 0.35;
     const aussehen = JSON.stringify(s.a);
     if (aussehen !== k.aussehen) { k.aussehen = aussehen; k.sache = kleide(k.modell, s.a, k.sache); }
+    const anzug = s.s && s.o !== 'erde';
+    if (anzug !== k.anzugAn) { k.anzugAn = anzug; k.anzug.setze(anzug); if (k.sache) k.sache.visible = !anzug; }
     k.stand = s; k.gehoert = performance.now();
   }
+
+  // ---------- Die gemeinsame Rakete ----------
+  rakete(dt) {
+    if (!this.andere.size) { this.raum.mit = null; return; }
+    const jetzt = performance.now(), andere = new Map();
+    for (const [n, k] of this.andere) andere.set(String(n), { stand: k.stand, da: jetzt - k.gehoert < STILL });
+    raketeSchritt(this.raum, andere, dt, this.gastgeber, this.nr);
+  }
+  // Sitzt oder steht jemand bei der Rakete? (dann darf sie nicht in den Boden)
+  nahDran(nah) { return [...this.andere.values()].some(k => k.stand.o === 'erde' && (k.stand.r.z !== 'frei' || nah(k.pos))); }
+  anBord() { return [...this.andere.values()].filter(k => k.stand.r.z !== 'frei' && k.stand.r.z !== 'raus' && (k.stand.o === this.raum.ort || this.raum.mit !== null)).length; }
   abstand(k) { const p = this.katze.body.translation(); return Math.hypot(p.x - k.pos.x, p.y - k.pos.y, p.z - k.pos.z); }
   weg(nr) {
     const k = this.andere.get(nr); if (!k) return;
@@ -75,38 +91,71 @@ export class Zusammen {
     }
   }
 
-  // ---------- Fenster auf dem Startbildschirm ----------
+  // ---------- Fenster „Zusammen spielen“ (eine Karte, Schritt für Schritt) ----------
   baueFenster() {
     const $ = id => document.getElementById(id);
     const stil = document.createElement('style');
-    stil.textContent = `#zusammen{display:none;flex-direction:column;align-items:center;gap:10px}
+    stil.textContent = `#zusammen{position:fixed;inset:0;z-index:11;display:none;overflow-y:auto;touch-action:pan-y;background:#3a1e0acc;padding:12px}
       #zusammen.zeig{display:flex}
-      #zusammen input{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:0;text-align:center;width:min(280px,80vw);-webkit-user-select:text;user-select:text}
-      #zCode{font-size:44px;font-weight:800;letter-spacing:8px}
+      #zusammen .karte{margin:auto;width:min(420px,100%);background:#fff8ef;color:#4a2a12;border-radius:22px;padding:16px 18px;text-align:center;box-shadow:0 12px 40px #0006;display:flex;flex-direction:column;gap:10px}
+      #zusammen h2{margin:0;font-size:22px}
+      #zusammen section{display:none;flex-direction:column;gap:10px} #zusammen section.zeig{display:flex}
+      #zusammen button{font:inherit;font-size:19px;font-weight:700;padding:13px;border:0;border-radius:14px;background:#C2581B;color:#fff;cursor:pointer}
+      #zusammen button small{display:block;font-size:13px;font-weight:400;opacity:.9}
+      #zusammen button:disabled{opacity:.5}
+      #zusammen button.leise{background:none;color:#8a5a36;font-size:15px;font-weight:400;padding:6px}
+      #zusammen input{font:inherit;font-size:20px;padding:11px;border-radius:12px;border:2px solid #d9b896;background:#fff;color:#4a2a12;text-align:center;width:100%;-webkit-user-select:text;user-select:text}
+      #zCode{font-size:54px;font-weight:800;letter-spacing:10px;line-height:1.1;color:#C2581B}
+      #zStatus{font-size:15px;font-weight:700;min-height:1.3em;color:#a3341a}
+      #zusammen .klein{font-size:12px;opacity:.7}
       #zInfo{position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));left:8px;font-size:13px;background:#0004;padding:4px 10px;border-radius:12px;display:none}`;
     document.head.append(stil);
     const f = $('zusammen');
-    f.innerHTML = `<input id="zPasswort" type="password" placeholder="Familien-Passwort" autocomplete="current-password">
-      <div class="reihe"><button id="zNeu">🏠 Spiel eröffnen</button></div>
-      <input id="zZahl" inputmode="numeric" maxlength="4" placeholder="Code (4 Zahlen)">
-      <div class="reihe"><button id="zDazu">🐾 Beitreten</button></div>
-      <div id="zCode"></div><div id="zStatus"></div>
-      <small>Oma, Vasen und Sachen erlebt vorerst noch jedes Gerät für sich.</small>`;
+    f.innerHTML = `<div class="karte"><h2>👥 Zusammen spielen</h2>
+      <section id="zsPasswort"><div>Gib einmal das Familien-Passwort ein.</div>
+        <input id="zPasswort" type="password" placeholder="Familien-Passwort" autocomplete="current-password">
+        <button id="zWeiter">Weiter</button></section>
+      <section id="zsWahl">
+        <button id="zNeu">🏠 Neues Spiel<small>Du bekommst 4 Zahlen für die anderen.</small></button>
+        <button id="zDazuWahl">🐾 Mitmachen<small>Jemand hat dir 4 Zahlen gesagt.</small></button>
+        <button class="leise" id="zAendern">Passwort ändern</button></section>
+      <section id="zsGast"><div>Welche 4 Zahlen stehen beim anderen Gerät?</div>
+        <input id="zZahl" inputmode="numeric" maxlength="4" placeholder="0000">
+        <button id="zDazu">Verbinden</button></section>
+      <section id="zsHost"><div>Diese Zahlen sagst du den anderen:</div><div id="zCode"></div></section>
+      <section id="zsDa"><div>✅ Verbunden!</div></section>
+      <div id="zStatus"></div>
+      <button id="zLos">▶ Spielen</button>
+      <button class="leise" id="zZurueck">← Zurück</button>
+      <div class="klein">Oma, Vasen und Sachen erlebt vorerst jedes Gerät für sich.</div></div>`;
     // damit Tippen nicht die Katze steuert
     f.addEventListener('keydown', e => e.stopPropagation());
-    let alt = ''; try { alt = localStorage.getItem(SPEICHER) || ''; } catch {}
-    $('zPasswort').value = alt;
+    try { $('zPasswort').value = localStorage.getItem(SPEICHER) || ''; } catch {}
     const info = document.createElement('div'); info.id = 'zInfo'; info.className = 'hud'; document.body.append(info);
-    $('bZusammen').onclick = () => f.classList.toggle('zeig');
+    $('bZusammen').onclick = () => {
+      f.classList.add('zeig');
+      this.seite(this.leitung ? (this.gastgeber ? 'zsHost' : 'zsDa') : $('zPasswort').value ? 'zsWahl' : 'zsPasswort');
+    };
+    $('zWeiter').onclick = () => { if ($('zPasswort').value.trim()) this.seite('zsWahl'); };
+    $('zAendern').onclick = () => this.seite('zsPasswort');
+    $('zDazuWahl').onclick = () => { this.seite('zsGast'); $('zZahl').focus(); };
     $('zNeu').onclick = () => this.los(true);
     $('zDazu').onclick = () => this.los(false);
+    $('zLos').onclick = () => { f.classList.remove('zeig'); $('start').click(); };
+    // Zurück bricht eine bestehende Verbindung ab
+    $('zZurueck').onclick = () => { if (this.seiteJetzt === 'zsWahl' || this.seiteJetzt === 'zsPasswort') return f.classList.remove('zeig'); this.beenden(); this.seite('zsWahl'); };
+  }
+  seite(id) {
+    const $ = i => document.getElementById(i);
+    this.seiteJetzt = id; $('zStatus').textContent = '';
+    for (const s of $('zusammen').querySelectorAll('section')) s.classList.toggle('zeig', s.id === id);
+    $('zLos').style.display = (id === 'zsHost' || id === 'zsDa') && this.leitung ? '' : 'none';
   }
 
   async los(gastgeber) {
     const $ = id => document.getElementById(id), sag = t => { $('zStatus').textContent = t; };
     const pw = $('zPasswort').value.trim(), code = $('zZahl').value.trim();
-    if (!pw) return sag('Bitte erst das Familien-Passwort eintippen.');
-    if (!gastgeber && !/^\d{4}$/.test(code)) return sag('Der Code hat vier Zahlen.');
+    if (!gastgeber && !/^\d{4}$/.test(code)) return sag('Das sind vier Zahlen.');
     this.beenden(); $('zNeu').disabled = $('zDazu').disabled = true; sag('Verbinde …');
     try {
       if (gastgeber) {
@@ -115,23 +164,26 @@ export class Zusammen {
           onNachricht: (nr, m) => { if (m.s) { const neu = !this.andere.has(nr); this.hoere(nr, m.s); if (neu) this.anzeigen(); } },
           onWeg: nr => this.weg(nr),
         });
-        $('zCode').textContent = this.leitung.code;
-        sag('Sag den Code an. Dann auf „Spielen“ tippen.');
       } else {
         this.leitung = await beitreten(code, pw, {
           onNachricht: m => {
             if (!m.alle) return;
+            this.nr = m.du;
             for (const [nr, s] of Object.entries(m.alle)) { const neu = !this.andere.has(nr); this.hoere(nr, s); if (neu) this.anzeigen(); }
             for (const nr of [...this.andere.keys()]) if (!(nr in m.alle)) this.weg(nr);
           },
-          onZu: () => { this.beenden(); this.meldung('📡 Das gemeinsame Spiel ist zu Ende.'); sag('Verbindung weg. Du kannst nochmal beitreten.'); },
+          onZu: () => { this.beenden(); this.meldung('📡 Das gemeinsame Spiel ist zu Ende.'); this.seite('zsWahl'); sag('Verbindung weg. Du kannst nochmal mitmachen.'); },
         });
-        sag('✅ Verbunden! Jetzt auf „Spielen“ tippen.');
       }
-      this.gastgeber = gastgeber;
+      this.gastgeber = gastgeber; if (gastgeber) this.nr = 0;
       try { localStorage.setItem(SPEICHER, pw); } catch {}
+      this.seite(gastgeber ? 'zsHost' : 'zsDa');
+      $('zCode').textContent = gastgeber ? this.leitung.code : '';
       this.anzeigen();
-    } catch (e) { sag(e.message); }
+    } catch (e) {
+      if (e.passwort) this.seite('zsPasswort');
+      sag(e.message);
+    }
     $('zNeu').disabled = $('zDazu').disabled = false;
   }
 

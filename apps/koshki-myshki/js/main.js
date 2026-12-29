@@ -484,6 +484,7 @@ function unterwasserBild() {
 
 // ---------- Zusammen spielen: die Katzen der anderen Geräte ----------
 const zusammen = new Zusammen({ scene, katze, raum, garderobe, ton, meldung });
+raum.c.andereNah = nah => zusammen.nahDran(nah); raum.c.anBord = () => zusammen.anBord();
 
 // ---------- Игровой цикл ----------
 let laeuft = false, uhr = performance.now() / 1000, rest = 0, zeit = 0;
@@ -494,6 +495,7 @@ function frame() {
   let dt = Math.min(0.1, jetzt - uhr); uhr = jetzt;
   zeit += dt;
   const ein = steuer.holen();
+  if (laeuft) zusammen.rakete(dt);
   if (laeuft && raum.imFlug) {                       // im Weltall: eigene Szene
     raum.flugSchritt(dt, ein, zeit);
     if (raum.imFlug) { nachbild.mEnde.uniforms.uHell.value = 1; nachbild.male(raum.weltall.szene, raum.weltall.kamera); fps(dt); return; }

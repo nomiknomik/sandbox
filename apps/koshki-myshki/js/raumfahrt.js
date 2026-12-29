@@ -21,6 +21,8 @@ export class Raumfahrt {
     this.anzug = katzenAnzug(c.katze.modell);
     this.raketenKol = {}; this.kolliderFuer('erde', PLATZ.x, PLATZ.z);
     this.gedrueckt = false; this.hinweis = {};
+    // Zusammen spielen (js/mitfliegen.js): Stand vom roten Knopf, Pilot bei dem man mitfliegt, Abflug ohne mich
+    this.knopf = { n: 0, z: 0 }; this.mit = null; this.abflug = null;
     // Knöpfe
     $('aktion').onclick = e => { e.stopPropagation(); this.tun(e.target.closest('button')?.dataset.tu); };
     $('ziele').onclick = e => { const b = e.target.closest('button'); if (b) this.zielWaehlen(b.dataset.ziel); };
@@ -53,11 +55,20 @@ export class Raumfahrt {
     if (s.bewegt) return this.c.meldung('🚨 Achtung, die Rakete bewegt sich gerade!');
     if (s.soll === 1) {
       const nah = p => Math.hypot(p.x - PLATZ.x, p.z - PLATZ.z) < 2;
-      if (this.kind.art === 'bord' || this.kind.ort === 'erde' && nah(this.kind.pos) || nah(k)) return this.c.meldung('✋ Da ist noch jemand an der Rakete!');
+      if (this.kind.art === 'bord' || this.kind.ort === 'erde' && nah(this.kind.pos) || nah(k) || this.c.andereNah?.(nah)) return this.c.meldung('✋ Da ist noch jemand an der Rakete!');
       s.soll = 0; this.c.meldung('🔴 Die Rakete fährt wieder in den Boden.');
     } else { s.soll = 1; this.c.meldung('🚨 Achtung! Der Boden öffnet sich … die Reiserakete kommt!'); this.c.aufgaben.melde('rakete'); }
+    this.knopf = { n: this.knopf.n + 1, z: s.soll };
     ton.alarm(); ton.brummen(9, 0.5, 160);
   }
+  // Eine andere Katze hat den roten Knopf gedrückt. «vorrang» = das sagt der Gastgeber
+  knopfVonAussen(kn, vorrang) {
+    if (!(kn.n > this.knopf.n || vorrang && kn.n === this.knopf.n && kn.z !== this.knopf.z)) return;
+    this.knopf = { n: kn.n, z: kn.z }; const s = this.schacht; if (s.soll === kn.z) return;
+    s.soll = kn.z; s.druck = 1; ton.alarm(); ton.brummen(9, 0.5, 160);
+    this.c.meldung(kn.z ? '🚨 Eine Katze hat den roten Knopf gedrückt – die Rakete kommt!' : '🔴 Die Rakete fährt wieder in den Boden.');
+  }
+
   // Pfote (🐾/E): gehört sie der Raumfahrt?
   pfote() {
     const k = this.c.katze.fuesse;
@@ -65,7 +76,7 @@ export class Raumfahrt {
     if (this.anRampe(k)) { this.einsteigen(); return true; }
     return this.schmuckNehmen(true);
   }
-  steht() { return this.ort !== 'erde' || this.schacht.t === 1; }
+  steht() { return !this.abflug && (this.ort !== 'erde' || this.schacht.t === 1); }
   anRampe(k) { const p = this.platz; return this.frei && this.steht() && k.y < 1.4 && Math.hypot(k.x - p.x - 1.5, k.z - p.z) < 1.2; }
 
   // ---------- Ein- und Aussteigen ----------
@@ -88,7 +99,7 @@ export class Raumfahrt {
   }
   kindHier() { return this.kind.ort === this.ort; }
   starten() {
-    this.zustand = 'start'; this.t = 0; this.rakete.soll = 0; this.runter = 3; this.abgehoben = false;
+    this.mit = null; this.zustand = 'start'; this.t = 0; this.rakete.soll = 0; this.runter = 3; this.abgehoben = false;
     const k = this.kind; if (k.art === 'rampe') { k.art = 'bord'; this.kindSitzt(true); }
     this.zurueck = this.kindHier() && k.art !== 'bord' && (this.planet || k.art === 'folgt');
     if (this.zurueck) { k.rampe = null; k.art = this.planet ? 'wartet' : 'heim'; k.weg = null; }
@@ -112,7 +123,7 @@ export class Raumfahrt {
   }
   katzeRein() { const p = this.platz; this.c.katze.teleport({ x: p.x, y: 0.8, z: p.z }); }
   zielWaehlen(id) {
-    if (!this.imFlug) return; const w = this.weltall; if (id === this.ort && !w.weg) return this.c.meldung(`${ZIELE[id].emoji} Von hier kommst du gerade! Wähle einen anderen Planeten.`);
+    if (!this.imFlug) return; if (this.mit !== null) return this.c.meldung('🐱 Die andere Katze steuert.'); const w = this.weltall; if (id === this.ort && !w.weg) return this.c.meldung(`${ZIELE[id].emoji} Von hier kommst du gerade! Wähle einen anderen Planeten.`);
     w.ziel = w.ziel === id ? null : id; ton.pieps(w.ziel ? 880 : 440); this.c.meldung(w.ziel ? `🛰️ Autopilot: Kurs auf ${ZIELE[id].name}!` : '🕹️ Autopilot aus – du lenkst selbst.');
   }
 
@@ -203,9 +214,22 @@ export class Raumfahrt {
     }
     if (this.gebaut !== false || this.zustand !== 'landung') r.wurzel.position.set(this.platz.x, hoch, this.platz.z);
     r.wurzel.visible = this.planet ? true : this.schacht.t > 0;
+    this.abflugSchritt(dt, p, hoch);
     this.kolliderAn(this.frei && this.steht());
     if (!this.frei) { katze.versteckt = true; katze.gesundheit.schonen(0.05); }
     this.anzeige();
+  }
+  // Eine andere Katze startet und ich bin nicht eingestiegen: zuschauen, danach steht wieder eine Rakete da
+  abflugSchritt(dt, p, hoch) {
+    const a = this.abflug; if (!a) return;
+    if (!this.frei) { this.abflug = null; return; }
+    a.t += dt; const u = Math.max(0, a.t - 3), r = this.rakete; r.soll = 0; r.fenster[0].visible = true;
+    r.feuerAn = a.t > 2 && u < START ? Math.min(1.15, (a.t - 2) * 1.2) : 0;
+    if (a.t > 2 && !a.laut) { a.laut = true; ton.brummen(START + 1, 0.95, 420); }
+    if (a.t > 2 && u < 2.2) this.rauch.puff(p.x, 0.25, p.z, 2.6);
+    r.wurzel.position.y = hoch + HOCH * Math.pow(Math.min(u, START) / START, 2.4);
+    if (u >= START) r.wurzel.visible = false;
+    if (a.t > START + 9) { this.abflug = null; r.fenster[0].visible = false; this.c.meldung('🚀 Eine neue Rakete steht bereit.'); }
   }
   anzugAus() { this.anzug.setze(false); this.c.garderobeAus(false); }
   draussen() {
@@ -219,8 +243,9 @@ export class Raumfahrt {
   // ---------- Der Flug ----------
   flugSchritt(dt, ein, zeit) {
     const w = this.weltall; this.rakete.schritt(dt, zeit); this.zahl('');
+    if (this.mit !== null) ein = { x: 0, z: 0 };           // Mitfliegen: der Pilot lenkt
     if (ein.pfote && this.nah) { this.landen(this.nah.id); return; }
-    const e = w.schritt(dt, ein, zeit); if (e.text) this.c.meldung(e.text); if (e.auto) this.c.meldung('🕹️ Autopilot aus – du lenkst selbst.');
+    const e = w.schritt(dt, ein, zeit); if (this.mit !== null) e.nah = null; if (e.text) this.c.meldung(e.text); if (e.auto) this.c.meldung('🕹️ Autopilot aus – du lenkst selbst.');
     if (e.nah && !this.nah) ton.pieps(990, 0.2); this.nah = e.nah; if (this.nah?.id === w.ziel) w.tempoZiel = 4;
     for (const s of $('schilder').children) { const q = w.schild(s.dataset.id), an = q.vor && q.x > 0.02 && q.x < 0.98 && q.y > 0.02 && q.y < 0.95 && q.weit > 25; s.style.display = an ? '' : 'none'; if (an) s.style.transform = `translate(${q.x * innerWidth}px, ${q.y * innerHeight}px) translate(-50%, -100%)`; }
     for (const b of $('ziele').children) { const t = Math.round(w.schild(b.dataset.ziel).weit * 1000).toLocaleString('de-DE') + ' km'; const s = b.querySelector('small'); if (s.textContent !== t) s.textContent = t; b.classList.toggle('an', w.ziel === b.dataset.ziel); }
@@ -234,6 +259,8 @@ export class Raumfahrt {
     if (this.zustand === 'drin') html = '<button data-tu="raus">🚪 Aussteigen</button><button data-tu="start" class="rot">🔥 Starten</button>';
     if (this.imFlug && this.nah) html = `<button data-tu="land" class="rot">🛬 Auf ${this.nah.name} landen</button>`;
     if (this.zustand === 'drin' || this.imFlug) wer = k.art === 'bord' ? '🧒 Kind ist an Bord ✓' : k.ort !== this.ort || this.imFlug && k.ort !== 'erde' ? `😱 Kind ist noch auf ${ZIELE[k.ort].name}!` : k.art === 'folgt' || k.art === 'rampe' ? '⏳ Kind steigt noch ein … warte!' : k.ort !== 'erde' ? '😱 Kind ist noch draußen! Ruf es mit 📣' : '🏡 Kind bleibt zu Hause';
+    const bord = this.c.anBord?.() || 0;
+    if (bord && (this.zustand === 'drin' || this.imFlug)) wer = `🐱 ${bord + 1} Katzen an Bord${this.mit !== null ? ' · die andere steuert' : ''}`;
     const s = html + wer; if (s === this.alt) return; this.alt = s; $('aktion').innerHTML = html; $('kindInfo').textContent = wer; $('kindInfo').classList.toggle('alarm', wer.startsWith('😱') || wer.startsWith('⏳'));
     document.body.classList.toggle('flug', this.imFlug); document.body.classList.toggle('rakete', !this.frei);
   }

@@ -158,6 +158,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 - Reihenfolge: erst sehen sich die Katzen im Haus, dann Oma, Vasen, Rakete.
 - Technik: `docs/adr/0001-mehrspieler-gastgeber-und-cloudflare.md`.
 - ✅ v0.16: Katzen sehen und hören sich (`js/zusammen.js`, Verbindung `js/netz.js`). Oma, Sachen, Aufgaben noch je Gerät.
+- ✅ v0.17: gemeinsame Rakete (`js/mitfliegen.js`): Knopf gilt für alle, wer drinsitzt fliegt mit, wer startet lenkt. Neues Fenster „Zusammen spielen“.
 - Verbindungs-Dienst: `server/verbinden/` (Test `node test.mjs`, einrichten `bash server/verbinden/einrichten.sh`).
 
 ## Steuerung
