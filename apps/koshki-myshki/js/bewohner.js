@@ -2,6 +2,7 @@
 // Состояния:  ruhe (занимается делами) → jagd (гонится) → schlag (замах сковородкой) → снова ruhe
 import * as THREE from '../vendor/three.js';
 import { mat, holzmat } from './modelle.js';
+import { dreheZu, siehtKatze } from './laeufer.js';
 import { kopf as baueKopf, arm as baueArm, bein, rumpf, doppelt, schnitt, fussGelenk } from './figur.js';
 
 const T = THREE;
@@ -56,15 +57,7 @@ export class Babulya {
     return true;
   }
 
-  siehtKatze(katze) {
-    if (katze.versteckt) return false;           // im Versteck sieht sie keiner
-    const p = this.body.translation(), k = katze.pos;
-    const kopf = { x: p.x, y: p.y + 0.6, z: p.z };
-    const dx = k.x - kopf.x, dy = k.y - kopf.y, dz = k.z - kopf.z, l = Math.hypot(dx, dy, dz);
-    if (l > 12) return false;
-    const hit = this.world.castRay(new this.R.Ray(kopf, { x: dx / l, y: dy / l, z: dz / l }), l + 0.2, true, this.R.QueryFilterFlags.EXCLUDE_DYNAMIC, undefined, this.col);
-    return !!hit && hit.collider.handle === katze.col.handle;
-  }
+  siehtKatze(katze) { const p = this.body.translation(); return siehtKatze(this, { x: p.x, y: p.y + 0.6, z: p.z }, katze, 12, this.col); }
 
   // Zurück auf Anfang (nach Game over)
   reset() {
@@ -97,7 +90,7 @@ export class Babulya {
         this.schlagZeit += dt;
         if (!this.getroffen && this.schlagZeit > 0.28) {
           this.getroffen = true;
-          if (dxz < 1.0 && erreichbar && !katze.unverwundbar) ergebnis = 'treffer';
+          if (dxz < 1.0 && erreichbar && katze.gesundheit.verwundbar) ergebnis = 'treffer';
           else this.spruch = this.S.mimo;
         }
         if (this.schlagZeit > 0.6) { this.zustand = 'jagd'; this.pause = 0.8; }
@@ -165,7 +158,7 @@ export class Babulya {
     let blick = null;
     if (ziel && (mx || mz)) blick = Math.atan2(mx, mz);
     if (this.zustand === 'schlag' || (this.zustand === 'jagd' && dxz < 2)) blick = Math.atan2(k.x - f.x, k.z - f.z);
-    if (blick !== null) { let d = blick - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * 8); }
+    if (blick !== null) this.yaw = dreheZu(this.yaw, blick, dt * 8);
     // Feststeck-Erkennung
     this.klemmt += dt;
     if (this.klemmt > 1.2) {

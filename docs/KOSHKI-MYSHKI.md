@@ -43,6 +43,14 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 - Ausnahme von „eine Datei pro App“: 3D-Spiel ist zu groß, darum Module in `js/`:
   `katalog.js` (Pass jedes Gegenstands), `modelle.js` (Aussehen), `haus.js` (baut das Haus
   aus den Daten), `katze.js`, `steuerung.js`, `ton.js` (Klänge per Synthesizer), `main.js`.
+- **Wo gehört was hin?** (seit v0.15, Wörter siehe `GLOSSARY.md`)
+  Herzen und Schonzeit: `gesundheit.js` · Aufgaben zählen: `fortschritt.js`, anzeigen: `aufgaben.js` ·
+  „Wo ist die Katze?“, Verstecke, Näpfe: `landkarte.js` · Laufen und Sehen aller Figuren: `laeufer.js` ·
+  Häuser bauen: `baukasten.js` (genutzt von `haus.js`, `siedlung.js`, `draussen.js`, Planeten) · Maße draußen: `plan.js`.
+  Jede Spielidee hat ihre Datei: `strasse.js`, `schwimmen.js`, `aquarium.js`, `tragen.js`, `scherben.js`.
+  Neue Spielidee = neue Klasse mit `schritt(dt)`, bekommt in `main.js` das `spiel` (Katze, Landkarte, Aufgaben, Meldung …).
+- **Tests** (ohne Browser, unter 1 Sekunde): `cd apps/koshki-myshki && node --test tests/*.test.js`.
+  Sie merken auch, wenn eine neue Datei in `sw.js` fehlt oder eine Aufgabe nie gemeldet wird.
 - Möbel sind vorerst aus Grundformen gebaut. Später austauschbar gegen CC0-Modelle.
   **Woher die Modelle kommen (Stand v0.3):** kenney.nl blockt Programme (403), Quaternius liegt
   auf Google Drive (dort oft „Quota exceeded“). Funktioniert: Spiegel auf GitHub-Releases
@@ -134,7 +142,10 @@ bzw. ein Werkzeug, das diese Datei schreibt.
    **Tragetasche/Rucksack** (`js/schmuck.js`, 10 Plätze, `km-tasche`): Schmuck in der Geheimkammer auspacken → Schatzecke.
    **Kind rufen** 📣: folgt, steigt nach der Katze ein, fliegt mit. Startet man zu früh, bleibt es zurück und wartet dort –
    man kann es abholen. 10 neue Aufgaben (jetzt 39).
-12. ⏳ Katzen-Aufzug, Editor, zu zweit spielen
+12. ✅ v0.15 – **Aufgeräumt** (sieht gleich aus). Behobene Fehler: Oma, Opa, Kellner und Aliens treffen wieder öfter als einmal ·
+   „von vorn“ vergisst wirklich alles (auch Entdeckungen und Krone) · Futternäpfe in anderen Häusern heilen ·
+   in jedem Aquarium kann man mehr als einmal angeln.
+13. ⏳ Katzen-Aufzug, Editor, zu zweit spielen
 
 ## Steuerung
 - Computer: WASD laufen, Maus schauen (Klick = Zeiger fangen), Leertaste springen,

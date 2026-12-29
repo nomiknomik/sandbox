@@ -204,12 +204,12 @@ export class Raumfahrt {
     if (this.gebaut !== false || this.zustand !== 'landung') r.wurzel.position.set(this.platz.x, hoch, this.platz.z);
     r.wurzel.visible = this.planet ? true : this.schacht.t > 0;
     this.kolliderAn(this.frei && this.steht());
-    if (!this.frei) { katze.versteckt = true; katze.unverwundbar = Math.max(katze.unverwundbar, 0.05); }
+    if (!this.frei) { katze.versteckt = true; katze.gesundheit.schonen(0.05); }
     this.anzeige();
   }
   anzugAus() { this.anzug.setze(false); this.c.garderobeAus(false); }
   draussen() {
-    const { meldung, katze } = this.c, k = this.kind; this.zustand = 'frei'; katze.unverwundbar = 0; katze.versteckt = false;
+    const { meldung, katze } = this.c, k = this.kind; this.zustand = 'frei'; katze.versteckt = false;
     if (k.art === 'bord') { this.kindSitzt(false); k.art = 'rampe'; k.richtung = -1; k.rt = -0.8; k.pos.set(this.platz.x, 0.7, this.platz.z); k.anzug.setze(!!this.planet); k.staunZeit = 25 + Math.random() * 20; }
     if (!this.planet) return meldung('🏡 Wieder zu Hause!');
     meldung(this.ort === 'glibbon' ? '👽 Willkommen auf Glibbon! Schau dir die Alienhäuser an. Und wer quiekt da?' : '👑 Aurelia, der Goldplanet! Hier bist du ganz leicht. Such den Goldschmuck!');

@@ -4,7 +4,8 @@
 import * as THREE from '../vendor/three.js';
 import { mat } from './modelle.js';
 import { kopf as baueKopf, arm as baueArm, bein, rumpf as knetRumpf, schnitt, setzeGrob } from './figur.js';
-import { PLAN } from './draussen.js';
+import { PLAN } from './plan.js';
+import { Laeufer } from './laeufer.js';
 
 const T = THREE;
 
@@ -68,27 +69,34 @@ export const SPRUECHE_NETT = ['„Na, du Süße! Komm her!“', '„Oh, was für
 const FUTTER = ['🌭 „Hier, ein Stück Wurst!“', '🧀 „Magst du Käse?“', '🐟 „Ein Fischbrötchen – nur für dich!“', '🍪 „Psst, ein Keks!“'];
 const GRUMMEL_SPRUCH = ['😠 „Kschh! Hau ab, du Flohschleuder!“', '😠 „Weg da! Ich hab’s eilig!“', '😠 „Igitt, eine Katze! Husch!“'];
 
+// Alle Leute draußen: laufen + Sprechblase über dem Kopf
+class Passant extends Laeufer {
+  constructor(scene, pos, aussehen) {
+    super(pos); this.phase = 0; this.blaseZeit = 0;
+    this.m = baueMensch(aussehen); scene.add(this.m.wurzel);
+  }
+  zeige(emoji, s = 2) { this.m.sprite.material.map = blase(emoji); this.m.sprite.visible = true; this.blaseZeit = s; }
+  blaseWeg(dt) { this.blaseZeit -= dt; if (this.blaseZeit <= 0) this.m.sprite.visible = false; }
+}
+
 // ---------- Ein Mensch, der irgendwo herumläuft ----------
-export class Mensch {
+export class Mensch extends Passant {
   // def: { grummel, x, z, strasse: true }  oder  { innen: {x0,x1,z0,z1}, x, z, name }
   constructor(scene, def, aussehen) {
-    this.def = def; this.grummel = !!def.grummel;
-    this.pos = new T.Vector3(def.x, def.strasse ? 0.1 : 0, def.z);
-    this.ziele = []; this.yaw = 0; this.tempo = 0; this.phase = 0;
+    const art = def.grummel ? GRUMMEL : NETT;
+    super(scene, { x: def.x, y: def.strasse ? 0.1 : 0, z: def.z }, aussehen || art[Math.floor(Math.random() * art.length)]);
+    this.def = def; this.grummel = !!def.grummel; this.weg = [];
     this.max = def.strasse ? 1.1 + Math.random() * 0.5 : 0.9;
-    this.warte = Math.random() * 2; this.nett = 0; this.cool = 0; this.boese = 0; this.blaseZeit = 0; this.schlag = 0;
+    this.warte = Math.random() * 2; this.nett = 0; this.cool = 0; this.boese = 0; this.schlag = 0;
     this.seite = def.z > (PLAN.strasse.z0 + PLAN.strasse.z1) / 2 ? 'N' : 'S';
-    this.m = baueMensch(aussehen || (this.grummel ? GRUMMEL : NETT)[Math.floor(Math.random() * (this.grummel ? GRUMMEL : NETT).length)]);
-    scene.add(this.m.wurzel);
   }
   get aufStrasse() { const S = PLAN.strasse; return this.pos.z > S.z0 - 0.3 && this.pos.z < S.z1 + 0.3; }
-  zeige(emoji, s = 2) { this.m.sprite.material.map = blase(emoji); this.m.sprite.visible = true; this.blaseZeit = s; }
 
   // Neue Ziele ausdenken
   plane() {
     if (this.def.innen) {
       const r = this.def.innen;
-      this.ziele.push({ x: r.x0 + 0.6 + Math.random() * (r.x1 - r.x0 - 1.2), z: r.z0 + 0.6 + Math.random() * (r.z1 - r.z0 - 1.2) });
+      this.weg.push({ x: r.x0 + 0.6 + Math.random() * (r.x1 - r.x0 - 1.2), z: r.z0 + 0.6 + Math.random() * (r.z1 - r.z0 - 1.2) });
       return;
     }
     const S = PLAN.strasse, zN = (PLAN.gehwegN.z0 + PLAN.gehwegN.z1) / 2 + (Math.random() - 0.5), zS = (PLAN.gehwegS.z0 + PLAN.gehwegS.z1) / 2 + (Math.random() - 0.5);
@@ -98,16 +106,15 @@ export class Mensch {
       const ampel = Math.random() < 0.5, ue = ampel ? PLAN.ampel : PLAN.zebra;
       const x = ue.x0 + 0.5 + Math.random() * (ue.x1 - ue.x0 - 1);
       const randHier = this.seite === 'N' ? S.z1 + 0.4 : S.z0 - 0.4, randDort = this.seite === 'N' ? S.z0 - 0.4 : S.z1 + 0.4;
-      this.ziele.push({ x, z: meinZ }, { x, z: randHier, ampel, zebra: !ampel }, { x, z: randDort }, { x, z: this.seite === 'N' ? zS : zN, wechsel: true });
-    } else this.ziele.push({ x: -34 + Math.random() * 86, z: meinZ });
+      this.weg.push({ x, z: meinZ }, { x, z: randHier, ampel, zebra: !ampel }, { x, z: randDort }, { x, z: this.seite === 'N' ? zS : zN, wechsel: true });
+    } else this.weg.push({ x: -34 + Math.random() * 86, z: meinZ });
   }
 
   // gibt zurück: { gestreichelt, futter, spruch, gehauen }
   schritt(dt, katze, miaut, verkehr) {
     const aus = {};
-    this.cool -= dt; this.blaseZeit -= dt; this.schlag -= dt;
-    if (this.blaseZeit <= 0) this.m.sprite.visible = false;
-    const k = katze.fuesse, d = Math.hypot(k.x - this.pos.x, k.z - this.pos.z), nah = Math.abs(k.y - this.pos.y) < 1.0;
+    this.cool -= dt; this.schlag -= dt; this.blaseWeg(dt);
+    const k = katze.fuesse, d = this.abstand(k), nah = Math.abs(k.y - this.pos.y) < 1.0;
     // --- Katze in der Nähe ---
     if (this.grummel) {
       if (nah && d < 1.7 && this.cool <= 0) {
@@ -120,21 +127,21 @@ export class Mensch {
       if (Math.random() < 0.45 || this.def.innen) { aus.futter = FUTTER[Math.floor(Math.random() * FUTTER.length)]; this.zeige('🍖', 2.2); }
       else this.zeige('💕', 2.2);
     }
-    if (this.nett > 0 || this.schlag > 0 || (this.grummel && this.boese > 0)) this.yaw = Math.atan2(k.x - this.pos.x, k.z - this.pos.z);   // schaut zur Katze
+    if (this.nett > 0 || this.schlag > 0 || (this.grummel && this.boese > 0)) this.schauZu(k);   // schaut zur Katze
     this.nett -= dt;
     // --- Laufen ---
     this.tempo = 0;
     if (this.warte > 0) { this.warte -= dt; return aus; }
-    if (!this.ziele.length) this.plane();
-    const z = this.ziele[0];
+    if (!this.unterwegs) this.plane();
+    const z = this.weg[0];
     // an der Ampel/am Zebrastreifen warten
-    if (z.ampel && Math.hypot(z.x - this.pos.x, z.z - this.pos.z) < 0.15 && !verkehr.fussGruen) return aus;
-    if (z.zebra && Math.hypot(z.x - this.pos.x, z.z - this.pos.z) < 0.15 && verkehr.autoNahe(z.x, 16)) return aus;
+    if (z.ampel && this.abstand(z) < 0.15 && !verkehr.fussGruen) return aus;
+    if (z.zebra && this.abstand(z) < 0.15 && verkehr.autoNahe(z.x, 16)) return aus;
     if (this.nett > 0) return aus;
-    const dx = z.x - this.pos.x, dz = z.z - this.pos.z, l = Math.hypot(dx, dz), s = Math.min(l, this.max * (this.aufStrasse ? 1.5 : 1) * dt);
-    if (l > 0.001) { this.pos.x += dx / l * s; this.pos.z += dz / l * s; this.yaw = Math.atan2(dx, dz); }
-    this.tempo = s / dt;
-    if (l < 0.08) { this.ziele.shift(); if (z.wechsel) this.seite = this.seite === 'N' ? 'S' : 'N'; if (!this.ziele.length) this.warte = Math.random() * 3; }
+    if (this.folgeWeg(dt, this.max * (this.aufStrasse ? 1.5 : 1), { nah: 0.08 })) {
+      if (z.wechsel) this.seite = this.seite === 'N' ? 'S' : 'N';
+      if (!this.unterwegs) this.warte = Math.random() * 3;
+    }
     // Höhe: Gehweg 10 cm, Straße 0
     if (this.def.strasse) this.pos.y = this.aufStrasse ? 0 : 0.1;
     return aus;
@@ -157,28 +164,25 @@ export class Mensch {
 
 // ---------- Kellner im Restaurant ----------
 // Sitzt die Katze auf einem Tisch, wird er sauer und jagt sie mit dem Tablett.
-export class Kellner {
+export class Kellner extends Passant {
   constructor(scene, raum, tische) {
+    super(scene, { x: 21, y: 0, z: raum.z0 + 1.4 }, { haut: '#F1C27D', oben: '#FFFFFF', unten: '#1E1E24', haar: '#2B1B12', schuerze: true, tablett: true, schuhe: '#111' });
     this.raum = raum; this.tische = tische;
-    this.pos = new T.Vector3(21, 0, raum.z0 + 1.4);
-    this.yaw = 0; this.tempo = 0; this.phase = 0; this.ziel = null; this.warte = 1; this.wut = 0; this.schlag = 0; this.pause = 0; this.blaseZeit = 0;
-    this.m = baueMensch({ haut: '#F1C27D', oben: '#FFFFFF', unten: '#1E1E24', haar: '#2B1B12', schuerze: true, tablett: true, schuhe: '#111' });
-    scene.add(this.m.wurzel);
+    this.ziel = null; this.warte = 1; this.wut = 0; this.schlag = 0; this.pause = 0;
   }
-  zeige(emoji, s = 2) { this.m.sprite.material.map = blase(emoji); this.m.sprite.visible = true; this.blaseZeit = s; }
   schritt(dt, katze) {
     const aus = {}, r = this.raum, k = katze.fuesse;
     const drin = k.x > r.x0 && k.x < r.x1 && k.z > r.z0 && k.z < r.z1 && k.y < 2;
     const aufTisch = drin && k.y > 0.55;
-    this.blaseZeit -= dt; if (this.blaseZeit <= 0) this.m.sprite.visible = false;
+    this.blaseWeg(dt);
     this.pause -= dt; this.schlag -= dt;
     if (aufTisch && this.wut < 50) { this.wut = 100; aus.spruch = '🤵 „He! Katzen haben auf dem Tisch nichts zu suchen!“'; this.zeige('😡', 3); }
     this.wut -= dt * (drin ? 8 : 25);
     let ziel, tempo = 0.9;
-    const d = Math.hypot(k.x - this.pos.x, k.z - this.pos.z);
+    const d = this.abstand(k);
     if (this.wut > 0 && drin) {
       ziel = { x: k.x, z: k.z }; tempo = 2.5;
-      if (d < 0.9 && k.y < 1.4 && this.pause <= 0 && !katze.unverwundbar) {
+      if (d < 0.9 && k.y < 1.4 && this.pause <= 0 && katze.gesundheit.verwundbar) {
         this.schlag = 0.5; this.pause = 1.5; aus.treffer = true; aus.spruch = '🍽️ SCHEPPER! Das Tablett! −❤️';
       }
     } else {
@@ -188,13 +192,11 @@ export class Kellner {
     }
     this.tempo = 0;
     if (ziel) {
-      const dx = ziel.x - this.pos.x, dz = ziel.z - this.pos.z, l = Math.hypot(dx, dz), s = Math.min(Math.max(0, l - (this.wut > 0 ? 0.6 : 0)), tempo * dt);
-      if (l > 0.01) { this.pos.x += dx / l * s; this.pos.z += dz / l * s; this.yaw = Math.atan2(dx, dz); }
-      this.tempo = s / dt;
+      const l = this.geheZu(ziel, dt, tempo, { halt: this.wut > 0 ? 0.6 : 0 });
       if (this.wut <= 0 && l < 0.1) { this.ziel = null; this.warte = 2 + Math.random() * 3; }
     }
     this.pos.x = Math.min(r.x1 - 0.5, Math.max(r.x0 + 0.5, this.pos.x)); this.pos.z = Math.min(r.z1 - 0.5, Math.max(r.z0 + 0.5, this.pos.z));
-    if (this.wut > 0 && d < 3) this.yaw = Math.atan2(k.x - this.pos.x, k.z - this.pos.z);
+    if (this.wut > 0 && d < 3) this.schauZu(k);
     return aus;
   }
   zeichne(dt) {

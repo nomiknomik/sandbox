@@ -4,54 +4,17 @@
 // Einheiten: Meter. x → Osten, z → Süden. Das Haus steht bei x 0..14, z 0..10.
 import * as THREE from '../vendor/three.js';
 import { mat, holzmat } from './modelle.js';
+import { PLAN } from './plan.js';
 import { belag } from './texturen.js';
 import { meterUV } from './formen.js';
 import { laubkugel, laubMat, kernMat, wasserMat as machWasser, beckenMat } from './garten.js';
-import { verkleben } from './haus.js';
+import { minus, wandTeile, verkleben } from './baukasten.js';
 import { landeFeld } from './rakete.js';
 
 const T = THREE;
 
-// ---------- Der Plan (hier kann man Dinge verschieben) ----------
-export const PLAN = {
-  welt:      { x0: -40, x1: 60, z0: -36, z1: 32 },
-  strasse:   { x0: -40, x1: 60, z0: -16, z1: -9 },          // 2 Fahrspuren
-  gehwegN:   { z0: -9, z1: -6 },                             // Gehweg auf unserer Seite
-  gehwegS:   { z0: -19, z1: -16 },                           // Gehweg gegenüber
-  zebra:     { x0: 5.75, x1: 8.25 },                         // Zebrastreifen vor unserem Gartentor
-  ampel:     { x0: 22, x1: 24 },                             // Fußgängerampel vor dem Restaurant
-  tor:       { x0: 6.2, x1: 7.8 },
-  garten:    { x0: -8, x1: 22, z0: -5.9, z1: 30 },
-  terrasse:  { x0: 0, x1: 10, z0: 10, z1: 13, h: 0.1 },
-  pool:      { x0: 1, x1: 9, z0: 14, z1: 19, wand: 0.25, boden: -2.0, wasser: -0.12 },
-  tunnel:    { x0: 4.4, x1: 5.6, z0: 18.75, z1: 23, y0: -2.0, y1: -1.4 },
-  schacht:   { x0: 4, x1: 6, z0: 23, z1: 24.6 },             // dort taucht man im Spielzimmer auf
-  spielzimmer: { x0: 1, x1: 9, z0: 21.5, z1: 27, h: 2.5 },
-  turm:      { x0: 10, x1: 11.2, z0: 14, z1: 15.2, h: 2.4 },  // Rutschen-Turm
-  restaurant: { x0: 16, x1: 30, z0: -31, z1: -20, h: 3.2, tuer: 23 },
-  nachbar:   { x0: -2, x1: 10, z0: -31, z1: -21, h: 3.0, tuer: 4 },
-  gartentor: { z0: 11.0, z1: 12.6 },                         // Tor im Westzaun → zum Raketenplatz
-  raketenweg: [{ x0: -12.9, x1: 0, z0: 11.2, z1: 12.4 }],
-  kletterbaum: { x: -4.5, z: 19.5 },                         // dicker Baum mit Höhle (Versteck)
-  kellerschacht: { x0: 12, x1: 13, z0: 10.125, z1: 11.1, tief: -2.8 },   // Geheimgang: Keller ↔ Garten
-  buschloch: { z0: 25.3, z1: 25.7 },                         // Loch in der Wand vom Spielzimmer, hinter Büschen
-};
 // Kurve der Rutsche: oben am Turm → im Bogen in den Pool
 const RUTSCHE = [[10.0, 2.45, 14.6], [9.2, 2.05, 14.75], [8.5, 1.5, 15.5], [8.1, 0.95, 16.5], [7.4, 0.5, 17.2], [6.4, 0.2, 17.1]];
-
-// Ein Rechteck minus ein Loch → bis zu 4 Rechtecke
-function minus(rects, l) {
-  const out = [];
-  for (const r of rects) {
-    if (l.x1 <= r.x0 || l.x0 >= r.x1 || l.z1 <= r.z0 || l.z0 >= r.z1) { out.push(r); continue; }
-    if (l.z0 > r.z0) out.push({ ...r, z1: l.z0 });
-    if (l.z1 < r.z1) out.push({ ...r, z0: l.z1 });
-    const z0 = Math.max(r.z0, l.z0), z1 = Math.min(r.z1, l.z1);
-    if (l.x0 > r.x0) out.push({ ...r, x1: l.x0, z0, z1 });
-    if (l.x1 < r.x1) out.push({ ...r, x0: l.x1, z0, z1 });
-  }
-  return out;
-}
 
 // Schild mit Schrift (Restaurant)
 function schild(text, breite, hoehe, farbe, schrift) {
@@ -256,19 +219,8 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
     }
     // Decke + Dach
     kiste(d.x0, d.x1, hoch, hoch + 0.2, d.z0, d.z1, mat('#F6F3EE', { r: 0.95 }));
-    const dm = belag('dachziegel', null, null, { color: dach }), dh = 1.6, ueber = 0.4, tiefe = d.z1 - d.z0;
-    const schraeg = Math.hypot(tiefe / 2 + ueber, dh);
-    for (const s of [-1, 1]) {
-      const p = new T.Mesh(meterUV(new T.BoxGeometry(d.x1 - d.x0 + 2 * ueber, 0.15, schraeg), 0), dm);
-      p.position.set((d.x0 + d.x1) / 2, hoch + 0.2 + dh / 2, (d.z0 + d.z1) / 2 + s * (tiefe / 4 + ueber / 2));
-      p.rotation.x = s * Math.atan2(dh, tiefe / 2 + ueber); p.castShadow = true; g.add(p);
-    }
-    const giebel = new T.Shape([new T.Vector2(-tiefe / 2, 0), new T.Vector2(tiefe / 2, 0), new T.Vector2(0, dh)]);
-    for (const x of [d.x0, d.x1]) {
-      const m = new T.Mesh(meterUV(new T.ExtrudeGeometry(giebel, { depth: 0.2, bevelEnabled: false })), wm);
-      m.rotation.y = Math.PI / 2; m.position.set(x - 0.1, hoch + 0.2, (d.z0 + d.z1) / 2); m.castShadow = true; g.add(m);
-    }
-    const l = new T.PointLight('#FFE2B8', 5, Math.max(d.x1 - d.x0, tiefe) * 0.9, 1.4);
+    bau.satteldach(d, hoch + 0.2, 1.6, dach, wm, g);
+    const l = new T.PointLight('#FFE2B8', 5, Math.max(d.x1 - d.x0, d.z1 - d.z0) * 0.9, 1.4);
     l.position.set((d.x0 + d.x1) / 2, hoch - 0.5, (d.z0 + d.z1) / 2); scene.add(l); lampen.push(l);
   }
 
@@ -276,21 +228,13 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   // oe = [{ typ: 'tuer' | 'klappe', pos }]  – pos = Mitte der Öffnung, gemessen ab a
   const raeume = [];
   function innenwand(a, b, hoch, farbe, oe = []) {
-    const t = 0.2, langX = a[1] === b[1], quer = langX ? a[1] : a[0], s0 = langX ? Math.min(a[0], b[0]) : Math.min(a[1], b[1]);
-    const len = Math.abs(langX ? b[0] - a[0] : b[1] - a[1]), wm = mat(farbe, { r: 0.92, t: 'putz' });
-    const stueck = (u0, u1, y0, y1) => { if (u1 - u0 < 0.01) return;
-      langX ? kiste(s0 + u0, s0 + u1, y0, y1, quer - t / 2, quer + t / 2, wm) : kiste(quer - t / 2, quer + t / 2, y0, y1, s0 + u0, s0 + u1, wm); };
-    let u = 0;
-    for (const o of [...oe].sort((p, q) => p.pos - q.pos)) {
-      const br = o.typ === 'klappe' ? 0.38 : 1.0, ho = o.typ === 'klappe' ? 0.42 : 2.1;
-      stueck(u, o.pos - br / 2, 0, hoch); stueck(o.pos - br / 2, o.pos + br / 2, ho, hoch);
-      if (o.typ === 'klappe') {            // orangener Rahmen: hier passt nur eine Katze durch
-        const r = mat('#E8A85C'), x0 = s0 + o.pos - br / 2 - 0.03, x1 = s0 + o.pos + br / 2 + 0.03;
-        langX ? kiste(x0, x1, ho, ho + 0.04, quer - t / 2 - 0.01, quer + t / 2 + 0.01, r, false) : kiste(quer - t / 2 - 0.01, quer + t / 2 + 0.01, ho, ho + 0.04, x0, x1, r, false);
-      }
-      u = o.pos + br / 2;
+    const t = 0.2, wm = mat(farbe, { r: 0.92, t: 'putz' });
+    const { langX, s0, quer, teile } = wandTeile(a, b, hoch, oe.map(o => o.typ === 'tuer' ? { breite: 1.0, ...o } : o));
+    const box = (u0, u1, y0, y1, dick, m, fest) => langX ? kiste(s0 + u0, s0 + u1, y0, y1, quer - dick, quer + dick, m, fest) : kiste(quer - dick, quer + dick, y0, y1, s0 + u0, s0 + u1, m, fest);
+    for (const { oeffnung: o, s0: u0, s1: u1, y0, y1 } of teile) {
+      if (!o) box(u0, u1, y0, y1, t / 2, wm, true);
+      else if (o.typ === 'klappe') box(o.s0 - 0.03, o.s1 + 0.03, o.hoehe, o.hoehe + 0.04, t / 2 + 0.01, mat('#E8A85C'), false);      // orangener Rahmen: hier passt nur eine Katze durch
     }
-    stueck(u, len, 0, hoch);
   }
   // Leuchtende Lampe an der Decke (ohne echtes Licht – das wäre zu teuer)
   function deckenlampe(x, z, y, farbe = '#FFE9B8') {
@@ -538,8 +482,8 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
   ];
   function ort(p) {
     if (p.x >= 0 && p.x < 14 && p.z >= 0 && p.z < 10) return null;       // im Haus: das weiß haus.js
-    for (const [name, r, ymin] of ORTE) if (p.x >= r.x0 && p.x < r.x1 && p.z >= r.z0 && p.z < r.z1 && p.y > ymin - 0.4) return name;
-    return 'Wiese';
+    const o = ORTE.find(([, r, ymin]) => p.x >= r.x0 && p.x < r.x1 && p.z >= r.z0 && p.z < r.z1 && p.y > ymin - 0.4), r = raum(p);
+    return { name: 'Draußen · ' + (o ? o[0] : 'Wiese'), raum: r, haus: r && { name: r.haus } };
   }
   // Raum im Nachbarhaus / Restaurant (für Geheimräume)
   function raum(p) { return raeume.find(r => p.x >= r.x0 && p.x < r.x1 && p.z >= r.z0 && p.z < r.z1 && p.y > -0.5 && p.y < 3) || null; }
@@ -551,7 +495,7 @@ export function baueDraussen(scene, world, R, bau, extra = {}) {
 
   return {
     wiese: rects, grasfrei: [...P.raketenweg, landeFeld, { ...S, z0: P.gehwegS.z0, z1: P.gehwegN.z1 }, Te, { x0: P.tor.x0 + 0.1, x1: P.tor.x1 - 0.1, z0: Gt.z0, z1: 0 }, P.nachbar, P.restaurant, P.spielzimmer, { x0: pool.x0 - 0.3, x1: pool.x1 + 0.3, z0: pool.z0 - 0.3, z1: pool.z1 + 0.3 }],
-    anim, lampen, wasser, imWasser, ort, raum, drin, kurve, tische,
+    anim, lampen, wasser, imWasser, ort, drin, kurve, tische,
     // Verstecke und Geheimgänge draußen (y = Boden in Metern)
     verstecke: [
       { name: 'in der Baumhöhle', x0: bx - 0.15, x1: bx + 0.42, z0: bz - 0.27, z1: bz + 0.27, y: hoehleU },

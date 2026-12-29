@@ -1,44 +1,25 @@
 // Строит дом из level/haus.json: полы, стены, окна, лестницы, мебель, улицу.
-// Всё твёрдое получает «невидимую стенку» (коллайдер) для физики Rapier.
+// Коробки, стенки, лестницы и мебель делает baukasten.js.
 import * as THREE from '../vendor/three.js';
-import { mergeGeometries } from '../vendor/three.js';
-import { KATALOG, OEFFNUNG } from './katalog.js';
-import { baueObjekt, mat, holzmat, faltenstoff } from './modelle.js';
+import { minus, wandTeile, verkleben, DECKE } from './baukasten.js';
+import { mat, holzmat, faltenstoff } from './modelle.js';
 import { belag, wandbelag } from './texturen.js';
-import { meterUV, laengste } from './formen.js';
+import { meterUV } from './formen.js';
+import { ZUHAUSE } from './landkarte.js';
 
 const T = THREE;
-const DECKE = 0.2;      // толщина пола/потолка
 
-export function baueHaus(haus, scene, world, R) {
+export function baueHaus(haus, scene, bau) {
   const statisch = new T.Group();        // всё неподвижное – потом склеим для скорости
-  const extra = new T.Group();           // прозрачное (стекло, вода) и анимированное
-  scene.add(statisch, extra);
-  const anim = [], dyn = [], kratz = new Map(), lampen = [], aquarien = [], fenster = [];
+  const extra = bau.lose;                // прозрачное (стекло, вода) и анимированное
+  scene.add(statisch);
+  const lampen = [], fenster = [];
   const GLATT = { keller: ['naturstein', '#D8CDBD'], dg: ['dielen', '#F2DDBD'] };      // Wände ohne Tapete
-  const boden = world.createRigidBody(R.RigidBodyDesc.fixed());
   const [W, D] = haus.groesse;
 
-  // Невидимая стенка-коробка (центр + размер), можно повернуть
-  function kollider(cx, cy, cz, w, h, d, quat, meta) {
-    const desc = R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(cx, cy, cz).setFriction(0.8);
-    if (quat) desc.setRotation(quat);
-    const c = world.createCollider(desc, boden);
-    if (meta) kratz.set(c.handle, meta);
-    return c;
-  }
-  // Коробка: видимая + твёрдая.  (x0..x1, y0..y1, z0..z1)
-  function block(x0, x1, y0, y1, z0, z1, material, { fest = true, ziel = statisch } = {}) {
-    const w = x1 - x0, h = y1 - y0, d = z1 - z0;
-    if (w <= 0.001 || h <= 0.001 || d <= 0.001) return null;
-    const m = new T.Mesh(new T.BoxGeometry(w + 0.003, h + 0.003, d + 0.003), material);      // 3 mm größer: keine Ritzen zwischen den Stücken
-    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
-    if (material.normalMap) meterUV(m.geometry, laengste(w, h, d), m.position.x, m.position.y, m.position.z);   // Muster läuft überall gleich weiter
-    m.castShadow = m.receiveShadow = true;
-    ziel.add(m);
-    if (fest) kollider(m.position.x, m.position.y, m.position.z, w, h, d);
-    return m;
-  }
+  // Alles in Omas Haus kommt (wenn nichts anderes gesagt wird) in die Gruppe «statisch»
+  const { kollider } = bau;
+  const block = (x0, x1, y0, y1, z0, z1, m, { fest = true, ziel = statisch } = {}) => bau.block(x0, x1, y0, y1, z0, z1, m, { fest, ziel });
 
   const etagen = haus.etagen;
   const deckeMat = new T.MeshStandardMaterial({ color: '#F6F3EE', roughness: 0.95 });
@@ -46,18 +27,6 @@ export function baueHaus(haus, scene, world, R) {
   const glasMat = new T.MeshStandardMaterial({ color: '#cfeaff', transparent: true, opacity: 0.12, roughness: 0.05, depthWrite: false });
 
   // ---------- Полы (с дырками для лестниц и кошачьих лазов) ----------
-  function minus(rects, l) {
-    const out = [];
-    for (const r of rects) {
-      if (l.x1 <= r.x0 || l.x0 >= r.x1 || l.z1 <= r.z0 || l.z0 >= r.z1) { out.push(r); continue; }
-      if (l.z0 > r.z0) out.push({ ...r, z1: l.z0 });
-      if (l.z1 < r.z1) out.push({ ...r, z0: l.z1 });
-      const z0 = Math.max(r.z0, l.z0), z1 = Math.min(r.z1, l.z1);
-      if (l.x0 > r.x0) out.push({ ...r, x1: l.x0, z0, z1 });
-      if (l.x1 < r.x1) out.push({ ...r, x0: l.x1, z0, z1 });
-    }
-    return out;
-  }
   const bodenMats = {};
   etagen.forEach((e, i) => {
     const unten = etagen[i - 1];
@@ -94,14 +63,8 @@ export function baueHaus(haus, scene, world, R) {
     const innen = tapete ? wandbelag('tapete_' + e.id) : belag(GLATT[e.id][0], null, null, { color: GLATT[e.id][1] });
     const wh = e.hoehe - DECKE;   // высота стены до потолка
     for (const w of e.waende) {
-      const [ax, az] = w.a, [bx, bz] = w.b;
-      const langX = Math.abs(bx - ax) > Math.abs(bz - az);
-      const len = langX ? Math.abs(bx - ax) : Math.abs(bz - az);
-      const s0g = langX ? Math.min(ax, bx) : Math.min(az, bz);
-      const quer = langX ? az : ax;
-      const t = w.aussen ? 0.25 : 0.15;
-      const ext = w.aussen ? t / 2 : 0;   // Außenwände ragen an den Ecken etwas über
-      const richtung = (langX ? (bx > ax) : (bz > az)) ? 1 : -1;
+      const t = w.aussen ? 0.25 : 0.15, ext = w.aussen ? t / 2 : 0;   // Außenwände ragen an den Ecken etwas über
+      const { langX, s0: s0g, quer, len, teile } = wandTeile(w.a, w.b, wh, w.oeffnungen, ext);
       // Außenseite: wo ist «draußen»?
       const aussenSeite = w.aussen ? (quer <= 0.01 ? -1 : 1) : 0;
       const stueck = (s0, s1, y0, y1, materialInnen = innen) => {
@@ -126,20 +89,10 @@ export function baueHaus(haus, scene, world, R) {
           langX ? kollider((a + b) / 2, e.y + (y0 + y1) / 2, quer, b - a, y1 - y0, t) : kollider(quer, e.y + (y0 + y1) / 2, (a + b) / 2, t, y1 - y0, b - a);
         } else box(q0, q1, materialInnen, true);
       };
-      const oeff = (w.oeffnungen || []).map(o => {
-        const def = { ...OEFFNUNG[o.typ], ...o };
-        const mitte = richtung > 0 ? o.pos : len - o.pos;   // pos zählt ab Punkt a
-        return { ...def, s0: mitte - def.breite / 2, s1: mitte + def.breite / 2 };
-      }).sort((p, q) => p.s0 - q.s0);
-      let s = -ext;
-      for (const o of oeff) {
-        stueck(s, o.s0, 0, wh);
-        if (o.unten > 0) stueck(o.s0, o.s1, 0, o.unten);
-        if (o.unten + o.hoehe < wh) stueck(o.s0, o.s1, o.unten + o.hoehe, wh);
-        oeffnungDeko(o, e, langX, s0g, quer, t);
-        s = o.s1;
+      for (const teil of teile) {
+        if (teil.oeffnung) oeffnungDeko(teil.oeffnung, e, langX, s0g, quer, t);
+        else stueck(teil.s0, teil.s1, teil.y0, teil.y1);
       }
-      stueck(s, len + ext, 0, wh);
     }
   }
 
@@ -181,81 +134,11 @@ export function baueHaus(haus, scene, world, R) {
     }
   }
 
-  // ---------- Лестницы ----------
-  function treppe(t, e, oben) {
-    const rise = oben.y - e.y;
-    const x0 = Math.min(t.x0, t.x1), x1 = Math.max(t.x0, t.x1), z0 = Math.min(t.z0, t.z1), z1 = Math.max(t.z0, t.z1);
-    const entlangX = t.richtung.endsWith('x');
-    const L = entlangX ? x1 - x0 : z1 - z0, B = entlangX ? z1 - z0 : x1 - x0;
-    const winkel = { '+x': 0, '-x': Math.PI, '+z': -Math.PI / 2, '-z': Math.PI / 2 }[t.richtung];
-    const g = new T.Group();
-    g.position.set((x0 + x1) / 2, e.y, (z0 + z1) / 2);
-    g.rotation.y = winkel;
-    const n = Math.round(rise / 0.18), run = L / n;
-    const stufe = holzmat('#C48A54'), seite = mat('#F4EFE4', { r: 0.5 });
-    const lokal = [];   // Kollider in lokalen Koordinaten
-    for (let i = 0; i < n; i++) {
-      const h = (i + 1) * rise / n;
-      const m = new T.Mesh(meterUV(new T.RoundedBoxGeometry(run + 0.02, 0.04, B, 2, 0.012), 2, i * 0.31), stufe);
-      m.position.set(-L / 2 + (i + 0.5) * run, h - 0.02, 0); g.add(m);
-      const k = new T.Mesh(new T.BoxGeometry(run, h - 0.04, B - 0.02), seite);
-      k.position.set(-L / 2 + (i + 0.5) * run, (h - 0.04) / 2, 0); g.add(k);
-      if (i > 0) lokal.push([-L / 2 + (i + 0.5) * run, (i * rise / n) / 2, 0, run, i * rise / n, B]);
-    }
-    for (const m of g.children) { m.castShadow = m.receiveShadow = true; }
-    statisch.add(g);
-    g.updateMatrixWorld(true);
-    const q = new T.Quaternion().setFromEuler(new T.Euler(0, winkel, 0));
-    const v = new T.Vector3();
-    for (const [cx, cy, cz, w, h, d] of lokal) { v.set(cx, cy, cz).applyMatrix4(g.matrixWorld); kollider(v.x, v.y, v.z, w, h, d, q); }
-    // Rampe (glatt, damit die Katze nicht an jeder Stufe hängen bleibt)
-    const a = Math.atan2(rise, L), dicke = 0.1, lang = Math.hypot(L, rise);
-    const rq = new T.Quaternion().setFromEuler(new T.Euler(0, winkel, a, 'YXZ'));
-    v.set(Math.sin(a) * dicke / 2, rise / 2 - Math.cos(a) * dicke / 2, 0).applyMatrix4(g.matrixWorld);
-    kollider(v.x, v.y, v.z, lang, dicke, B, rq);
-  }
-
-  // ---------- Мебель и вещи ----------
-  const tmp = new T.Vector3();
-  // Einen Gegenstand aufstellen (auch für draußen: Nachbarhaus, Restaurant …).  basisY = Fußboden
-  function stelle(o, basisY, etageNr = -1, ziel = statisch) {
-      const k = KATALOG[o.typ] || {};
-      const teil = baueObjekt(o, anim);
-      const rot = (o.rot || 0) * Math.PI / 180;
-      if (teil.dynamisch) {
-        const h = teil.form === 'ball' ? teil.r * 2 : teil.h;
-        const y = basisY + (o.y || 0) + h / 2 + 0.005;
-        const body = world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(o.x, y, o.z).setRotation(new T.Quaternion().setFromEuler(new T.Euler(0, rot, 0))).setLinearDamping(0.1).setAngularDamping(teil.form === 'ball' ? 0.3 : 0.6).setCcdEnabled(true));
-        const cd = teil.form === 'ball' ? R.ColliderDesc.ball(teil.r) : teil.form === 'zylinder' ? R.ColliderDesc.cylinder(teil.h / 2, teil.r) : R.ColliderDesc.cuboid(teil.w / 2, teil.h / 2, teil.d / 2);
-        cd.setMass(k.masse || 0.5).setFriction(teil.form === 'ball' ? 0.9 : 0.6).setRestitution(teil.form === 'ball' ? 0.55 : 0.1);
-        const col = world.createCollider(cd, body);
-        teil.obj.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
-        teil.obj.position.set(o.x, y, o.z);
-        scene.add(teil.obj);
-        const d = { body, col, obj: teil.obj, typ: o.typ, k, prev: 0, ruhig: 0 };
-        dyn.push(d);
-        return d;
-      }
-      teil.obj.position.set(o.x, basisY + (o.y || 0), o.z);
-      teil.obj.rotation.y = rot;
-      // Aquarium & Co. (bewegt / durchsichtig) nicht zusammenkleben
-      (anim.length && o.typ === 'aquarium' ? extra : ziel).add(teil.obj);
-      const aq = o.typ === 'aquarium' ? { obj: teil.obj, x: o.x, y: basisY + (o.y || 0), z: o.z, rot, etage: etageNr, cols: [] } : null;
-      if (aq) aquarien.push(aq);
-      teil.obj.updateMatrixWorld(true);
-      const q = new T.Quaternion().setFromEuler(new T.Euler(0, rot, 0));
-      const meta = { typ: o.typ, name: k.name, kratzbar: k.kratzbar };
-      if (!k.flach) for (const [cx, cy, cz, w, h, d] of teil.boxen) {
-        tmp.set(cx, cy, cz).applyMatrix4(teil.obj.matrixWorld);
-        const c = kollider(tmp.x, tmp.y, tmp.z, w, h, d, q, meta);
-        if (aq) aq.cols.push(c);          // zum Umkippen abschaltbar
-      }
-      return teil;
-  }
+  // ---------- Möbel, Treppen und Lampen ----------
   etagen.forEach((e, i) => {
     for (const o of e.objekte) {
-      if (o.typ === 'treppe') { treppe(o, e, etagen[i + 1]); continue; }
-      stelle(o, e.y, i);
+      if (o.typ === 'treppe') { bau.treppe(o, e.y, etagen[i + 1].y - e.y, statisch, { rund: true }); continue; }
+      bau.stelle(o, e.y, i, statisch);
     }
     // Lampen
     for (const l of e.lampen || []) {
@@ -290,7 +173,15 @@ export function baueHaus(haus, scene, world, R) {
     }
     return { etage: etagen[0], raum: null };
   }
-  return { fenster, dyn, anim, kratz, raumAn, aquarien, etagen, lampen, mitte: new T.Vector3(W / 2, 2, D / 2), block, kollider, stelle, extra, minus };
+  // Eintrag für die Landkarte
+  function ort(p) {
+    const { etage, raum } = raumAn(p);
+    return { name: raum ? `${etage.name} · ${raum.name}` : etage === DACH ? 'Auf dem Dach' : `${etage.name} · …`, raum, haus: { name: ZUHAUSE }, innen: p.x > 0 && p.x < W && p.z > 0 && p.z < D && p.y < dachY };
+  }
+  const bodenVon = id => etagen.find(e => e.id === id).y;
+  const verstecke = (haus.verstecke || []).map(v => ({ ...v, y: bodenVon(v.etage) + (v.h || 0) }));
+  const geheimgaenge = (haus.geheimgaenge || []).map(g => ({ ...g, y0: bodenVon(g.etage) + g.y0, y1: bodenVon(g.etage) + g.y1 }));
+  return { ort, verstecke, geheimgaenge, fenster, raumAn, etagen, lampen, mitte: new T.Vector3(W / 2, 2, D / 2) };
 }
 
 function aussen(scene, statisch, W, D, dachY, block, kollider, luke) {
@@ -346,29 +237,4 @@ function aussen(scene, statisch, W, D, dachY, block, kollider, luke) {
   block(hx0, hx1, by, by + 0.7, hz0, hz0 + 0.06, holz);             // Nordwand
   block(hx0 - 0.1, hx1 + 0.1, by + 0.7, by + 0.76, hz0 - 0.1, hz1 + 0.15, mat('#2E7D5B', { r: 0.8 }));   // Dach (grün)
   block(hx0 + 0.15, hx1 - 0.2, by, by + 0.1, hz0 + 0.15, hz1 - 0.2, mat('#E8A0B8', { r: 1 }), { fest: false });   // Kissen
-}
-
-export function verkleben(gruppe) {
-  gruppe.updateMatrixWorld(true);
-  const proMat = new Map();
-  const weg = [];
-  gruppe.traverse(m => {
-    if (!m.isMesh || Array.isArray(m.material) || m.material.transparent) return;
-    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-    geo.applyMatrix4(m.matrixWorld);
-    for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
-    geo.clearGroups();
-    if (!proMat.has(m.material)) proMat.set(m.material, []);
-    proMat.get(m.material).push(geo);
-    weg.push(m);
-  });
-  for (const m of weg) { m.parent.remove(m); m.geometry.dispose(); }
-  for (const [material, geos] of proMat) {
-    const g = mergeGeometries(geos, false);
-    if (!g) continue;
-    const m = new T.Mesh(g, material);
-    m.castShadow = m.receiveShadow = true;
-    gruppe.add(m);
-  }
-  // leere Untergruppen bleiben – stören nicht
 }

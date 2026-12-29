@@ -1,0 +1,16 @@
+# Wörterbuch
+
+So heißen die Dinge in „Katz und Maus“ (`apps/koshki-myshki`). Dieselben Wörter stehen im Code.
+
+- **Gesundheit**: Die Herzen der Katze und alles, was sie ändert: Treffer, Heilen, Ohnmacht, Aufwachen.
+- **Schonzeit**: Kurze Zeit nach einem Treffer, in der die Katze nicht noch einmal getroffen werden kann.
+- **Aufgabe**: Etwas, das man schaffen kann und einen Pokal bringt.
+- **Fortschritt**: Was die Katze schon geschafft und entdeckt hat. Er zählt nur; die **Aufgabenliste** zeigt ihn an.
+- **Landkarte**: Weiß für jeden Punkt der Welt, wo man ist, und kennt Verstecke, Geheimgänge und Näpfe.
+- **Ort**: Antwort der Landkarte: Name, Raum, Haus, drinnen oder draußen. Nicht verwechseln mit **Raum** (ein Zimmer).
+- **Daheim**: In Omas Haus. Souvenirs zählen nur in einem Geheimraum daheim.
+- **Spielidee**: Eine Sache, die man machen kann (Schwimmen, Angeln, über die Straße gehen, tragen). Jede hat ihre eigene Datei.
+- **Wegläufer**: Gemeinsames Können aller Figuren, die einem Weg folgen (Hund, Maus, Kind, Fußgänger, Kellner).
+- **Baukasten**: Werkzeug, mit dem alle Häuser gebaut werden: Kisten, Wände, Öffnungen, Treppen, Dächer, Möbel.
+- **Öffnung**: Lücke in einer Wand (Tür, Fenster, Katzenklappe). Ihre Stelle zählt immer ab dem Anfangspunkt der Wand.
+- **Kollider**: Unsichtbare feste Wand für die Physik.

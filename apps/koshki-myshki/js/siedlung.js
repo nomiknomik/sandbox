@@ -3,36 +3,13 @@
 // Geheimräume haben "geheim": true – hinein kommt man nur durch eine Katzenklappe.
 // Koordinaten in der Datei sind "lokal" (0,0 = Ecke des Hauses), hier wird x/z vom Haus dazugezählt.
 import * as THREE from '../vendor/three.js';
-import { mat, holzmat } from './modelle.js';
+import { mat } from './modelle.js';
 import { belag } from './texturen.js';
-import { meterUV } from './formen.js';
 import { wasserMat as machWasser, beckenMat } from './garten.js';
-import { verkleben } from './haus.js';
+import { minus, wandTeile, verkleben, DECKE } from './baukasten.js';
 
 const T = THREE;
-const AUSSEN = 0.25, INNEN = 0.15, DECKE = 0.2;
-// Größe der Öffnungen in Metern
-const OEFF = {
-  tuer:     { breite: 0.9,  hoehe: 2.1, unten: 0 },
-  tor:      { breite: 1.8,  hoehe: 2.3, unten: 0 },
-  glastuer: { breite: 1.4,  hoehe: 2.2, unten: 0 },          // raus auf den Balkon
-  klappe:   { breite: 0.38, hoehe: 0.42, unten: 0 },         // nur für Katzen
-  fenster:  { breite: 1.2,  hoehe: 1.2, unten: 0.9, glas: true },
-};
-
-// Rechteck minus Loch → bis zu 4 Rechtecke
-function minus(rects, l) {
-  const out = [];
-  for (const r of rects) {
-    if (l.x1 <= r.x0 || l.x0 >= r.x1 || l.z1 <= r.z0 || l.z0 >= r.z1) { out.push(r); continue; }
-    if (l.z0 > r.z0) out.push({ ...r, z1: l.z0 });
-    if (l.z1 < r.z1) out.push({ ...r, z0: l.z1 });
-    const z0 = Math.max(r.z0, l.z0), z1 = Math.min(r.z1, l.z1);
-    if (l.x0 > r.x0) out.push({ ...r, x1: l.x0, z0, z1 });
-    if (l.x1 < r.x1) out.push({ ...r, x0: l.x1, z0, z1 });
-  }
-  return out;
-}
+const AUSSEN = 0.25, INNEN = 0.15;
 const tief = o => JSON.parse(JSON.stringify(o));
 
 // "kopie": ein Haus übernimmt die Etagen eines anderen (plus eigene Extra-Sachen)
@@ -87,26 +64,9 @@ export function baueSiedlung(sd, scene, bau, wasserListe) {
     wasserListe.push({ name, x0, x1, z0, z1, y0, flaeche });
   }
 
-  // Treppe (immer Richtung +x): Stufen zum Anschauen + glatte Rampe für die Katze
-  function treppe(x0, x1, z0, z1, y, rise) {
-    const L = x1 - x0, B = z1 - z0, n = Math.max(2, Math.round(rise / 0.18)), run = L / n;
-    const stufe = holzmat('#C48A54'), seite = mat('#F1ECE2');
-    for (let i = 0; i < n; i++) {
-      const h = (i + 1) * rise / n;
-      kiste(x0 + i * run, x0 + (i + 1) * run, y + h - 0.04, y + h, z0, z1, stufe, false);
-      kiste(x0 + i * run, x0 + (i + 1) * run, y, y + h - 0.04, z0 + 0.01, z1 - 0.01, seite, false);
-      if (i > 0) bau.kollider(x0 + (i + 0.5) * run, y + i * rise / n / 2, (z0 + z1) / 2, run, i * rise / n, B);
-    }
-    const a = Math.atan2(rise, L), d = 0.1;
-    const q = new T.Quaternion().setFromEuler(new T.Euler(0, 0, a));
-    bau.kollider(x0 + L / 2 + Math.sin(a) * d / 2, y + rise / 2 - Math.cos(a) * d / 2, (z0 + z1) / 2, Math.hypot(L, rise), d, B, q);
-  }
-
   // Wand von a nach b (gerade entlang x oder z) mit Öffnungen
   function wand(ax, az, bx, bz, y, h, t, oeffnungen, innenMat, aussenMat, aussenSeite) {
-    const langX = Math.abs(bx - ax) > Math.abs(bz - az);
-    const s0g = langX ? Math.min(ax, bx) : Math.min(az, bz), len = langX ? Math.abs(bx - ax) : Math.abs(bz - az);
-    const quer = langX ? az : ax, ext = aussenMat ? t / 2 : 0;
+    const { langX, s0: s0g, quer, teile } = wandTeile([ax, az], [bx, bz], h, oeffnungen, aussenMat ? t / 2 : 0);
     const stueck = (s0, s1, y0, y1) => {
       const a = s0g + s0, b = s0g + s1, q0 = quer - t / 2, q1 = quer + t / 2;
       const box = (qa, qb, m, fest) => langX ? kiste(a, b, y + y0, y + y1, qa, qb, m, fest) : kiste(qa, qb, y + y0, y + y1, a, b, m, fest);
@@ -117,16 +77,10 @@ export function baueSiedlung(sd, scene, bau, wasserListe) {
         langX ? bau.kollider((a + b) / 2, y + (y0 + y1) / 2, quer, b - a, y1 - y0, t) : bau.kollider(quer, y + (y0 + y1) / 2, (a + b) / 2, t, y1 - y0, b - a);
       } else box(q0, q1, innenMat, true);
     };
-    const oe = (oeffnungen || []).map(o => {
-      const d = { ...OEFF[o.typ], ...o };
-      return { ...d, s0: d.pos - d.breite / 2, s1: d.pos + d.breite / 2 };
-    }).sort((p, q) => p.s0 - q.s0);
-    let s = -ext;
-    for (const o of oe) {
-      stueck(s, o.s0, 0, h);
-      if (o.unten > 0) stueck(o.s0, o.s1, 0, o.unten);
-      if (o.unten + o.hoehe < h) stueck(o.s0, o.s1, o.unten + o.hoehe, h);
-      if (o.glas) {            // Glasscheibe: man sieht raus, fällt aber nicht runter
+    for (const teil of teile) {
+      const o = teil.oeffnung;
+      if (!o) { stueck(teil.s0, teil.s1, teil.y0, teil.y1); continue; }
+      if (o.typ === 'fenster') {            // Glasscheibe: man sieht raus, fällt aber nicht runter
         const a = s0g + o.s0, b = s0g + o.s1;
         langX ? glas(a, b, y + o.unten, y + o.unten + o.hoehe, quer - 0.02, quer + 0.02) : glas(quer - 0.02, quer + 0.02, y + o.unten, y + o.unten + o.hoehe, a, b);
         const r = mat('#FBFAF6', { r: 0.5 });
@@ -138,9 +92,7 @@ export function baueSiedlung(sd, scene, bau, wasserListe) {
         langX ? kiste(a - 0.03, b + 0.03, y + o.hoehe, y + o.hoehe + 0.04, quer - t / 2 - 0.01, quer + t / 2 + 0.01, r, false)
               : kiste(quer - t / 2 - 0.01, quer + t / 2 + 0.01, y + o.hoehe, y + o.hoehe + 0.04, a - 0.03, b + 0.03, r, false);
       }
-      s = o.s1;
     }
-    stueck(s, len + ext, 0, h);
   }
 
   // Fenster automatisch verteilen (nicht auf Türen und nicht dort, wo innen eine Wand anstößt)
@@ -197,11 +149,10 @@ export function baueSiedlung(sd, scene, bau, wasserListe) {
       // --- Innenwände ---
       for (const w of e.waende || []) {
         const [ax, az] = L(...w.a), [bx, bz] = L(...w.b);
-        // pos zählt ab dem kleineren Ende der Wand
         wand(ax, az, bx, bz, y, wh, INNEN, w.o, innen, null, 0);
       }
       // --- Treppe nach oben ---
-      if (e.treppe && h.etagen[i + 1]) { const t = e.treppe; treppe(X + t.x0, X + t.x1, Z + t.z0, Z + t.z1, y, h.etagen[i + 1].y - y); }
+      if (e.treppe && h.etagen[i + 1]) { const t = e.treppe; bau.treppe({ x0: X + t.x0, x1: X + t.x1, z0: Z + t.z0, z1: Z + t.z1 }, y, h.etagen[i + 1].y - y, g); }
       // --- Pools ---
       for (const p of e.pools || []) {
         if (p.erhoeht) becken(p.name, X + p.x0, X + p.x1, Z + p.z0, Z + p.z1, y, y + 0.6, y + 0.5);
@@ -232,20 +183,7 @@ export function baueSiedlung(sd, scene, bau, wasserListe) {
     const oben = h.etagen[h.etagen.length - 1], dachY = oben.y + (oben.h || 2.8);
     if (!oben.offen) {
       kiste(X - AUSSEN / 2, X + W + AUSSEN / 2, dachY - DECKE, dachY, Z - AUSSEN / 2, Z + D + AUSSEN / 2, deckeMat);
-      if (h.dach === 'sattel') {
-        const dm = belag('dachziegel', null, null, { color: h.dachfarbe || '#B5523B' }), dh = 2.0, ueber = 0.4;
-        const schraeg = Math.hypot(D / 2 + ueber, dh);
-        for (const s of [-1, 1]) {
-          const p = new T.Mesh(meterUV(new T.BoxGeometry(W + 2 * ueber, 0.15, schraeg), 0), dm);
-          p.position.set(X + W / 2, dachY + dh / 2, Z + D / 2 + s * (D / 4 + ueber / 2));
-          p.rotation.x = s * Math.atan2(dh, D / 2 + ueber); p.castShadow = true; g.add(p);
-        }
-        const giebel = new T.Shape([new T.Vector2(-D / 2, 0), new T.Vector2(D / 2, 0), new T.Vector2(0, dh)]);
-        for (const x of [X, X + W]) {
-          const m = new T.Mesh(meterUV(new T.ExtrudeGeometry(giebel, { depth: 0.2, bevelEnabled: false })), fassade);
-          m.rotation.y = Math.PI / 2; m.position.set(x - 0.1, dachY, Z + D / 2); m.castShadow = true; g.add(m);
-        }
-      }
+      if (h.dach === 'sattel') bau.satteldach({ x0: X, x1: X + W, z0: Z, z1: Z + D }, dachY, 2.0, h.dachfarbe || '#B5523B', fassade, g);
     }
     h._etagen = etagenOut;
     for (const v of h.verstecke || []) verstecke.push({ ...v, x0: X + v.x0, x1: X + v.x1, z0: Z + v.z0, z1: Z + v.z1, y: h.etagen.find(e => e.id === v.etage).y });

@@ -7,7 +7,7 @@ import { mat } from './modelle.js';
 import { belag } from './texturen.js';
 import { meterUV, knetfigur } from './formen.js';
 import { arm as baueArm, bein, fussGelenk, doppelt } from './figur.js';
-import { verkleben } from './haus.js';
+import { verkleben } from './baukasten.js';
 import { baueWegnetz } from './wege.js';
 import { Babulya } from './bewohner.js';
 import { Maus } from './tiere.js';
@@ -222,7 +222,6 @@ export function baueGlibbon(ctx) {
   return {
     id: 'glibbon', x: X, z: Z, pad, feld, netz, bewohner, maeuse, hunde, himmel, gras, schwerkraft: 0.8,
     licht: { sonne: '#FFE3F2', nebel: '#8E5FA8', nah: 26, fern: 105, umgebung: umgebungsBild('.05, .16, .19', '.95, .6, .85', '.3, .24, .62', '1., .9, .95') },
-    naepfe: [{ x: A.x - 2.8, z: A.z + 1.8 }, { x: B.x + 2.4, z: B.z + 2.6 }].map(n => ({ ...n, y: 0, warte: 0 })),
     verstecke: [{ name: 'in der Kristall-Höhle', x0: hx - 0.6, x1: hx + 0.6, z0: hz - 0.6, z1: hz + 0.8, y: 0 }],
     schatz: [],
     ort(p) {
@@ -285,7 +284,7 @@ export function baueAurelia(ctx) {
   const netz = baueWegnetz(P, world, R); netz.sperren(pad.x, pad.z, 1.1);
   const himmel = planetenHimmel(scene, { oben: '#05060F', mitte: '#1E1630', horizont: '#D98A3A', monde: [{ d: [0.35, 0.4, -0.85], r: 0.13, f: '#B78BFF' }, { d: [-0.75, 0.5, -0.4], r: 0.05, f: '#5FA8FF' }] });
   return {
-    id: 'aurelia', x: X, z: Z, pad, feld, netz, bewohner: [], maeuse: [], hunde: [], himmel, gras: null, naepfe: [], verstecke: [], schwerkraft: 0.5, verteilen,
+    id: 'aurelia', x: X, z: Z, pad, feld, netz, bewohner: [], maeuse: [], hunde: [], himmel, gras: null, verstecke: [], schwerkraft: 0.5, verteilen,
     licht: { sonne: '#FFE9C0', nebel: '#A8703A', nah: 30, fern: 110, umgebung: umgebungsBild('.5, .3, .08', '1.15, .72, .3', '.12, .1, .2', '1.3, 1.1, .8') },
     get schatz() { return schatz; },
     nehmen(s) { s.da = false; lose.remove(s.m, s.s); },

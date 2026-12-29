@@ -5,18 +5,18 @@ import * as THREE from '../vendor/three.js';
 import { GLTFLoader } from '../vendor/three.js';
 import * as ton from './ton.js';
 import { hundeFell } from './fell.js';
+import { Laeufer, siehtKatze } from './laeufer.js';
 
 const T = THREE;
 const LAUF = 1.1, RENNEN = 3.4;
 
-export class Hund {
+export class Hund extends Laeufer {
   constructor(scene, world, R, netz, haus, def) {
-    this.world = world; this.R = R; this.netz = netz; this.def = def;
-    this.e = haus.etagen.findIndex(x => x.id === def.etage);
-    this.y = haus.etagen[this.e].y;
-    this.pos = new T.Vector3(def.x, this.y, def.z);
-    this.yaw = 0; this.zustand = 'runde'; this.runde = 0; this.weg = null; this.warte = 2;
-    this.bellWarte = 0; this.jagdZeit = 0; this.tempo = 0; this.gebellt = 0; this.anim = 'Idle';
+    const e = haus.etagen.findIndex(x => x.id === def.etage), y = haus.etagen[e].y;
+    super({ x: def.x, y, z: def.z }, netz, e);
+    this.world = world; this.R = R; this.def = def; this.y = y;
+    this.zustand = 'runde'; this.runde = 0; this.warte = 2;
+    this.bellWarte = 0; this.jagdZeit = 0; this.gebellt = 0; this.anim = 'Idle';
     this.wurzel = new T.Group(); scene.add(this.wurzel);
     new GLTFLoader().load('modelle/hund.glb', g => {
       const m = g.scene;
@@ -42,33 +42,25 @@ export class Hund {
     this.aktion = neu; this.anim = name;
   }
 
-  frei(x, z) { const c = this.netz.zelle(this.e, x, z); return c >= 0 && this.netz.frei[c]; }
-  wegZu(x, z) { const p = this.netz.pfad(this.e, this.pos.x, this.pos.z, this.e, x, z); return p ? p.map(q => ({ x: q.x, z: q.z })) : null; }
-
   siehtKatze(katze) {
-    if (katze.versteckt) return false;
-    const k = katze.pos, a = { x: this.pos.x, y: this.pos.y + 0.35, z: this.pos.z };
-    const dx = k.x - a.x, dy = k.y - a.y, dz = k.z - a.z, l = Math.hypot(dx, dy, dz);
-    if (l > 7 || Math.abs(katze.fuesse.y - this.y) > 1.6) return false;
-    const hit = this.world.castRay(new this.R.Ray(a, { x: dx / l, y: dy / l, z: dz / l }), l + 0.2, true, this.R.QueryFilterFlags.EXCLUDE_DYNAMIC);
-    return !!hit && hit.collider.handle === katze.col.handle;
+    return Math.abs(katze.fuesse.y - this.y) <= 1.6 && siehtKatze(this, { x: this.pos.x, y: this.pos.y + 0.35, z: this.pos.z }, katze, 7);
   }
 
   // Gibt 'wuff' zurück, wenn er gerade bellt (dann ärgern sich die Menschen)
   schritt(dt, katze) {
     let ergebnis = null, tempo = 0;
     this.bellWarte -= dt;
-    const k = katze.fuesse, dxz = Math.hypot(k.x - this.pos.x, k.z - this.pos.z);
+    const k = katze.fuesse, dxz = this.abstand(k);
     const sieht = this.siehtKatze(katze);
     const bellen = () => { if (this.bellWarte <= 0) { this.bellWarte = 1.4; ton.wuff(); ergebnis = 'wuff'; this.gebellt++; this.bellAnim = 0.6; } };
 
     if (this.zustand === 'runde') {
       if (sieht) { this.zustand = 'jagd'; this.jagdZeit = 0; this.weg = null; bellen(); }
       else if (this.warte > 0) this.warte -= dt;
-      else if (!this.weg || !this.weg.length) {
+      else if (!this.unterwegs) {
         const r = this.def.runde[this.runde++ % this.def.runde.length];
         this.weg = this.wegZu(r[0], r[1]);
-        if (!this.weg || !this.weg.length) this.warte = 1; else this.warte = 0;
+        this.warte = this.unterwegs ? 0 : 1;
       }
       tempo = LAUF;
     } else if (this.zustand === 'jagd') {
@@ -85,17 +77,8 @@ export class Hund {
       if (this.warte <= 0) { this.zustand = 'runde'; this.warte = 1; }
     }
     // Wegpunkte abgehen
-    if (this.weg && this.weg.length && tempo > 0) {
-      const z = this.weg[0], dx = z.x - this.pos.x, dz = z.z - this.pos.z, l = Math.hypot(dx, dz);
-      const s = Math.min(l, tempo * dt);
-      if (l > 0.001) { this.pos.x += dx / l * s; this.pos.z += dz / l * s; }
-      if (l > 0.05) { let d = Math.atan2(dx, dz) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * 10); }
-      if (l < 0.1) this.weg.shift();
-      this.tempo = s / dt;
-    } else {
-      this.tempo = 0;
-      if (this.zustand === 'jagd') { let d = Math.atan2(k.x - this.pos.x, k.z - this.pos.z) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * 8); }
-    }
+    if (this.unterwegs && tempo > 0) this.folgeWeg(dt, tempo, { weich: 10 });
+    else { this.tempo = 0; if (this.zustand === 'jagd') this.schauZu(k, dt * 8); }
     return ergebnis;
   }
 

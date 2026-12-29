@@ -5,18 +5,17 @@
 import * as THREE from '../vendor/three.js';
 import { mat } from './modelle.js';
 import { kinderAnzug } from './anzug.js';
+import { Laeufer } from './laeufer.js';
 import { kopf as baueKopf, arm as baueArm, bein, rumpf } from './figur.js';
 
 const T = THREE;
 const TEMPO = 1.3, FOLGEN = 3.0;
 
-export class Kind {
+export class Kind extends Laeufer {
   constructor(scene, netz, haus, def) {
-    this.netz = netz; this.def = def;
-    this.e = haus.etagen.findIndex(x => x.id === def.etage);
-    this.y = haus.etagen[this.e].y;
-    this.pos = new T.Vector3(def.x, this.y, def.z);
-    this.yaw = 0; this.weg = null; this.warte = 2; this.runde = 0; this.tempo = 0; this.phase = 0;
+    const e = haus.etagen.findIndex(x => x.id === def.etage), y = haus.etagen[e].y;
+    super({ x: def.x, y, z: def.z }, netz, e);
+    this.def = def; this.y = y; this.warte = 2; this.runde = 0; this.phase = 0;
     this.leckerliWarte = 0; this.rettenWarte = 0; this.winken = 0;
     this.m = baueKind(); scene.add(this.m.wurzel);
     this.haus = haus; this.world = netz.world; this.anzug = kinderAnzug(this.m);
@@ -41,29 +40,24 @@ export class Kind {
     return this.hof.pfad(0, p.x, p.z, 0, z.x, z.z);
   }
   // ziel = Katze oder Rampe der Rakete
-  unterwegs(dt, katze, aus) {
+  mitkommen(dt, katze, aus) {
     this.tempo = 0;
     if (this.art === 'bord' || this.art === 'rampe') return aus;
     const k = this.rampe || katze.fuesse, z = this.art === 'heim' ? { x: this.def.x, y: this.y, z: this.def.z } : k, p = this.pos;
     const d = Math.hypot(z.x - p.x, z.z - p.z), da = d < (this.rampe ? 0.45 : this.art === 'heim' ? 0.4 : 1.15) && Math.abs(z.y - p.y) < 1.6;
-    if (this.art === 'wartet') { this.yaw = Math.atan2(katze.fuesse.x - p.x, katze.fuesse.z - p.z); this.boden(dt); return aus; }
+    if (this.art === 'wartet') { this.schauZu(katze.fuesse); this.boden(dt); return aus; }
     if (da) {
       this.weg = null; this.nichtHin = 0;
       if (this.art === 'heim') { this.art = 'zuhause'; this.e = this.etageVon(p.y); this.warte = 2; aus.daheim = true; return aus; }
       if (this.rampe) aus.anRampe = true;
-      this.yaw = Math.atan2(z.x - p.x, z.z - p.z);
+      this.schauZu(z);
     } else {
       const treppe = this.weg?.[0]?.treppe; this.planZeit -= dt;
       if (this.planZeit <= 0 && !treppe) {
         this.planZeit = 0.7; const w = this.planen(z);
         if (w && w.length) { this.weg = w; this.nichtHin = 0; } else { this.weg = null; this.nichtHin += 0.7; if (this.nichtHin > 2 && this.nichtHin < 2.8) aus.kommNicht = true; if (this.nichtHin > 15) this.nichtHin = 0; }
       }
-      if (this.weg?.length) {
-        const q = this.weg[0], dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz), v = Math.min(FOLGEN, 1.4 + Math.max(0, d - 1.2) * 0.8), s = Math.min(l, v * dt);
-        if (l > 0.001) { p.x += dx / l * s; p.z += dz / l * s; let w = Math.atan2(dx, dz) - this.yaw; w = Math.atan2(Math.sin(w), Math.cos(w)); this.yaw += w * Math.min(1, dt * 9); }
-        if (l < 0.12) this.weg.shift();
-        this.tempo = s / dt;
-      }
+      this.folgeWeg(dt, Math.min(FOLGEN, 1.4 + Math.max(0, d - 1.2) * 0.8), { nah: 0.12, weich: 9 });
       // Auf fremden Planeten gibt es so viel zu sehen … manchmal bleibt das Kind stehen und staunt
       if (this.planet && !this.rampe && (this.staunZeit -= dt) < 0) { this.art = 'wartet'; this.weg = null; this.winken = 2; aus.staunt = true; }
     }
@@ -74,8 +68,6 @@ export class Kind {
     const p = this.pos, h = this.world.boden(p.x, p.y + 0.7, p.z);
     if (h !== null) p.y += (h - p.y) * Math.min(1, dt * 14);
   }
-  wegZu(x, z) { const p = this.netz.pfad(this.e, this.pos.x, this.pos.z, this.e, x, z); return p ? p.map(q => ({ x: q.x, z: q.z })) : null; }
-
   // miaut = hat die Katze gerade miaut?  Gibt { leckerli } oder { rettet: figur } zurück
   schritt(dt, katze, bewohner, miaut) {
     const aus = {};
@@ -89,19 +81,16 @@ export class Kind {
       if (jaeger) { this.rettenWarte = 30; this.winken = 2; aus.rettet = jaeger; this.weg = null; this.warte = 3; }
     }
     // Gerufen? Dann hinter der Katze her (siehe unten). Sonst herumlaufen
-    if (this.art !== 'zuhause') return this.unterwegs(dt, katze, aus);
+    if (this.art !== 'zuhause') return this.mitkommen(dt, katze, aus);
     if (this.warte > 0) this.warte -= dt;
-    else if (!this.weg || !this.weg.length) {
+    else if (!this.unterwegs) {
       const r = this.def.runde[this.runde++ % this.def.runde.length];
       this.weg = this.wegZu(r[0], r[1]); this.warte = this.weg ? 0 : 1;
     }
     this.tempo = 0;
-    if (this.weg && this.weg.length && this.warte <= 0) {
-      const z = this.weg[0], dx = z.x - this.pos.x, dz = z.z - this.pos.z, l = Math.hypot(dx, dz), s = Math.min(l, TEMPO * dt);
-      if (l > 0.001) { this.pos.x += dx / l * s; this.pos.z += dz / l * s; this.yaw = Math.atan2(dx, dz); }
-      if (l < 0.1) { this.weg.shift(); if (!this.weg.length) this.warte = 2 + Math.random() * 4; }
-      this.tempo = s / dt;
-    } else if (d < 3 && gleich) this.yaw = Math.atan2(k.x - this.pos.x, k.z - this.pos.z);   // schaut zur Katze
+    if (this.unterwegs && this.warte <= 0) {
+      if (this.folgeWeg(dt, TEMPO) && !this.unterwegs) this.warte = 2 + Math.random() * 4;
+    } else if (d < 3 && gleich) this.schauZu(k);   // schaut zur Katze
     return aus;
   }
 

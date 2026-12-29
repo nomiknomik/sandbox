@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three.js';
 import { mat } from './modelle.js';
 import { belag } from './texturen.js';
-import { verkleben } from './haus.js';
+import { verkleben } from './baukasten.js';
 
 const T = THREE;
 // Hier steht der Landeplatz zu Hause (Mitte der Luke): auf der Wiese westlich vom Gartenzaun

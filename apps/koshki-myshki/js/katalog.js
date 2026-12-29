@@ -88,5 +88,7 @@ export const OEFFNUNG = {
   tuer:     { breite: 0.9,  hoehe: 2.1, unten: 0 },
   haustuer: { breite: 1.0,  hoehe: 2.1, unten: 0, zu: true },
   fenster:  { breite: 1.2,  hoehe: 1.2, unten: 0.9 },
+  tor:      { breite: 1.8,  hoehe: 2.3, unten: 0 },
+  glastuer: { breite: 1.4,  hoehe: 2.2, unten: 0 },    // raus auf den Balkon
   klappe:   { breite: 0.38, hoehe: 0.42, unten: 0 },   // кошачий ход: люди не пролезут
 };

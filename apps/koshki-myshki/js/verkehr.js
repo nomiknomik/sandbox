@@ -3,7 +3,7 @@
 // Überall sonst halten sie NICHT rechtzeitig – sie hupen nur. Also: aufpassen!
 import * as THREE from '../vendor/three.js';
 import { mat } from './modelle.js';
-import { PLAN } from './draussen.js';
+import { PLAN } from './plan.js';
 
 const T = THREE;
 const VON = -48, BIS = 68, LANG = BIS - VON;                 // Autos fahren von hier bis da und kommen dann wieder

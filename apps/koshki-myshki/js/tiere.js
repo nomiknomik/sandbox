@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.js';
 import { mat } from './modelle.js';
 import * as ton from './ton.js';
+import { Laeufer } from './laeufer.js';
 
 const T = THREE;
 
@@ -36,18 +37,17 @@ export async function echteFische(aquarien) {
 //           gefangen (zappelt im Maul der Katze) → heim (entwischt, rennt zum Loch)
 const LAUF = 0.7, FLUCHT = 1.7, HEIM = 3.0;     // Katze: gehen 2,4 / rennen 4,6 m/s
 
-export class Maus {
+export class Maus extends Laeufer {
   constructor(scene, netz, haus, def) {
-    this.netz = netz;
-    this.e = haus.etagen.findIndex(x => x.id === def.etage);
-    this.y = haus.etagen[this.e].y;
+    const e = haus.etagen.findIndex(x => x.id === def.etage), y = haus.etagen[e].y;
+    super({ x: def.x, y, z: def.z }, netz, e);
+    this.y = y;
     const r = (def.rot || 0) * Math.PI / 180;
     this.richtung = { x: Math.sin(r), z: Math.cos(r) };   // wohin das Loch schaut
     this.loch = { x: def.x, z: def.z };
     this.tuer = { x: def.x + this.richtung.x * 0.45, z: def.z + this.richtung.z * 0.45 };   // vor dem Loch
-    this.pos = new T.Vector3(def.x, this.y, def.z);
-    this.yaw = r; this.zustand = 'loch'; this.warte = 4; this.weg = null; this.ziel = null;
-    this.phase = 0; this.tempo = 0; this.piepWarte = 0; this.schutz = 0;
+    this.yaw = r; this.zustand = 'loch'; this.warte = 4;
+    this.phase = 0; this.piepWarte = 0; this.schutz = 0;
     this.m = baueMaus(def.farben); if (def.umbau) def.umbau(this.m);
     scene.add(this.m.wurzel);
     // Mauseloch an der Wand: dunkler Bogen
@@ -60,7 +60,6 @@ export class Maus {
   get sichtbar() { return this.zustand !== 'loch'; }
   get fangbar() { return (this.zustand === 'raus' || this.zustand === 'flucht') && this.schutz <= 0; }
 
-  frei(x, z) { const c = this.netz.zelle(this.e, x, z); return c >= 0 && this.netz.frei[c]; }
   freieStrecke(a, b) {
     const l = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(l / 0.15);
     for (let i = 1; i <= n; i++) if (!this.frei(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return false;
@@ -68,8 +67,7 @@ export class Maus {
   }
   // Weg zum Loch: erst übers Wegnetz zur Tür, dann hinein
   heimWeg() {
-    const p = this.netz.pfad(this.e, this.pos.x, this.pos.z, this.e, this.tuer.x, this.tuer.z) || [];
-    return [...p.map(q => ({ x: q.x, z: q.z })), { x: this.tuer.x, z: this.tuer.z }, { x: this.loch.x, z: this.loch.z }];
+    return [...(this.wegZu(this.tuer.x, this.tuer.z) || []), { x: this.tuer.x, z: this.tuer.z }, { x: this.loch.x, z: this.loch.z }];
   }
   zufallsZiel() {
     for (let i = 0; i < 12; i++) {
@@ -94,7 +92,7 @@ export class Maus {
       if (this.warte <= 0 && katzeNah > 2.2) { this.zustand = 'raus'; this.weg = [{ x: this.tuer.x, z: this.tuer.z }]; this.warte = 0; }
     } else if (this.zustand === 'raus') {
       if (katzeNah < 1.2) { this.zustand = 'flucht'; this.weg = this.heimWeg(); this.piep(); this.schreck = 0.7; }
-      else if (!this.weg || !this.weg.length) {
+      else if (!this.unterwegs) {
         this.warte -= dt;
         if (this.warte <= 0) { this.weg = [this.zufallsZiel()]; this.warte = 1 + Math.random() * 2.5; this.schnuppern = 0; }
         else this.schnuppern = (this.schnuppern || 0) + dt;
@@ -126,18 +124,12 @@ export class Maus {
       return ergebnis;
     }
     // Wegpunkte abgehen
-    if (this.weg && this.weg.length && tempo > 0) {
-      const z = this.weg[0], dx = z.x - this.pos.x, dz = z.z - this.pos.z, l = Math.hypot(dx, dz);
-      const s = Math.min(l, tempo * dt);
-      if (l > 0.001) { this.pos.x += dx / l * s; this.pos.z += dz / l * s; this.yaw = Math.atan2(dx, dz); }
-      this.tempo = tempo;
-      if (l < 0.06) {
-        this.weg.shift();
-        if (!this.weg.length && (this.zustand === 'flucht' || this.zustand === 'heim')) {
-          // nach dem Fang bleibt sie länger drin
-          this.warte = this.zustand === 'heim' ? 20 : 8 + Math.random() * 8;
-          this.zustand = 'loch';
-        }
+    if (this.unterwegs && tempo > 0) {
+      const da = this.folgeWeg(dt, tempo, { nah: 0.06 });
+      if (da && !this.unterwegs && (this.zustand === 'flucht' || this.zustand === 'heim')) {
+        // nach dem Fang bleibt sie länger drin
+        this.warte = this.zustand === 'heim' ? 20 : 8 + Math.random() * 8;
+        this.zustand = 'loch';
       }
     } else this.tempo = 0;
     this.pos.y = this.y;

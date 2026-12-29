@@ -1,6 +1,8 @@
 // Наша кошка: как она выглядит и как двигается.
 import * as THREE from '../vendor/three.js';
 import { baueFellkatze, fellZeit } from './fell.js';
+import { dreheZu } from './laeufer.js';
+import { Gesundheit } from './gesundheit.js';
 
 const T = THREE;
 export const RADIUS = 0.13, HALB = 0.05;          // форма «капсула»: кошка 36 см высотой
@@ -24,7 +26,7 @@ export class Katze {
     this.ctrl = c;
     this.vy = 0; this.amBoden = false; this.yaw = 0; this.phase = 0; this.tempo = 0;
     this.pfoteZeit = 0; this.miauZeit = 0; this.luftZeit = 0;
-    this.schub = { x: 0, z: 0 }; this.unverwundbar = 0;
+    this.schub = { x: 0, z: 0 }; this.gesundheit = new Gesundheit();
     this.start = start;
     this.modell = baueFellkatze();
     scene.add(this.modell.wurzel);
@@ -59,7 +61,7 @@ export class Katze {
     // steht auf etwas, das fährt (Staubsauger)? Dann fährt sie mit
     if (this.plattform) { want.x += this.plattform.x; want.z += this.plattform.z; if (!ichSicht) this.yaw += this.plattform.dreh || 0; this.plattform = null; }
     const abkl = Math.exp(-4 * dt); this.schub.x *= abkl; this.schub.z *= abkl;
-    if (this.unverwundbar > 0) this.unverwundbar -= dt;
+    this.gesundheit.schritt(dt);
     this.ctrl.computeColliderMovement(this.col, want, this.R.QueryFilterFlags.EXCLUDE_SENSORS);
     const m = this.ctrl.computedMovement();
     const p = this.body.translation();
@@ -72,9 +74,7 @@ export class Katze {
     // Blickrichtung des Körpers
     if (ichSicht) this.yaw = blick;
     else if (st > 0.05) {
-      const ziel = Math.atan2(mx, mz);
-      let d = ziel - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.yaw += d * Math.min(1, dt * 12);
+      this.yaw = dreheZu(this.yaw, Math.atan2(mx, mz), dt * 12);
     }
   }
 
@@ -100,7 +100,7 @@ export class Katze {
     if (ein.springen && !unter && w.luft !== false) { this.vy = SPRUNG * 0.9; this.wasser = null; this.rausSprung = 0.5; this.gesprungen = true; this.luftZeit = 1; }
     const want = { x: (mx * v + this.schub.x) * dt, y: this.vy * dt, z: (mz * v + this.schub.z) * dt };
     const abkl = Math.exp(-3 * dt); this.schub.x *= abkl; this.schub.z *= abkl;
-    if (this.unverwundbar > 0) this.unverwundbar -= dt;
+    this.gesundheit.schritt(dt);
     this.ctrl.computeColliderMovement(this.col, want, this.R.QueryFilterFlags.EXCLUDE_SENSORS);
     const m = this.ctrl.computedMovement();
     this.body.setNextKinematicTranslation({ x: p.x + m.x, y: p.y + m.y, z: p.z + m.z });
@@ -109,18 +109,17 @@ export class Katze {
     this.unterWasser = unter || w.luft === false;
     if (ichSicht) this.yaw = blick;
     else if (st > 0.05) {
-      let d = Math.atan2(mx, mz) - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.yaw += d * Math.min(1, dt * 8);
+      this.yaw = dreheZu(this.yaw, Math.atan2(mx, mz), dt * 8);
     }
   }
 
   // Weggeschleudert (von der Pfanne)
-  stoss(dx, dz) { const l = Math.hypot(dx, dz) || 1; this.schub = { x: dx / l * 5, z: dz / l * 5 }; this.vy = 5; this.unverwundbar = 2.5; }
+  stoss(dx, dz) { const l = Math.hypot(dx, dz) || 1; this.schub = { x: dx / l * 5, z: dz / l * 5 }; this.vy = 5; }
 
   // Bild aktualisieren (Beine, Schwanz …)
   zeichne(dt, zeit, sichtbar) {
     const md = this.modell, p = this.body.translation();
-    md.wurzel.visible = sichtbar && !(this.unverwundbar > 0 && Math.floor(zeit * 10) % 2);
+    md.wurzel.visible = sichtbar && !(!this.gesundheit.verwundbar && Math.floor(zeit * 10) % 2);
     md.wurzel.position.set(p.x, p.y - MITTE, p.z);
     md.wurzel.rotation.y = this.yaw;
     // platt wie ein Pfannkuchen (vom Auto) – zum Glück nur kurz, wie im Zeichentrick

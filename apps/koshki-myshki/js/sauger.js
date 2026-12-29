@@ -2,22 +2,21 @@
 // Kommt er der Katze von der Seite zu nah → sie erschrickt! Springt sie oben drauf → sie fährt mit.
 import * as THREE from '../vendor/three.js';
 import { mat } from './modelle.js';
+import { Laeufer } from './laeufer.js';
 
 const T = THREE;
 const RADIUS = 0.17, HOEHE = 0.09, TEMPO = 0.4;
 
-export class Sauger {
+export class Sauger extends Laeufer {
   constructor(scene, world, R, netz, haus, def) {
-    this.netz = netz;
-    this.e = haus.etagen.findIndex(x => x.id === def.etage);
-    this.y = haus.etagen[this.e].y;
-    this.pos = new T.Vector3(def.x, this.y, def.z);
+    const e = haus.etagen.findIndex(x => x.id === def.etage), y = haus.etagen[e].y;
+    super({ x: def.x, y, z: def.z }, netz, e);
+    this.y = y;
     this.richtung = Math.random() * Math.PI * 2; this.drehen = 0; this.schreckWarte = 3;
     this.body = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(def.x, this.y + HOEHE / 2, def.z));
     world.createCollider(R.ColliderDesc.cylinder(HOEHE / 2, RADIUS).setFriction(1), this.body);
     this.m = baueSauger(); scene.add(this.m.wurzel);
   }
-  frei(x, z) { const c = this.netz.zelle(this.e, x, z); return c >= 0 && this.netz.frei[c]; }
 
   // Gibt zurück: { schreck: true } oder { fahren: true } (oder nichts)
   schritt(dt, katze, scherben, scene) {
