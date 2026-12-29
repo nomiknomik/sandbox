@@ -28,14 +28,16 @@ function geraet(nr, x, z) {
     maeuse: [new Maus(szene, netz, haus, { etage: 'eg', x: 0, z: 0 })], hunde: [], sauger: [] };
   g.kind = kindAttrappe();
   g.kindRufen = () => { g.kind.art = 'folgt'; g.gerufen = (g.gerufen || 0) + 1; };
+  // Planeten werden erst gebaut, wenn jemand sie braucht
+  g.raum = { ort: 'erde', frei: true, planeten: {}, baue(id) { if (!this.planeten[id]) { g.gebaut = (g.gebaut || 0) + 1; this.planeten[id] = planet(id); } return this.planeten[id]; } };
   g.zusammen = { nr, andere: new Map(), ereignis: (m, an) => g.post(JSON.parse(JSON.stringify(m)), an) };
   const sachen = { beginne() {}, ende() {}, stand: () => [], uebernimm() {} };
   g.welt = new Welt({ zusammen: g.zusammen, sachen, aquarium: { umgekippte: () => [], kippe() {} }, bewohner: [], maeuse: g.maeuse, hunde: g.hunde, sauger: g.sauger,
-    bau: { dyn: [] }, aufgaben: g.aufgaben, katze, kind: g.kind, kindRufen: () => g.kindRufen(), raum: { ort: 'erde', frei: true }, ton: { wuff() {} },
+    bau: { dyn: [] }, aufgaben: g.aufgaben, katze, kind: g.kind, kindRufen: () => g.kindRufen(), raum: g.raum, ton: { wuff() {} },
     meldung: t => g.meldungen.push(t), gefangen: () => { g.gefangen++; g.aufgaben.melde('maus'); }, mausRaus() {}, hundBellt() { g.gebellt = (g.gebellt || 0) + 1; } });
   return g;
 }
-const stand = g => ({ p: [g.katze.pos.x, g.katze.pos.y, g.katze.pos.z], y: 0, s: true, o: 'erde', v: false, vw: true });
+const stand = g => ({ p: [g.katze.pos.x, g.katze.pos.y, g.katze.pos.z], y: 0, s: g.raum.frei, o: g.raum.ort, v: false, vw: true });
 // Gastgeber (Katze 0) und Mitspieler (Katze 1) verbinden
 function paar(a = [3, 3], b = [8, 8]) {
   const wirt = geraet(0, ...a), gast = geraet(1, ...b);
@@ -46,7 +48,7 @@ function paar(a = [3, 3], b = [8, 8]) {
     gast.welt.figurenHoeren(JSON.parse(JSON.stringify(wirt.welt.figuren())));
   };
   wirt.welt.beginne('wirt'); gast.welt.beginne('gast'); abgleich(); wirt.welt.dazu(1);
-  const lauf = (s = DT) => { for (let t = 0; t < s - 1e-9; t += DT) { wirt.welt.tiereSchritt(DT); abgleich(); gast.welt.tiereSchritt(DT); wirt.welt.kindSchritt(1); gast.welt.kindSchritt(1); } };
+  const lauf = (s = DT) => { for (let t = 0; t < s - 1e-9; t += DT) { wirt.welt.tiereSchritt(DT); abgleich(); gast.welt.tiereSchritt(DT); wirt.welt.kindSchritt(1); gast.welt.kindSchritt(1); wirt.welt.schmuckSchritt(); gast.welt.schmuckSchritt(); } };
   return { wirt, gast, lauf };
 }
 // die Maus sitzt beim Gastgeber an dieser Stelle und schnuppert
@@ -211,4 +213,78 @@ test('das Kind rettet nur die Katze, die selbst gejagt wird', () => {
   const [a, b] = [oma(), oma()]; wirt.welt.c.bewohner.push(a); gast.welt.c.bewohner.push(b);
   a.wen = 1; lauf();
   assert.deepEqual([wirt.welt.meineJaeger().length, gast.welt.meineJaeger().length], [0, 1]);
+});
+
+// ---------- Die Planeten ----------
+function planet(id) {
+  if (id === 'glibbon') return { bewohner: [oma()], maeuse: [new Maus(szene, netz, haus, { etage: 'eg', x: 0, z: 0 })], hunde: [] };
+  // Goldplanet: drei Plätze, an denen Schmuck liegen kann
+  const p = { bewohner: [], maeuse: [], hunde: [], schatz: [],
+    verteilen(runde) { p.runde = runde; p.schatz = [0, 1, 2].map(i => ({ i, da: true })); },
+    nehmen(s) { s.da = false; } };
+  p.verteilen(); return p;
+}
+const fliege = (g, ort) => { g.raum.ort = ort; if (ort !== 'erde') g.raum.baue(ort); };
+const da = g => g.raum.planeten.aurelia.schatz.map(s => s.da);
+const nimm = (g, i) => { const p = g.raum.planeten.aurelia; p.nehmen(p.schatz[i]); g.welt.schmuckGenommen(i); };
+
+test('ist ein Mitspieler auf Glibbon, rechnet der Gastgeber auch dort – ohne selbst hinzufliegen', () => {
+  const { wirt, gast, lauf } = paar();
+  fliege(gast, 'glibbon'); lauf(0.1);
+  assert.equal(wirt.gebaut, 1);
+  wirt.raum.planeten.glibbon.bewohner[0].yaw = 2; lauf(0.1);
+  assert.equal(gast.raum.planeten.glibbon.bewohner[0].yaw, 2);
+});
+test('die Aliens jagen die Katze, die den Unsinn gemacht hat, und treffen nur sie', () => {
+  const { wirt, gast, lauf } = paar();
+  const getroffen = [];
+  for (const g of [wirt, gast]) { g.welt.c.getroffen = b => getroffen.push([g.nr, b]); fliege(g, 'glibbon'); }
+  lauf(0.1);
+  const alien = wirt.raum.planeten.glibbon.bewohner[0];
+  alien.aergern = () => { alien.zustand = 'jagd'; alien.wut = 80; return true; };
+  gast.welt.aergern({ x: 0, y: 0, z: 0 }, 60, true);
+  assert.equal(alien.wen, 1);
+  alien.schritt = (dt, katze) => (alien.ziel = katze, 'treffer'); wirt.welt.bewohnerSchritt(DT);
+  assert.equal(alien.ziel.pos.x, gast.katze.pos.x);
+  assert.deepEqual(getroffen, [[1, gast.raum.planeten.glibbon.bewohner[0]]]);
+  lauf();
+  assert.equal(gast.welt.meineJaeger().length, 1); assert.equal(wirt.welt.meineJaeger().length, 0);
+});
+test('die Aliens sehen keine Katze, die woanders ist', () => {
+  const { wirt, gast, lauf } = paar();
+  fliege(gast, 'glibbon'); lauf(0.1);
+  const alien = wirt.raum.planeten.glibbon.bewohner[0];
+  wirt.welt.bewohnerSchritt(DT);
+  assert.equal(alien.gesehen.at(-1).versteckt, true);      // der Gastgeber ist zu Hause
+});
+test('die Alienmaus sehen alle, und der Mitspieler kann sie fangen', () => {
+  const { wirt, gast, lauf } = paar([9, 9], [2, 2]);
+  fliege(gast, 'glibbon'); lauf(0.1);
+  const [w, g] = [wirt, gast].map(x => x.raum.planeten.glibbon.maeuse[0]);
+  Object.assign(w, { zustand: 'raus', warte: 99, weg: null, schutz: 0, schreck: 9 }).pos.set(2, 0, 2.3); gast.katze.pos.z = 2; lauf();
+  assert.equal(g.pos.z, w.pos.z);
+  assert.equal(gast.welt.fange(), true); lauf();
+  assert.deepEqual([g.zustand, gast.gefangen, wirt.gefangen], ['gefangen', 1, 0]);
+});
+test('aufgehobener Schmuck verschwindet bei allen, auch bei wem erst später landet', () => {
+  const { wirt, gast, lauf } = paar();
+  fliege(gast, 'aurelia'); lauf(0.1); nimm(gast, 1); lauf(0.1);
+  fliege(wirt, 'aurelia'); lauf(0.1);
+  assert.deepEqual(da(wirt), [true, false, true]);
+  nimm(wirt, 0); lauf(0.1);
+  assert.deepEqual(da(gast), [false, false, true]);
+  assert.equal(gast.raum.planeten.aurelia.runde, wirt.raum.planeten.aurelia.runde);   // überall dasselbe Stück
+});
+test('war keine Katze mehr auf dem Goldplaneten, liegt wieder überall Schmuck', () => {
+  const { gast, lauf } = paar();
+  fliege(gast, 'aurelia'); lauf(0.1); nimm(gast, 2); lauf(0.1);
+  fliege(gast, 'erde'); lauf(0.1); fliege(gast, 'aurelia'); lauf(0.1);
+  assert.deepEqual(da(gast), [true, true, true]);
+});
+test('nach dem gemeinsamen Spiel stehen auch die Aliens wieder allein da', () => {
+  const { wirt, gast, lauf } = paar();
+  for (const g of [wirt, gast]) fliege(g, 'glibbon');
+  lauf(0.1); wirt.raum.planeten.glibbon.maeuse[0].zustand = 'raus'; lauf(0.1);
+  gast.welt.ende();
+  assert.equal(gast.raum.planeten.glibbon.maeuse[0].zustand, 'loch');
 });

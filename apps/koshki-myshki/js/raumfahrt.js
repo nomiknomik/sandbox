@@ -109,14 +109,21 @@ export class Raumfahrt {
   landen(id) {
     this.zustand = 'landung'; this.t = -0.9; this.zielId = id; this.nah = null; $('blende').textContent = `${ZIELE[id].emoji} Landeanflug auf ${ZIELE[id].name} …`; $('blende').classList.add('zeig'); this.gebaut = false;
   }
+  // Einen Planeten bauen, falls es ihn noch nicht gibt – auch ohne hinzufliegen (js/welt.js)
+  baue(id) {
+    if (this.planeten[id]) return this.planeten[id];
+    const c = this.c, p = this.planeten[id] = (id === 'glibbon' ? baueGlibbon : baueAurelia)(c);
+    this.kolliderFuer(id, p.pad.x, p.pad.z); p.env = c.umgebungBauen(p.licht.umgebung); c.neuerPlanet(p);
+    if (p.gras) p.gras.halme.visible = p.gras.blumen.visible = false;
+    return p;
+  }
   // Während der Bildschirm dunkel ist: Planet bauen (nur beim ersten Mal) und hinstellen
   ankommen(id) {
     const c = this.c; this.ort = id; const alt = this.planet;
     if (alt) { alt.himmel.visible = false; if (alt.gras) alt.gras.halme.visible = alt.gras.blumen.visible = false; }
     if (id === 'erde') this.planet = null;
     else {
-      if (!this.planeten[id]) { const p = this.planeten[id] = (id === 'glibbon' ? baueGlibbon : baueAurelia)(c); this.kolliderFuer(id, p.pad.x, p.pad.z); p.env = c.umgebungBauen(p.licht.umgebung); c.neuerPlanet(p); }
-      this.planet = this.planeten[id]; this.planet.himmel.visible = true; this.planet.verteilen?.();
+      this.planet = this.baue(id); this.planet.himmel.visible = true; this.planet.verteilen?.();
     }
     c.katze.schwerkraft = this.planet?.schwerkraft || 1; c.ortswechsel(this.planet);
     c.scene.add(this.rakete.wurzel); if (this.kind.art === 'bord' && !this.kind.fremd) { this.kind.ort = id; this.kind.planet = this.planet; }
@@ -167,7 +174,7 @@ export class Raumfahrt {
     const { katze, tasche, meldung, schalk, aufgaben } = this.c, k = katze.fuesse, s = this.planet.schatz.find(s => s.da && Math.hypot(k.x - s.x, k.z - s.z) < (mitPfote ? 0.75 : 0.42) && Math.abs(k.y - s.y) < 0.8);
     if (!s) { this.vollGesagt = null; return false; } if (!mitPfote && this.vollGesagt === s) return false;
     const e = tasche.einpacken(s.id), w = SCHMUCK.find(q => q.id === s.id);
-    if (e === 'ok') { this.planet.nehmen(s); ton.juhu(); schalk(w.punkte, `${w.emoji} ${w.name} eingepackt!`); aufgaben.melde('gold'); }
+    if (e === 'ok') { this.planet.nehmen(s); this.c.genommen?.(s.i); ton.juhu(); schalk(w.punkte, `${w.emoji} ${w.name} eingepackt!`); aufgaben.melde('gold'); }
     else { this.vollGesagt = s; if (e === 'keine') { tasche.zeig(true); meldung('🎒 Du brauchst eine Tasche! Such dir links eine aus.'); } else meldung('🎒 Die Tasche ist voll! Bring den Schmuck nach Hause in die Geheimkammer.'); }
     return true;
   }

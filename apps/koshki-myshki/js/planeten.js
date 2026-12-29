@@ -273,9 +273,12 @@ export function baueAurelia(ctx) {
   const lose = new T.Group(); scene.add(lose); let schatz = [];
   const strahlM = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending, vertexShader: 'varying float vY; void main() { vY = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying float vY; void main() { gl_FragColor = vec4(vec3(1., .82, .4) * pow(1. - vY, 1.6) * .13, 1.); }' });
   const strahlG = new T.CylinderGeometry(0.13, 0.2, 1.7, 20, 1, true).translate(0, 0.85, 0);
-  function verteilen() {
+  // zusammen gespielt: mit derselben «runde» liegt auf jedem Gerät dasselbe (js/welt.js)
+  let runde;
+  function verteilen(neueRunde) {
+    runde = neueRunde; const los = runde ? zufall(runde) : Math.random; if (runde) los();   // der erste Wurf ist zu vorhersehbar
     lose.clear(); schatz = orte.map(([x, y, z, art], i) => {
-      const id = art || SCHMUCK[Math.floor(Math.random() * SCHMUCK.length)].id, m = new T.Group(); m.add(baueSchmuck(id)); m.position.set(X + x, y + 0.26, Z + z);
+      const id = art || SCHMUCK[Math.floor(los() * SCHMUCK.length)].id, m = new T.Group(); m.add(baueSchmuck(id)); m.position.set(X + x, y + 0.26, Z + z);
       const s = new T.Mesh(strahlG, strahlM); s.position.set(X + x, y, Z + z); s.renderOrder = 6; lose.add(m, s); return { id, m, s, x: X + x, y, z: Z + z, i, da: true };
     });
   }
@@ -286,7 +289,7 @@ export function baueAurelia(ctx) {
   return {
     id: 'aurelia', x: X, z: Z, pad, feld, netz, bewohner: [], maeuse: [], hunde: [], himmel, gras: null, verstecke: [], schwerkraft: 0.5, verteilen,
     licht: { sonne: '#FFE9C0', nebel: '#A8703A', nah: 30, fern: 110, umgebung: umgebungsBild('.5, .3, .08', '1.15, .72, .3', '.12, .1, .2', '1.3, 1.1, .8') },
-    get schatz() { return schatz; },
+    get schatz() { return schatz; }, get runde() { return runde; },
     nehmen(s) { s.da = false; lose.remove(s.m, s.s); },
     ort(p) { const r = Math.abs(p.x - X) < 4.2 && Math.abs(p.z - Z - TZ) < 3.6; return { name: 'Aurelia · ' + (r ? 'Goldtempel' : Math.max(Math.abs(p.x - pad.x), Math.abs(p.z - pad.z)) < FELD ? 'Landeplatz' : 'Goldwüste') }; },
     schritt(zeit) { for (const s of schatz) if (s.da) { s.m.rotation.y = zeit * 1.4 + s.i; s.m.position.y = s.y + 0.26 + Math.sin(zeit * 2 + s.i) * 0.04; } feld.blinken(zeit, false); },

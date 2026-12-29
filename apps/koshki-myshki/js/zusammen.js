@@ -136,7 +136,7 @@ export class Zusammen {
       <div id="zStatus"></div>
       <button id="zLos">▶ Spielen</button>
       <button class="leise" id="zZurueck">← Zurück</button>
-      <div class="klein">Gemeinsam: alle Sachen, Aufgaben, Oma und Opa, das Kind, Maus, Hund, Staubsauger, die Rakete.</div></div>`;
+      <div class="klein">Gemeinsam: alle Sachen, Aufgaben, Oma und Opa, das Kind, Maus, Hund, Staubsauger, die Rakete, die Planeten.</div></div>`;
     // damit Tippen nicht die Katze steuert
     f.addEventListener('keydown', e => e.stopPropagation());
     try { $('zPasswort').value = localStorage.getItem(SPEICHER) || ''; } catch {}

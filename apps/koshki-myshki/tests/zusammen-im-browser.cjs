@@ -110,6 +110,35 @@ const { starte } = require('./im-browser.cjs');
     assert.equal((await kindGleich('wieder zu Hause')).o, 'erde');
     console.log('✓ der Gastgeber holt es ab und bringt es heim');
 
+    // Die Planeten: B ist noch auf Glibbon, A kommt nach (ohne Flug: direkt hingestellt)
+    const beame = (g, id) => in_(g, id => __km.raum.ankommen(id), id);
+    const glibbon = g => in_(g, () => { const p = __km.raum.planeten.glibbon; return [p.bewohner[0].body.translation(), p.maeuse[0].pos, p.hunde[0].pos].flatMap(q => [q.x, q.y, q.z]); });
+    await beame(a, 'glibbon'); await lauf(3);
+    const [wg, ag, bg] = await Promise.all(geraete.map(glibbon));
+    for (const o of [ag, bg]) wg.forEach((v, i) => assert(Math.abs(v - o[i]) < 0.6, `Glibbon: ${wg} ≠ ${o}`));
+    console.log('✓ Aliens, Alienmaus und Alienhund stehen überall an derselben Stelle, auch beim Gastgeber zu Hause');
+
+    // A macht Unsinn neben einem Alien: es jagt A
+    await in_(a, () => { const q = __km.raum.planeten.glibbon.bewohner[0].fuesse; __km.katze.teleport({ x: q.x + 1.5, y: 0.3, z: q.z }); });
+    await lauf(0.5); await in_(a, () => { __km.welt.aergern(__km.katze.fuesse, 60, true); }); await lauf(0.5);
+    const jagd = await Promise.all(geraete.map(g => in_(g, () => { const b = __km.raum.planeten.glibbon.bewohner[0]; return [b.zustand !== 'ruhe', b.wen]; })));
+    assert.deepEqual(jagd, [[true, 1], [true, 1], [true, 1]]);
+    console.log('✓ die Aliens jagen die Katze, die Unsinn macht');
+    await a.bild('zusammen-glibbon');
+
+    // Goldschmuck: A hebt etwas auf, B sieht es nicht mehr
+    await beame(a, 'aurelia'); await lauf(0.5); await beame(b, 'aurelia'); await lauf(1);
+    const schmuck = g => in_(g, () => __km.raum.planeten.aurelia.schatz.map(s => s.id + (s.da ? '' : ' weg')));
+    assert.deepEqual(await schmuck(a), await schmuck(b));
+    await in_(a, () => { __km.tasche.d.art = 'rucksack'; const s = __km.raum.planeten.aurelia.schatz[1]; __km.katze.teleport({ x: s.x, y: s.y + 0.2, z: s.z }); });
+    await lauf(1);
+    const nach = await schmuck(b);
+    assert(nach[1].endsWith(' weg'), `bei B liegt es noch: ${nach}`); assert.deepEqual(await schmuck(a), nach);
+    await beame(wirt, 'aurelia'); await lauf(0.5);
+    assert.deepEqual(await schmuck(wirt), nach, 'Gastgeber landet später');
+    console.log('✓ aufgehobener Schmuck verschwindet bei allen');
+    await b.bild('zusammen-aurelia');
+
     for (const g of geraete) assert.deepEqual(g.fehler, []);
   } finally {
     for (const g of geraete) await g.ende();

@@ -132,8 +132,8 @@ function kindDaheim(dt) {
   if (!welt.rolle) return;
   for (const kd of kinder) if (!kd.fremd && kd.ort === 'erde' && (kd.art === 'zuhause' || kd.art === 'heim')) kd.schritt(dt, NIEMAND, [], false);
 }
-// Zusammen spielen und zu Hause? Dann gehören alle Figuren allen
-const geteilt = () => !!welt?.rolle && leben.bewohner === bewohner;
+// Zusammen spielen? Dann gehören alle Figuren allen, auch auf den Planeten
+const geteilt = () => !!welt?.rolle;
 const aergern = (wo, plus, laut) => geteilt() ? welt.aergern(wo, plus, laut) : leben.bewohner.forEach(b => b.aergern(wo, plus, laut));
 const beruhigen = () => geteilt() ? welt.ruhig() : leben.bewohner.forEach(b => b.reset());
 const maeuse = (haus.maeuse || []).map(d => new Maus(scene, netz, haus, d));
@@ -434,7 +434,7 @@ function auspacken() {
 // Freundliche Aliens: Miau in der Nähe → sie streicheln die Katze (außer sie sind gerade sauer)
 function alienStreicheln() {
   const k = katze.fuesse, b = leben.bewohner.find(b => b.zustand === 'ruhe' && b.wut < 25 && !(b.streichelWarte > 0) && Math.hypot(b.fuesse.x - k.x, b.fuesse.z - k.z) < 2.4);
-  if (!b) return; b.streichelWarte = 15; b.warte = 3; b.weg = null; setTimeout(ton.schnurren, 300); gesundheit.heilen();
+  if (!b) return; b.streichelWarte = 15; welt.streicheln(b); setTimeout(ton.schnurren, 300); gesundheit.heilen();
   schalk(5, `👽 ${b.def.name}: „Blubb! So ein weiches Erdentier!“ 💕 +❤️`); aufgaben.melde('alienfreund');
 }
 
@@ -507,6 +507,7 @@ function unterwasserBild() {
 // ---------- Zusammen spielen: die Katzen der anderen Geräte ----------
 const zusammen = new Zusammen({ scene, katze, raum, garderobe, ton, meldung });
 raum.c.uebernehmen = () => welt.kindUebernehmen();
+raum.c.genommen = i => welt.schmuckGenommen(i);
 // Die Katze, der das Kind folgt: sitzt sie in der Rakete?
 raum.c.kindSteigtEin = () => !['frei', 'raus'].includes(zusammen.raketeVon(welt.kindWen));
 raum.c.kindParkt = () => zusammen.raketeVon(welt.kindWen) === 'drin';
@@ -530,7 +531,7 @@ function frame() {
   if (laeuft && raum.imFlug) {                       // im Weltall: eigene Szene
     raum.flugSchritt(dt, { ...ein, x: ein.x || ein.dreh, z: ein.z || ein.neig }, zeit);      // im All lenkt auch WASD
     if (welt.wirt) { welt.bewohnerSchritt(dt); welt.tiereSchritt(dt); world.step(); }       // zu Hause geht es weiter
-    kindDaheim(dt); welt.kindSchritt(dt);
+    kindDaheim(dt); welt.kindSchritt(dt); welt.schmuckSchritt();
     if (raum.imFlug) { nachbild.mEnde.uniforms.uHell.value = 1; nachbild.male(raum.weltall.szene, raum.weltall.kamera); fps(dt); return; }
   }
   if (laeuft) {
@@ -632,7 +633,7 @@ function frame() {
   unfall.schritt(katze);
   if (imKH && !unfall.aktiv('kh')) ausDemKrankenhaus();
   if (welt.rolle) sachen.schritt(dt);
-  welt.kindSchritt(dt);
+  welt.kindSchritt(dt); welt.schmuckSchritt();
   // Bewegliche Sachen nachziehen + zerbrechen?
   for (const d of bau.dyn) {
     if (d.weg) continue;
