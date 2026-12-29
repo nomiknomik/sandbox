@@ -279,10 +279,11 @@
 <div id="meldung"></div>
 <div id="version"></div>
 
+<script src="regeln.js"></script>
 <script src="grafik3d.js"></script>
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '7.3';
+const APP_VERSION = '7.4';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;
@@ -769,20 +770,20 @@ function gegnerMix(level, st = {}, frei = false) {
 
 function neuesSpiel(opt) {
   const st = STUFEN[opt.stufe] || STUFEN.normal;
-  S = { opt, st, duell: !!opt.duell, angriff: !opt.duell && !!opt.angriff, siege: [0, 0], farben: opt.farben || ['p1', 'p2'], spieler: opt.spieler, level: opt.duell || opt.angriff ? 1 : opt.level, t: 0, pt: 0, nid: 1, kid: 1, kv: 0, ton: [], tonNetz: [], md: [], pause: false,
+  S = { opt, st, netz: rolle === 'wirt', duell: !!opt.duell, angriff: !opt.duell && !!opt.angriff, siege: [0, 0], farben: opt.farben || ['p1', 'p2'], spieler: opt.spieler, level: opt.duell || opt.angriff ? 1 : opt.level, t: 0, pt: 0, nid: 1, kid: 1, kv: 0, ton: [], tonNetz: [], md: [], pause: false,
         sp: [...Array(opt.spieler)].map(() => ({ leben: st.leben - 1, punkte: 0, lvl: 0, aus: false, kills: [0, 0, 0, 0], warte: 0, extra: 0 })) };
   levelStart(S);
 }
 function levelStart(S) {
   const L = S.duell || S.angriff ? duellKarte(S.level) : levelHolen(S.level);
-  Object.assign(S, { levelName: L.n, karte: basisVorbereiten(viertelZuKarte(L.v), S.duell, S.angriff), mapVoll: true, panzer: [], kugeln: [], effekte: [], bonus: null,
+  Object.assign(S, { kartenId: Math.random(), levelName: L.n, karte: basisVorbereiten(viertelZuKarte(L.v), S.duell, S.angriff), mapVoll: true, panzer: [], kugeln: [], effekte: [], bonus: null,
     basisKaputt: false, basis2Kaputt: false, basisHp: S.duell ? 1 : S.st.adler || 1, adlerMax: S.duell ? 1 : S.st.adler || 1, sieger: -1, bonusT: 420, schaufel: 0, schaufel2: 0, uhr: 0, liste: gegnerMix(S.level, S.st, S.duell || S.angriff), gegnerIdx: 0, spawnT: 30, spawnOrt: 0,
     maxG: S.st.maxG + 1 + (S.spieler - 1), spawnPause: Math.max(50, 190 - S.level * 4 - (S.spieler - 1) * 20 + S.st.pause),
     phase: 'intro', pt: 0, endeT: 0, vorbei: false, pause: false, boss: 0, bossWarn: 0, bossMax: 0 });
   S.md.length = 0; S.kv++;
   if (S.st.stahl && !S.duell) ring(S, STAHL);              // Leicht: Adler von Anfang an hinter Stahl
   S.sp.forEach((p, i) => {
-    p.kills = [0, 0, 0, 0]; p.warte = 0;
+    p.kills = [0, 0, 0, 0]; p.warte = 0; p.drohneDa = false;
     if (S.duell) { p.leben = 2; p.aus = false; p.lvl = 0; }    // Duell: jede Runde fängt für beide gleich an (3 Panzer)
     if (p.aus) { p.aus = false; p.leben = 0; p.lvl = 0; }    // wer raus war, darf im neuen Level mit einem Panzer wieder mitmachen
     if (!p.weg) spielerSetzen(S, i);                        // weg = Gerät nicht mehr verbunden
@@ -1329,7 +1330,7 @@ function schritt(S, ein) {
   if (S.phase === 'spiel' && !S.duell && !S.angriff && S.gegnerIdx >= 20 && !S.boss && !S.panzer.some(p => p.sp < 0)) { S.boss = 1; S.bossWarn = 120; S.ton.push('warnung'); }
   if (S.bossWarn > 0 && --S.bossWarn === 0) bossSetzen(S);
   // Level geschafft?
-  if (S.phase === 'spiel' && (S.angriff ? S.basis2Kaputt : !S.duell && S.gegnerIdx >= 20 && S.boss === 2) && !S.panzer.some(p => p.sp < 0)) {
+  if (S.phase === 'spiel' && levelGeschafft(S)) {
     if (++S.endeT === 1) S.ton.push('geschafft');
     if (S.endeT > 170) bilanzStart(S);
   }
@@ -2528,7 +2529,7 @@ function einblendungenHD(V, blink, c = bg, W = W2D * GR, H = 224 * GR) {
     schrift(c, 'SPIELER ' + (V.sieger + 1), W / 2, 320, 12, V.sieger ? '#47D7E8' : '#FF9A4A', true);
     schrift(c, 'GEWINNT DIE RUNDE!', W / 2, 440, 7, '#FFE040', true);
   }
-  if (V.phase === 'spiel' && !V.duell && (V.angriff ? V.basis2Kaputt : V.gegnerIdx >= 20 && !V.panzer.some(p => p.sp < 0)) && !(V.opt && V.opt.demo)) {
+  if (V.phase === 'spiel' && levelGeschafft(V) && !(V.opt && V.opt.demo)) {
     const s = 12 + Math.round(Math.sin(HD.zeit * 0.15) * 1);
     schrift(c, 'GESCHAFFT!', W / 2, 360, s, '#FFE040', true);
   }
@@ -2802,7 +2803,7 @@ function zuAnsicht(S) {
   const a = { k: 's', t: S.t, ph: S.phase, pt: S.pt, lv: S.level, ln: S.levelName, pa: S.pause ? 1 : 0, bk: S.basisKaputt ? 1 : 0, du: S.duell ? 1 : 0, bh: S.basisHp, am: S.adlerMax || 1, an: S.angriff ? 1 : 0, b2: S.basis2Kaputt ? 1 : 0, sg: S.siege, si: S.sieger,
     uhr: S.uhr, gi: S.gegnerIdx, vb: S.vorbei ? 1 : 0, rek: rekord,
     P: S.panzer.map(p => [p.id, p.sp, p.typ, p.x, p.y, p.r, p.anim, p.spawn, p.schild > 0 ? 1 : 0, p.starr > 0 ? 1 : 0, p.hp, p.bonus ? 1 : 0, GROESSE(p), (p.turbo > 0 ? 1 : 0) + (p.doppel > 0 ? 2 : 0) + (p.schutz ? 4 : 0) + (p.drohne ? 8 : 0) + (p.stark ? 16 : 0)]),
-    BW: S.bossWarn || 0, BM: S.bossMax || 0, F: S.farben,
+    BO: S.boss || 0, BW: S.bossWarn || 0, BM: S.bossMax || 0, F: S.farben,
     K: S.kugeln.map(k => [k.id, Math.round(k.x), Math.round(k.y), k.r]),
     E: S.effekte.map(e => [e.art, Math.round(e.x), Math.round(e.y), e.t, e.w || 0]),
     B: S.bonus ? [S.bonus.art, S.bonus.x, S.bonus.y] : 0,
@@ -2877,7 +2878,7 @@ function ansichtLesen(a, vorher) {
   V.bonus = a.B ? { art: a.B[0], x: a.B[1], y: a.B[2] } : null;
   V.sp = a.SP.map(s => ({ leben: s[0], punkte: s[1], lvl: s[2], aus: !!s[3], kills: s.slice(4, 8), reserve: s[8] || 0 }));
   Object.assign(V, { t: a.t, phase: a.ph, pt: a.pt, level: a.lv, levelName: a.ln, pause: !!a.pa, basisKaputt: !!a.bk, duell: !!a.du, basisHp: a.bh, adlerMax: a.am, angriff: !!a.an, basis2Kaputt: !!a.b2, siege: a.sg, sieger: a.si, uhr: a.uhr,
-                     gegnerIdx: a.gi, vorbei: !!a.vb, rekord: a.rek, bossWarn: a.BW, bossMax: a.BM, farben: a.F, empfangen: performance.now(), alpha: 0 });
+                     gegnerIdx: a.gi, vorbei: !!a.vb, rekord: a.rek, boss: a.BO, bossWarn: a.BW, bossMax: a.BM, farben: a.F, empfangen: performance.now(), alpha: 0 });
 }
 
 // fern[i] = Knöpfe von Spieler i auf einem anderen Gerät (nur beim Gastgeber)
@@ -3349,7 +3350,7 @@ function editorSpeichern(zeigen) {
   if (E.nr >= 0 && liste[E.nr]) liste[E.nr].v = text;
   else { liste.push({ n: 'Eigenes ' + (liste.length + 1), v: text }); E.nr = liste.length - 1; }
   speicher.schreib('eigene', liste);
-  einst.level = LEVELS.length + E.nr + 1; einstSpeichern();
+  einst.level = KLASSIK.length + LEVELS.length + E.nr + 1; einstSpeichern();
   if (zeigen) meldung('Gespeichert als Level ' + einst.level + ' (' + liste[E.nr].n + ')');
   editorLeiste();
 }
@@ -3455,7 +3456,7 @@ function spielStarten(spieler) {
 }
 // Spielstand sichern: iPhone/iPad beenden Apps im Hintergrund manchmal einfach
 function spielSichern() {
-  if (!S || rolle !== 'lokal' || S.vorbei || S.ende) return;
+  if (!darfSichern(S, rolle)) return;
   speicher.schreib('stand', { ...S, karte: Array.from(S.karte).join(''), md: [], ton: [], tonNetz: [], pause: true });
 }
 function spielLaden() {
@@ -3471,19 +3472,21 @@ function spielLaden() {
 $('b-fortsetzen').onclick = () => { Ton.start(); if (!spielLaden()) menueAnpassen(); };
 addEventListener('pagehide', spielSichern);
 function spielEnde() {
-  const info = { spieler: S.spieler, level: S.level, punkte: S.sp.map(s => s.punkte), duell: S.duell, siege: S.siege, sieger: S.sieger };
+  const info = { angriff: S.angriff, spieler: S.spieler, level: S.level, punkte: S.sp.map(s => s.punkte), duell: S.duell, siege: S.siege, sieger: S.sieger };
   zumMenue();
   if (rolle === 'gast') return;
   $('e-text').innerHTML = info.duell ? '⚔️ <b>Spieler ' + (info.sieger + 1) + ' gewinnt!</b><br>Runden: <b>' + info.siege.join(' : ') + '</b>'
     : 'Bis <b>Level ' + info.level + '</b> gekommen<br>Punkte: <b>' + info.punkte.join(' / ') + '</b><br><span style="color:var(--sand)">Rekord: ' + rekord + '</span>';
   $('e-titel').textContent = info.duell ? 'SIEG!' : 'GAME OVER';
-  $('e-nochmal-text').textContent = info.duell ? 'REVANCHE!' : 'NOCHMAL AB LEVEL ' + einst.level;
+  $('e-nochmal-text').textContent = info.duell ? 'REVANCHE!' : 'NOCHMAL AB LEVEL ' + (info.angriff ? 1 : einst.level);
   zeigen('ende');
   $('e-nochmal').onclick = () => { Ton.start(); if (rolle === 'wirt' && !Netz.offen) rolle = 'lokal'; spielStarten(rolle === 'wirt' ? 1 + Netz.anzahl() : info.spieler); };
   $('e-menue').onclick = () => { zeigen('menue'); menueAnpassen(); };
 }
 function zumMenue() {
-  speicher.schreib('stand', null); eingabeZuletzt.fill(-1);
+  // Weiterspielen bleibt möglich: gelöscht wird der Stand nur, wenn das Spiel wirklich vorbei ist
+  if (istVorbei(S)) speicher.schreib('stand', null); else spielSichern();
+  eingabeZuletzt.fill(-1);
   S = null; modus = 'menue'; zeiger.clear();
   if (rolle === 'gast' && Netz.offen) { gastWarten(); return; }
   zeigen('menue'); menueAnpassen(); aufteilen();
