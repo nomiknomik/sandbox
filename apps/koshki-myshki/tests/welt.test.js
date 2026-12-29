@@ -101,3 +101,35 @@ test('ist das gemeinsame Spiel vorbei, fängt die Maus beim Mitspieler sauber ne
   gast.welt.ende();
   assert.equal(gast.maeuse[0].zustand, 'loch');
 });
+
+// Eine einfache Oma zum Prüfen: sie tut nichts, hat aber alles, was erzählt wird
+const oma = () => ({ yaw: 0, wut: 0, zustand: 'ruhe', tempo: 0, schlagZeit: 0, pusteZeit: 0, weg: null, warte: 0, gesehen: [],
+  body: { translation: () => ({ x: 0, y: 0, z: 0 }), setTranslation() {}, setNextKinematicTranslation() {} },
+  schritt(dt, katze) { this.gesehen.push(katze); return null; } });
+
+test('beim Mitspieler holt der Hund auch sichtbar zum Bellen aus', () => {
+  const { wirt, gast, lauf } = paar([9, 9], [2, 2]);
+  for (const g of [wirt, gast]) g.hunde.push(new Hund(szene, netz.world, netz.R, netz, haus, { etage: 'eg', x: 2, z: 3, runde: [[2, 3]] }));
+  gast.welt.figurenHoeren(wirt.welt.figuren()); lauf(); lauf(0.1);
+  assert.ok(gast.hunde[0].bellAnim > 0);
+});
+test('Opa kommt auch nach dem gemeinsamen Spiel wieder zu Atem', () => {
+  const { wirt, gast, lauf } = paar();
+  const [a, b] = [oma(), oma()]; wirt.welt.c.bewohner.push(a); gast.welt.c.bewohner.push(b);
+  Object.assign(a, { zustand: 'puste', pusteZeit: 2.5 }); lauf();
+  assert.equal(b.pusteZeit, 2.5);
+});
+test('geht die gejagte Katze, jagt Oma nicht plötzlich eine andere', () => {
+  const { wirt } = paar();
+  const o = oma(); wirt.welt.c.bewohner.push(o);
+  Object.assign(o, { zustand: 'jagd', wut: 80, wen: 1 }); wirt.zusammen.andere.clear();
+  wirt.welt.bewohnerSchritt(DT);
+  assert.deepEqual([o.zustand, o.wut, o.wen], ['ruhe', 0, 0]);
+});
+test('macht der Gastgeber Pause, geht es für die anderen weiter – ihn sieht dann keiner', () => {
+  const { wirt } = paar([2, 2], [8, 8]);
+  wirt.welt.c.pause = () => true;
+  const o = oma(); wirt.welt.c.bewohner.push(o); wirt.welt.bewohnerSchritt(DT);
+  assert.equal(o.gesehen[0].versteckt, true);
+  assert.deepEqual([...wirt.welt.katzen().keys()], [1]);
+});

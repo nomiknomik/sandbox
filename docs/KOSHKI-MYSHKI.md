@@ -164,6 +164,6 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 - Verbindungs-Dienst: `server/verbinden/` (Test `node test.mjs`, einrichten `bash server/verbinden/einrichten.sh`).
 
 ## Steuerung
-- Computer: WASD laufen, Maus schauen (Klick = Zeiger fangen), Leertaste springen,
+- Computer: Pfeile laufen, WASD oder Maus schauen (Klick = Zeiger fangen; alte Belegung unter ⚙️ wählbar), Leertaste springen,
   E/Klick Pfote, Q miauen, R tragen, T Aufgaben, C Kamera, G Kind rufen, Shift rennen.
 - iPad: linker Daumen Joystick, rechter Daumen schauen, Knöpfe rechts.

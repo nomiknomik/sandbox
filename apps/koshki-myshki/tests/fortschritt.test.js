@@ -39,3 +39,9 @@ test('zusammen spielen: der Mitspieler meldet an den Gastgeber und behält seine
   gast.allein();
   assert.equal(gast.anzahl, 0); assert.equal(gast.stand.maus, 1); assert.equal(new Fortschritt(s).stand.maus, 1);
 });
+
+test('zusammen geschafft: die Krone bleibt nicht fürs Alleinspielen', () => {
+  const gast = new Fortschritt(speicher()); let abgesetzt = 0; gast.neuBegonnen = () => abgesetzt++;
+  gast.gemeinsam(() => {}); gast.uebernimm(Object.fromEntries(AUFGABEN.map(a => [a.id, a.ziel])));
+  gast.allein(); assert.equal(abgesetzt, 1);
+});

@@ -7,7 +7,8 @@ const NIEMAND = { pos: WEIT_WEG, fuesse: WEIT_WEG, yaw: 0, versteckt: true };
 
 export class Welt {
   // c = { zusammen, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton,
-  //       meldung, getroffen, gefangen, mausRaus, hundBellt }
+  //       meldung, getroffen, gefangen, mausRaus, hundBellt, pause }
+  // pause() = der Gastgeber spielt gerade nicht (Krankenhaus, Klötzchen …)
   constructor(c) {
     Object.assign(this, { c, kaputt: new Set(), rolle: null, stand: '' });
     const vorher = c.aufgaben.geaendert;
@@ -15,6 +16,7 @@ export class Welt {
   }
   get wirt() { return this.rolle === 'wirt'; }
   get gast() { return this.rolle === 'gast'; }
+  get pause() { return !!this.c.pause?.(); }
   sende(m, nr) { this.c.zusammen.ereignis(m, nr); }
 
   beginne(rolle) { this.rolle = rolle; }
@@ -52,14 +54,16 @@ export class Welt {
   // so sieht die Katze eines Mitspielers für Oma aus
   ziel(nr) {
     const k = nr && this.c.zusammen.andere.get(nr);
-    if (!k) return this.c.katze;
+    if (!k) return this.pause ? NIEMAND : this.c.katze;
     const s = k.stand, p = k.pos;
     return { pos: p, fuesse: { x: p.x, y: p.y - MITTE, z: p.z }, yaw: k.yaw, versteckt: s.v || !s.s || s.o !== 'erde', gesundheit: { verwundbar: s.vw } };
   }
   // Ein Physik-Schritt für Oma und Opa (nur beim Gastgeber)
   bewohnerSchritt(dt) {
     for (const b of this.c.bewohner) {
-      const nr = b.wen && this.c.zusammen.andere.has(b.wen) ? b.wen : 0;
+      // Wer gejagt wurde, ist gegangen: beruhigen, nicht auf eine andere Katze losgehen
+      if (b.wen && !this.c.zusammen.andere.has(b.wen)) { this.ruhig(b.wen); b.wen = 0; }
+      const nr = b.wen || 0;
       if (b.schritt(dt, this.ziel(nr)) === 'treffer') {
         if (!nr) this.c.getroffen(b);
         else { b.wut = Math.max(0, b.wut - 35); this.sende({ e: 'treffer', b: this.c.bewohner.indexOf(b) }, nr); }
@@ -69,14 +73,14 @@ export class Welt {
   }
   // Was der Gastgeber 20-mal in der Sekunde über Oma und Opa erzählt
   omas() {
-    return this.c.bewohner.map(b => { const p = b.body.translation(); return { p: [p.x, p.y, p.z], y: b.yaw, w: b.wut, z: b.zustand, t: b.tempo, s: b.schlagZeit, sagt: b.sagt }; });
+    return this.c.bewohner.map(b => { const p = b.body.translation(); return { p: [p.x, p.y, p.z], y: b.yaw, w: b.wut, z: b.zustand, t: b.tempo, s: b.schlagZeit, u: b.pusteZeit, sagt: b.sagt }; });
   }
   omasHoeren(liste) {
     liste?.forEach((o, i) => {
       const b = this.c.bewohner[i]; if (!b) return;
       const p = { x: o.p[0], y: o.p[1], z: o.p[2] };
       b.body.setTranslation(p, true); b.body.setNextKinematicTranslation(p);
-      Object.assign(b, { yaw: o.y, wut: o.w, zustand: o.z, tempo: o.t, schlagZeit: o.s });
+      Object.assign(b, { yaw: o.y, wut: o.w, zustand: o.z, tempo: o.t, schlagZeit: o.s, pusteZeit: o.u });
       if (o.sagt && o.sagt.n !== b.sagtGehoert) { if (b.sagtGehoert !== undefined && this.c.raum.ort === 'erde') b.spruch = o.sagt.t; b.sagtGehoert = o.sagt.n; }
     });
   }
@@ -85,7 +89,7 @@ export class Welt {
   // Welche Katzen sind gerade zu Hause auf der Erde? Nummer → so wie die Tiere sie sehen
   katzen() {
     const { raum, katze, zusammen } = this.c, da = new Map();
-    if (raum.frei && raum.ort === 'erde') da.set(0, katze);
+    if (raum.frei && raum.ort === 'erde' && !this.pause) da.set(0, katze);
     for (const [nr, k] of zusammen.andere) if (k.stand.s && k.stand.o === 'erde') da.set(Number(nr), this.ziel(nr));
     return da;
   }
@@ -165,7 +169,7 @@ export class Welt {
     f.hunde.forEach((o, i) => {
       const h = this.c.hunde[i]; if (!h) return;
       h.pos.set(...o.p); Object.assign(h, { yaw: o.y, zustand: o.z, tempo: o.t });
-      if (da && h.gehoert !== undefined && o.w !== h.gehoert) this.c.hundBellt(h);
+      if (h.gehoert !== undefined && o.w !== h.gehoert) { h.bellAnim = 0.6; if (da) this.c.hundBellt(h); }
       h.gehoert = o.w;
     });
     f.sauger.forEach((o, i) => this.c.sauger[i]?.hoere(o));

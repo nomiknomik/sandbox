@@ -126,8 +126,10 @@ for (const b of bewohner) b.m.kamera = kamera;
 let leben = null;
 // (zusammen gespielt rechnet der Gastgeber die Figuren zu Hause: js/welt.js)
 let welt = null;
-const aergern = (wo, plus, laut) => welt?.rolle && leben.bewohner === bewohner ? welt.aergern(wo, plus, laut) : leben.bewohner.forEach(b => b.aergern(wo, plus, laut));
-const beruhigen = () => welt?.rolle && leben.bewohner === bewohner ? welt.ruhig() : leben.bewohner.forEach(b => b.reset());
+// Zusammen spielen und zu Hause? Dann gehören alle Figuren allen
+const geteilt = () => !!welt?.rolle && leben.bewohner === bewohner;
+const aergern = (wo, plus, laut) => geteilt() ? welt.aergern(wo, plus, laut) : leben.bewohner.forEach(b => b.aergern(wo, plus, laut));
+const beruhigen = () => geteilt() ? welt.ruhig() : leben.bewohner.forEach(b => b.reset());
 const maeuse = (haus.maeuse || []).map(d => new Maus(scene, netz, haus, d));
 const tropfen = new Tropfen(scene);
 const hunde = (haus.hunde || []).map(d => new Hund(scene, world, R, netz, haus, d));
@@ -258,8 +260,6 @@ function pfote() {
   }
 }
 
-// Zusammen spielen und zu Hause? Dann gehören Maus, Hund und Staubsauger allen
-const geteilt = () => !!welt.rolle && leben.bewohner === bewohner;
 function mausRaus(m) { if (!raum.planet && omasHaus.raumAn(katze.fuesse).etage === omasHaus.etagen[m.e]) meldung('🐭 Piep! Die Maus ist aus ihrem Loch gekommen!'); }
 function hundBellt(h) {
   ton.wuff();
@@ -499,7 +499,7 @@ function unterwasserBild() {
 // ---------- Zusammen spielen: die Katzen der anderen Geräte ----------
 const zusammen = new Zusammen({ scene, katze, raum, garderobe, ton, meldung });
 raum.c.andereNah = nah => zusammen.nahDran(nah); raum.c.anBord = () => zusammen.anBord();
-welt = zusammen.welt = new Welt({ zusammen, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton, meldung, getroffen, gefangen: mausGefangen, mausRaus, hundBellt });
+welt = zusammen.welt = new Welt({ zusammen, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton, meldung, getroffen, gefangen: mausGefangen, mausRaus, hundBellt, pause: () => !laeuft });
 
 // ---------- Игровой цикл ----------
 let laeuft = false, uhr = performance.now() / 1000, rest = 0, zeit = 0;
@@ -591,7 +591,7 @@ function frame() {
       springen = false;
       // Zusammen: Oma und Opa rechnet nur der Gastgeber – auch wenn er gerade auf einem Planeten ist
       if (welt.wirt) welt.bewohnerSchritt(SCHRITT);
-      if (!(welt.rolle && leben.bewohner === bewohner)) for (const b of leben.bewohner) if (b.schritt(SCHRITT, katze) === 'treffer') getroffen(b);
+      if (!geteilt()) for (const b of leben.bewohner) if (b.schritt(SCHRITT, katze) === 'treffer') getroffen(b);
       world.step();
       rest -= SCHRITT; n++;
     }
@@ -603,6 +603,11 @@ function frame() {
     heilen(dt);
     katze.langsam = unfall.tempoFaktor();
     for (const b of leben.bewohner) if (b.spruch) { meldung(b.emoji + ' ' + b.spruch); b.spruch = ''; }
+  }
+  // Macht der Gastgeber Pause (Krankenhaus, Klötzchen), geht die Welt für die anderen weiter
+  else if (welt.wirt) {
+    for (rest += dt; rest >= SCHRITT; rest -= SCHRITT) { welt.bewohnerSchritt(SCHRITT); world.step(); }
+    welt.tiereSchritt(dt);
   }
   unfall.schritt(katze);
   if (imKH && !unfall.aktiv('kh')) ausDemKrankenhaus();

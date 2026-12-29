@@ -49,6 +49,13 @@ const { starte } = require('./im-browser.cjs');
     await gleich('beim Bellen'); console.log(`✓ der Hund jagt B, ${bellen}-mal Bellen zählt für alle gleich`);
     await b.bild('zusammen-hund');
 
+    // Der Gastgeber muss ins Krankenhaus: für die anderen geht es weiter
+    const ort = g => in_(g, () => __km.sauger[0].pos.toArray());
+    await in_(wirt, () => __km.insKrankenhaus(true));
+    const frueher = await ort(a); await lauf(4); const jetzt = await ort(a);
+    assert(Math.hypot(jetzt[0] - frueher[0], jetzt[2] - frueher[2]) > 0.05, 'Staubsauger steht, solange der Gastgeber Pause macht');
+    console.log('✓ macht der Gastgeber Pause, geht die Welt weiter');
+
     for (const g of geraete) assert.deepEqual(g.fehler, []);
   } finally {
     for (const g of geraete) await g.ende();

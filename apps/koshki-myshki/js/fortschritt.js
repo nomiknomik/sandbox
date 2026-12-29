@@ -89,7 +89,9 @@ export class Fortschritt {
     if (!this.frisch) for (const a of neu) this.geschafft(a, this.alles);
     this.frisch = false; this.geaendert();
   }
-  allein() { if (!this.eigener) return; this.stand = this.eigener; this.eigener = this.senden = null; this.geaendert(); }
+  allein() { if (!this.eigener) return; this.stand = this.eigener; this.eigener = this.senden = null;
+    if (!this.alles) this.neuBegonnen();      // die gemeinsame Krone wieder absetzen
+    this.geaendert(); }
   #sichern() { if (this.senden) return;
     try { this.speicher.setItem(SPEICHER, JSON.stringify(this.stand)); } catch {} this.geaendert(); }
 }
