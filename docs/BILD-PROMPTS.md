@@ -1,13 +1,49 @@
 # Bild-Prompts für ChatGPT
 
 Wichtige Bilder (Icons, Logos, Titelbilder) entstehen mit ChatGPT – Claude schreibt
-den Prompt, baut das Ergebnis ein. Regeln: siehe `CLAUDE.md` → „Design-Bilder“.
+den Prompt, baut das Ergebnis ein.
 
 ## So geht's
 1. Prompt unten kopieren → in ChatGPT einfügen → Bild erzeugen lassen.
 2. Gefällt es nicht: nachbessern lassen („Stern größer“, „weniger Details“ …).
 3. Bild als **PNG** herunterladen und hier im Chat hochladen.
 4. Claude schneidet zu, verkleinert, optimiert und baut es ein.
+
+## Was ChatGPT malt und was Code bleibt
+- **Wichtige Bild-Elemente mit hohem Design-Anspruch** malt Claude **nicht** selbst
+  (keine selbstgebauten Vektor-/Canvas-Logos): App-Icons, Logos/Schriftzüge,
+  Titelbilder, Spielfiguren-Porträts, Startbildschirm-Kunst.
+- Stattdessen schreibt **Claude den Prompt** (Vorlage + Stilregeln: unten),
+  der Erwachsene erzeugt das Bild mit ChatGPT und lädt es hoch, Claude baut es ein
+  (zuschneiden, verkleinern, optimieren, in den Service-Worker-Cache).
+- Nur wenn es die Ressourcen nicht verschlechtert: Bilder klein halten (Icon-PNG
+  ≤ 60 KB bei 192 px, Bilder im Spiel als WebP, ≤ 150 KB pro Bild, ≤ 2 MB pro App),
+  keine Bilder für Dinge, die 60× pro Sekunde neu gemalt werden müssen.
+- Spielgrafik, die sich bewegt oder zerstört wird (Kacheln, Panzer, Effekte), bleibt Code.
+- Datenschutz gilt auch hier: keine echten Personen/Gesichter, kein Foto des Kindes als Vorlage.
+- Bei neuen Spielen von Anfang an: Icon-Prompt (+ ggf. Logo-Prompt) mitliefern.
+
+## Regeln für ChatGPT-Prompts (gelernt bei Stadtbaron)
+- **ChatGPT-Kontingent ist knapp:** möglichst viele Bilder in **einem** Prompt als
+  Bilderbogen (Sprite-Sheet). Bewährt: 1536×1024, **8 Spalten × 4 Reihen = 32 Bilder**
+  (oder 1024×1024, 4×4 = 16). Einen Prompt pro Nachricht, nur bei groben Fehlern nachbessern.
+- Prompt immer auf **Englisch**, als kopierbarer Codeblock, mit:
+  „**REAL transparent background (alpha channel, NOT a checkerboard pattern)**“,
+  „exactly N icons in a perfect grid of C columns x R rows, each centered in its own
+  equal cell with empty space around it“, „No grid lines, no frames, no text, no letters,
+  no numbers“, gleicher Stil/Größe/Blickwinkel (3/4), „clear and simple so they read at 30 px“,
+  „Own original designs, not from any existing board game“.
+- Inhalt **Reihe für Reihe** aufzählen (Row 1: …), kurze englische Begriffe.
+- Projekt-Stil: polished voxel / 3D pixel-art (Minecraft-like), toy-like, chunky,
+  soft light from top left, subtle gloss, bright cheerful colors, kid-friendly.
+- Keine echten Marken/Spielnamen im Prompt oder im Spiel (z. B. nicht „Monopoly“).
+- Einbauen: Raster ausschneiden, Alpha säubern (Schleier < ~60–90 weg), auf Inhalt
+  zuschneiden, 128–160 px **WebP** in `bilder/`, alle in den SW-Cache.
+  Malt ChatGPT doch ein **Karomuster**: von außen per Flood-Fill nur hellgraue,
+  *unruhige* Pixel entfernen; weiße Motive (Flugzeug, Zettel) und Löcher (Ring) einzeln prüfen.
+- Im Code: Emoji → Bild über eine Tabelle (`BILDER` + `bild(emoji)`), Emoji bleibt Ersatz,
+  im Fließtext (Verlauf, Meldungstext) bleiben Emojis.
+- Nach dem Einbauen Screenshot prüfen (Playwright) und Ergebnis hier abhaken.
 
 ## Gemeinsamer Stil (in jeden Prompt)
 - Look: **Voxel / 3D-Pixel-Art**, kantig, spielzeughaft, wie Minecraft, aber hochwertig

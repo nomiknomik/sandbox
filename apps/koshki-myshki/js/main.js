@@ -3,7 +3,7 @@ import * as THREE from '../vendor/three.js';
 import * as RAPIER from '../vendor/rapier.js';
 import { neuerBaukasten } from './baukasten.js';
 import { baueHaus } from './haus.js';
-import { setzeMoebel, mat } from './modelle.js';
+import { setzeMoebel } from './modelle.js';
 import { Katze } from './katze.js';
 import { VOLL } from './gesundheit.js';
 import { Babulya } from './bewohner.js';

@@ -3,7 +3,7 @@
 import * as THREE from '../vendor/three.js';
 import { mat, holzmat } from './modelle.js';
 import { dreheZu, siehtKatze } from './laeufer.js';
-import { kopf as baueKopf, arm as baueArm, bein, rumpf, doppelt, schnitt, fussGelenk } from './figur.js';
+import { kopf as baueKopf, arm as baueArm, bein, rumpf, schnitt, fussGelenk } from './figur.js';
 
 const T = THREE;
 const R_KAPS = 0.24, H_KAPS = 0.56, MITTE = R_KAPS + H_KAPS;   // рост ≈ 1,6 м

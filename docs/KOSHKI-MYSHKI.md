@@ -51,6 +51,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
   Neue Spielidee = neue Klasse mit `schritt(dt)`, bekommt in `main.js` das `spiel` (Katze, Landkarte, Aufgaben, Meldung …).
 - **Tests** (ohne Browser, unter 1 Sekunde): `cd apps/koshki-myshki && node --test tests/*.test.js`.
   Sie merken auch, wenn eine neue Datei in `sw.js` fehlt oder eine Aufgabe nie gemeldet wird.
+  Im Browser: `apps/koshki-myshki/tests/im-browser.cjs` (Zeit vorspulen, Katze versetzen, Bilder).
 - Möbel sind vorerst aus Grundformen gebaut. Später austauschbar gegen CC0-Modelle.
   **Woher die Modelle kommen (Stand v0.3):** kenney.nl blockt Programme (403), Quaternius liegt
   auf Google Drive (dort oft „Quota exceeded“). Funktioniert: Spiegel auf GitHub-Releases
@@ -90,7 +91,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
    Hindernissen, saugt Scherben, erschreckt die Katze, Katze kann oben mitfahren), **Kind** als Freund
    (`js/kind.js`: Kinderzimmer; Miau in der Nähe = Leckerli +❤️; gejagt beim Kind = es lenkt ab).
    Aufgaben jetzt 14.
-6. ✅ v0.8 – **Draußen** (`js/draussen.js`, Plan oben in der Datei): Katzenklappe neben der Haustür,
+6. ✅ v0.8 – **Draußen** (`js/draussen.js`, Plan in `js/plan.js`): Katzenklappe neben der Haustür,
    Terrassentür hinten. Straße mit 2 Spuren, **Autos** (`js/verkehr.js`): halten an der roten Ampel und am
    Zebrastreifen, sonst nur hupen + zu spät bremsen → „PLATT“ = −2 ❤️. **Fußgänger** (`js/leute.js`):
    Miau bei netten → streicheln (+5) / füttern (+❤️); Grummel-Leute (dunkle Kleidung, böse Augenbrauen)

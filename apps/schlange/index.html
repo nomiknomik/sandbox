@@ -113,7 +113,7 @@
 
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '0.8';
+const APP_VERSION = '0.8.1';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;
@@ -623,7 +623,7 @@ function malEssen(e, jetzt) {
   const px = sx(e.x + 0.5), py = sy(e.y + 0.5);
   if (!sichtbar(px, py, Z)) return;
   if (e.bis && e.bis - jetzt < 3000 && Math.floor(jetzt / 120) % 2) return;
-  const g = Z * (e.wert > 1 ? 0.4 : e.rest ? 0.2 : 0.25) * Math.min(1, (jetzt - e.geboren) / 250) * (1 + Math.sin(jetzt / 250 + e.x) * 0.08);
+  const g = Z * (e.wert > 1 ? 0.4 : e.rest ? 0.2 : 0.25) * Math.max(0, Math.min(1, (jetzt - e.geboren) / 250)) * (1 + Math.sin(jetzt / 250 + e.x) * 0.08);
   ctx.fillStyle = e.farbe + '44'; ctx.beginPath(); ctx.arc(px, py, g * 1.6, 0, 7); ctx.fill();
   ctx.fillStyle = e.farbe; ctx.beginPath(); ctx.arc(px, py, g, 0, 7); ctx.fill();
   ctx.fillStyle = '#fffc'; ctx.beginPath(); ctx.arc(px - g * 0.3, py - g * 0.35, g * 0.3, 0, 7); ctx.fill();

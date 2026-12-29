@@ -3,7 +3,6 @@
 // Mit dem Knopf 📣 kann man es rufen: dann läuft es der Katze hinterher – auch bis in die Rakete und auf fremde Planeten.
 // Wird die Katze gejagt und läuft zum Kind → es lenkt Oma/Opa ab („Guck mal, ein Eichhörnchen!“).
 import * as THREE from '../vendor/three.js';
-import { mat } from './modelle.js';
 import { kinderAnzug } from './anzug.js';
 import { Laeufer } from './laeufer.js';
 import { kopf as baueKopf, arm as baueArm, bein, rumpf } from './figur.js';

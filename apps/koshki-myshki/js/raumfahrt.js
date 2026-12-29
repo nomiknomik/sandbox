@@ -2,7 +2,7 @@
 //   zustand: frei (Katze läuft herum) → rein → drin (sitzt in der Rakete) → start → flug → landung → drin → raus → frei
 import * as THREE from '../vendor/three.js';
 import * as ton from './ton.js';
-import { baueRakete, baueLandefeld, baueSchacht, Rauch, PLATZ, RAMPE, ROT_KNOPF, PLATTE, FELD, GROESSE, katzenFarben } from './rakete.js';
+import { baueRakete, baueLandefeld, baueSchacht, Rauch, PLATZ, RAMPE, ROT_KNOPF, PLATTE, GROESSE, katzenFarben } from './rakete.js';
 import { Weltall, ZIELE } from './weltall.js';
 import { baueGlibbon, baueAurelia } from './planeten.js';
 import { katzenAnzug } from './anzug.js';

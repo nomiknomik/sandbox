@@ -1,0 +1,20 @@
+# Dieselbe Prüfung wie tools/veroeffentlichen.sh, falls jemand am Skript vorbei hochlädt
+name: Spiele prüfen
+on:
+  push:
+    branches: [claude/clever-fermi-123ssk]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/pruefen.mjs --seit "$SEIT"
+        env:
+          SEIT: ${{ github.event.before || github.event.pull_request.base.sha }}

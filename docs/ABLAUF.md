@@ -25,7 +25,7 @@ das *Warum* in einem Satz.
   (offline/Homescreen geht erst über https, also GitHub Pages)
 
 ## 5. Veröffentlichen
-Commit mit Satz, *was* neu ist („Schiffe kann man jetzt drehen“), Push.
+Commit mit Satz, *was* neu ist („Schiffe kann man jetzt drehen“), dann `bash tools/veroeffentlichen.sh`.
 Nach ~1 min auf GitHub Pages; in Safari → Teilen → „Zum Home-Bildschirm“.
 Version unten rechts zeigt, ob das Gerät schon die neue Version hat.
 
