@@ -161,6 +161,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 - ✅ v0.17: gemeinsame Rakete (`js/mitfliegen.js`): Knopf gilt für alle, wer drinsitzt fliegt mit, wer startet lenkt. Neues Fenster „Zusammen spielen“.
 - ✅ v0.18: gemeinsame Welt (`js/welt.js`: Vasen, Aufgaben, Oma/Opa, Anstupsen), Kamera folgt, ⚙️ Einstellungen (`js/einstellungen.js`), Pfeile laufen und WASD schauen (`js/steuerregeln.js`). Spezifikation: Issue 15.
 - ✅ v0.19: Maus, Hund und Staubsauger sind für alle dieselben (Gastgeber rechnet, `js/welt.js`; Test `tests/welt.test.js`). Wer die Maus fängt, hat sie im Maul.
+- ✅ v0.20: verschobene und getragene Sachen und das umgekippte Aquarium für alle (`js/sachen.js`, #17). Jedes Gerät rechnet die Physik selbst; wer etwas bewegt, meldet Start und Ruheplatz, Getragenes steht im 20-mal-Zettel der Katze.
 - Verbindungs-Dienst: `server/verbinden/` (Test `node test.mjs`, einrichten `bash server/verbinden/einrichten.sh`).
 
 ## Steuerung

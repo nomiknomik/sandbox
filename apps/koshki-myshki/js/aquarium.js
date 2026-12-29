@@ -16,6 +16,11 @@ export class Aquarium {
     const k = this.spiel.katze.fuesse;
     return this.aquarien.find(aq => !aq.umgekippt && Math.hypot(k.x - aq.x, k.z - aq.z) < 0.95 && k.y > aq.y - 0.2 && k.y < aq.y + 1.5) || null;
   }
+  // Die Aufräum-Uhr läuft immer, auch wenn die Katze gerade woanders ist
+  uhr(dt) { for (const aq of this.aquarien) if (aq.umgekippt && (aq.aufraeumen -= dt) <= 0) this.#aufraeumen(aq); }
+  // Zusammen spielen: was ist gerade umgekippt? und: bei mir auch umkippen (ohne Punkte)
+  umgekippte() { return this.aquarien.flatMap((aq, i) => aq.umgekippt ? [{ i, rest: aq.aufraeumen }] : []); }
+  kippe(i, rest = AUFRAEUMEN) { const aq = this.aquarien[i]; if (aq && !aq.umgekippt) this.#kippen(aq, rest); }
   // Pfote gedrückt. Gibt true zurück, wenn sie hier etwas tut
   pfote() {
     if (this.angelt) { this.#ergebnis(this.angeln.druecken()); return true; }
@@ -60,11 +65,20 @@ export class Aquarium {
 
   // ---------- Umwerfen (3× von oben schubsen) ----------
   #schubsen(aq) {
-    const { scene, tropfen, schalk, meldung, aufgaben, aergern } = this.spiel;
+    const { schalk, meldung, aufgaben, aergern } = this.spiel;
     aq.schubs = (aq.schubs || 0) + 1; aq.wackeln = 0.5;
     ton.hops();
     if (aq.schubs < 3) { meldung(`🐾 Schubs! (${aq.schubs}/3)`); return; }
-    aq.schubs = 0; aq.umgekippt = true; aq.kipp = 0; aq.aufraeumen = AUFRAEUMEN;
+    this.#kippen(aq);
+    this.spiel.umgekippt?.(this.aquarien.indexOf(aq));
+    aergern({ x: aq.x, y: aq.y, z: aq.z }, 100, true);
+    schalk(50, '🌊 SPLASCH! Das Aquarium ist umgekippt – alle kommen angerannt!');
+    aufgaben.melde('aquarium');
+  }
+  // Was man sieht und hört, wenn es kippt
+  #kippen(aq, rest = AUFRAEUMEN) {
+    const { scene, tropfen } = this.spiel;
+    aq.schubs = 0; aq.umgekippt = true; aq.kipp = 0; aq.aufraeumen = rest;
     aq.cols.slice(1).forEach(c => c.setEnabled(false));   // nur das Becken – der Schrank bleibt stehen
     // Pfütze vor dem Aquarium
     const vorn = { x: aq.x + Math.sin(aq.rot) * 1.0, z: aq.z + Math.cos(aq.rot) * 1.0 };
@@ -78,9 +92,6 @@ export class Aquarium {
     });
     ton.krach(1.3); setTimeout(ton.platsch, 250);
     tropfen.spritzen({ x: vorn.x, y: aq.y + 0.4, z: vorn.z }, 24, 3);
-    aergern({ x: aq.x, y: aq.y, z: aq.z }, 100, true);
-    schalk(50, '🌊 SPLASCH! Das Aquarium ist umgekippt – alle kommen angerannt!');
-    aufgaben.melde('aquarium');
   }
   #becken(aq, dt, zeit) {
     if (aq.warte > 0) aq.warte -= dt;
@@ -93,8 +104,6 @@ export class Aquarium {
         const w = z.w.clone(); w.y += Math.abs(Math.sin(zeit * 9 + z.w.x * 7)) * 0.12;
         z.f.position.copy(z.f.parent.worldToLocal(w)); z.f.rotation.set(Math.PI / 2, zeit * 3, Math.sin(zeit * 20) * 0.5);
       }
-      aq.aufraeumen -= dt;
-      if (aq.aufraeumen <= 0) { kipp = 0; this.#aufraeumen(aq); }
     } else if (aq.wackeln > 0) { aq.wackeln -= dt; kipp = Math.sin(aq.wackeln * 40) * 0.05 * aq.wackeln; }
     // Becken kippt nach vorn über die untere Vorderkante und rutscht auf den Boden
     const becken = aq.obj.userData.becken; if (!becken) return;

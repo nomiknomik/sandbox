@@ -1,0 +1,123 @@
+// Zusammen spielen: verschobene und getragene Sachen liegen bei allen am selben Platz.
+// Jedes Gerät rechnet seine Physik selbst. Wer etwas bewegt hat, sagt den anderen, wo es ist:
+// einmal beim Losfliegen (mit Schwung) und einmal, wenn es wieder ruhig liegt.
+// Der Gastgeber meldet alles, was sich bei ihm bewegt; ein Mitspieler nur, was seine Katze angefasst hat.
+const WEIT = 0.05;       // so weit (Meter) verschoben lohnt sich eine Nachricht
+const RUHIG = 0.3;       // so lange (Sekunden) still = liegt
+
+export const maulOrt = (p, yaw) => ({ x: p.x + Math.sin(yaw) * 0.27, y: p.y + 0.06, z: p.z + Math.cos(yaw) * 0.27 });
+const drehung = yaw => ({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
+const abstand = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const ort = d => { const p = d.body.translation(); return { x: p.x, y: p.y, z: p.z }; };
+const tempo = d => { const v = d.body.linvel(); return Math.hypot(v.x, v.y, v.z); };
+
+export class Sachen {
+  // c = { dyn, R, katze, maul, andere (die fremden Katzen), nr() = meine Nummer, stelle(typ, x, y, z), sende(m) }
+  constructor(c) {
+    this.c = c; this.gast = false;
+    for (const d of c.dyn) this.#merke(d, true);
+  }
+  #merke(d, vonAnfang) {
+    d.lage = ort(d);                       // so kennen es alle
+    if (vonAnfang) { const q = d.body.rotation(); d.start = { p: d.lage, q: { x: q.x, y: q.y, z: q.z, w: q.w } }; }
+    d.still = 0;
+  }
+  // Meine Katze hat es geschubst oder abgelegt: jetzt erzähle ich davon
+  angefasst(d) { d.fremd = false; d.meins = true; }
+  getragen() { return this.c.maul.beute?.id; }
+
+  beginne(rolle) {
+    this.gast = rolle === 'gast';
+    for (const d of this.c.dyn) { if (!d.lage) this.#merke(d); d.meins = d.fremd = d.rollt = false; d.still = 0; }
+  }
+  ende() { for (const d of this.c.dyn) if (d.traeger !== undefined) this.#fallen(d); }
+
+  // Einmal pro Bild
+  schritt(dt) {
+    this.#maeuler();
+    const k = this.c.katze;
+    for (const d of this.c.dyn) {
+      if (d.weg || d.traeger !== undefined || this.c.maul.beute === d) continue;
+      if (!d.lage) this.#merke(d);         // neu dazugekommen (Glücksstern)
+      const v = tempo(d);
+      // mit der Katze dagegengelaufen?
+      if (v > 0.15 && k.tempo > 0.3 && abstand(k.pos, d.body.translation()) < 0.6) this.angefasst(d);
+      d.still = v < 0.05 ? d.still + dt : 0;
+      if (d.fremd || (this.gast && !d.meins)) {
+        if (d.still > RUHIG) { d.fremd = false; d.lage = ort(d); }
+        continue;
+      }
+      const weit = abstand(ort(d), d.lage) > WEIT;
+      if (!d.rollt && weit && v > 0.3) { d.rollt = true; this.#melde(d); }
+      if (d.still > RUHIG) {
+        if (weit || d.rollt) this.#melde(d);
+        d.rollt = d.meins = false;
+      }
+    }
+  }
+  // Die anderen Katzen halten ihre Sachen im Maul
+  #maeuler() {
+    const { dyn, maul, andere, nr, R } = this.c, halter = new Map();
+    for (const [n, k] of andere) if (k.stand?.g) halter.set(k.stand.g, { nr: Number(n), k });
+    for (const d of dyn) {
+      if (d.weg) continue;
+      let h = halter.get(d.id);
+      // Zwei gleichzeitig zugepackt? Die kleinere Nummer behält es
+      if (h && maul.beute === d) { if (h.nr > nr()) h = null; else maul.loslassen(); }
+      if (!h) { if (d.traeger !== undefined) this.#fallen(d); continue; }
+      if (d.traeger === undefined) { d.col.setSensor(true); d.body.setBodyType(R.RigidBodyType.KinematicPositionBased, true); }
+      d.traeger = h.nr; d.gezaehlt = true; d.prev = 0;
+      const p = maulOrt(h.k.pos, h.k.yaw), q = drehung(h.k.yaw);
+      d.body.setTranslation(p, true); d.body.setRotation(q, true);
+      d.body.setNextKinematicTranslation(p); d.body.setNextKinematicRotation(q);
+    }
+  }
+  // Nicht mehr im Maul: wieder ganz normal. Wo es landet, sagt der Träger.
+  #fallen(d) {
+    d.traeger = undefined; d.fremd = true; d.still = 0;
+    d.body.setBodyType(this.c.R.RigidBodyType.Dynamic, true);
+    d.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
+    d.col.setSensor(false);
+  }
+
+  // ---------- Nachrichten ----------
+  #zettel(d) {
+    const p = d.body.translation(), q = d.body.rotation(), v = d.body.linvel();
+    return { e: 'sache', id: d.id, p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w], v: d.still > RUHIG ? [0, 0, 0] : [v.x, v.y, v.z], t: !!d.trophae };
+  }
+  #melde(d) { d.lage = ort(d); this.c.sende(this.#zettel(d)); }
+  // Jemand hat etwas bewegt: bei mir genauso hinlegen
+  hoere(m) {
+    let d = this.c.dyn.find(d => d.id === m.id && !d.weg);
+    if (!d) {
+      if (this.c.dyn.some(d => d.id === m.id)) return;          // bei mir schon kaputt
+      const [typ, ...xyz] = m.id.split(':');
+      d = this.c.stelle(typ, ...xyz.map(Number));
+      if (!d) return;
+    }
+    if (this.c.maul.beute === d) return;                        // ich habe es gerade selbst im Maul
+    const [x, y, z] = m.p, [qx, qy, qz, qw] = m.q, [vx, vy, vz] = m.v;
+    this.#setze(d, { x, y, z }, { x: qx, y: qy, z: qz, w: qw }, { x: vx, y: vy, z: vz });
+    if (m.t) d.trophae = true;
+  }
+  #setze(d, p, q, v) {
+    d.body.setTranslation(p, true); d.body.setRotation(q, true);
+    d.body.setLinvel(v, true); d.body.setAngvel({ x: 0, y: 0, z: 0 }, true);
+    // das hat jemand anderes getan: keine Punkte, nicht zerbrechen, nicht zurückmelden
+    d.fremd = d.gezaehlt = true; d.meins = d.rollt = false; d.prev = 0; d.still = 0; d.lage = p;
+  }
+  // Für Nachzügler: alles, was nicht mehr am Anfangsplatz liegt
+  stand() {
+    return this.c.dyn.filter(d => !d.weg && d.traeger === undefined && this.c.maul.beute !== d && (!d.start || d.trophae || abstand(ort(d), d.start.p) > WEIT))
+      .map(d => this.#zettel(d));
+  }
+  // Beim Dazukommen: erst alles an den Anfangsplatz, dann so wie beim Gastgeber
+  uebernimm(liste) {
+    for (const d of this.c.dyn) {
+      if (d.weg || !d.start || this.c.maul.beute === d || d.traeger !== undefined) continue;
+      if (abstand(ort(d), d.start.p) > WEIT) this.#setze(d, d.start.p, d.start.q, { x: 0, y: 0, z: 0 });
+      d.trophae = false;
+    }
+    for (const m of liste) this.hoere(m);
+  }
+}

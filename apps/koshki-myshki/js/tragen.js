@@ -1,19 +1,21 @@
 // Im Maul tragen: kleine Sachen nehmen, herumtragen und ablegen. In einem Geheimraum zu Hause wird Beute zur Trophäe.
 import * as THREE from '../vendor/three.js';
 import * as ton from './ton.js';
+import { maulOrt } from './sachen.js';
 
 const T = THREE;
 
 export class Maul {
   constructor(spiel) { this.spiel = spiel; this.beute = null; }
   haelt(d) { return this.beute === d; }
+  loslassen() { this.beute = null; }      // eine andere Katze war schneller
   umschalten() { if (this.beute) this.ablegen(); else this.nehmen(); }
 
   nehmen() {
     const { katze, bau, R, meldung } = this.spiel, k = katze.fuesse, fx = Math.sin(katze.yaw), fz = Math.cos(katze.yaw);
     let best = null, bd = 0.5;
     for (const d of bau.dyn) {
-      if (d.weg || !d.k.tragbar) continue;
+      if (d.weg || !d.k.tragbar || d.traeger !== undefined) continue;   // nicht aus einem fremden Maul
       const q = d.body.translation(), dist = Math.hypot(q.x - (k.x + fx * 0.2), q.z - (k.z + fz * 0.2));
       if (dist < bd && q.y - k.y > -0.3 && q.y - k.y < 0.45) { best = d; bd = dist; }
     }
@@ -29,6 +31,7 @@ export class Maul {
     d.body.setBodyType(R.RigidBodyType.Dynamic, true);
     d.body.setLinvel({ x: 0, y: 0, z: 0 }, true);
     d.col.setSensor(false); d.prev = 0;
+    this.spiel.angefasst?.(d);                // zusammen: allen sagen, wo es jetzt liegt
     const daheim = landkarte.geheimDaheim(katze.fuesse);
     if (daheim && d.k.souvenir) { ton.juhu(); aufgaben.einmal('souvenir', d.typ); }
     if (daheim && !d.trophae) {
@@ -42,8 +45,5 @@ export class Maul {
     this.beute.body.setNextKinematicTranslation(this.#ort());
     this.beute.body.setNextKinematicRotation(new T.Quaternion().setFromEuler(new T.Euler(0, this.spiel.katze.yaw, 0)));
   }
-  #ort() {
-    const { katze } = this.spiel, p = katze.pos;
-    return { x: p.x + Math.sin(katze.yaw) * 0.27, y: p.y + 0.06, z: p.z + Math.cos(katze.yaw) * 0.27 };
-  }
+  #ort() { const { katze } = this.spiel; return maulOrt(katze.pos, katze.yaw); }
 }

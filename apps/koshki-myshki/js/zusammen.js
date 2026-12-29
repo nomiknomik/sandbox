@@ -34,7 +34,7 @@ export class Zusammen {
   meine() {
     const k = this.katze, p = k.body.translation(), r = v => Math.round(v * 1000) / 1000;
     return { p: [r(p.x), r(p.y), r(p.z)], y: r(k.yaw), t: r(k.tempo), b: k.amBoden, w: k.wasser ? (k.unterWasser ? 2 : 1) : 0,
-      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar };
+      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar, g: this.welt.c.sachen.getragen() };
   }
   senden() {
     if (!this.leitung) return;
@@ -134,7 +134,7 @@ export class Zusammen {
       <div id="zStatus"></div>
       <button id="zLos">▶ Spielen</button>
       <button class="leise" id="zZurueck">← Zurück</button>
-      <div class="klein">Gemeinsam: Vasen, Aufgaben, Oma und Opa, Maus, Hund, Staubsauger, die Rakete.</div></div>`;
+      <div class="klein">Gemeinsam: alle Sachen, Aufgaben, Oma und Opa, Maus, Hund, Staubsauger, die Rakete.</div></div>`;
     // damit Tippen nicht die Katze steuert
     f.addEventListener('keydown', e => e.stopPropagation());
     try { $('zPasswort').value = localStorage.getItem(SPEICHER) || ''; } catch {}

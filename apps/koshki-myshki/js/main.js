@@ -18,6 +18,7 @@ import { Aufgabenliste, krone } from './aufgaben.js';
 import { Landkarte } from './landkarte.js';
 import { Aquarium } from './aquarium.js';
 import { Maul } from './tragen.js';
+import { Sachen } from './sachen.js';
 import { Strasse } from './strasse.js';
 import { Schwimmen } from './schwimmen.js';
 import { Scherben } from './scherben.js';
@@ -197,7 +198,8 @@ let umgebungJetzt = umgebung.draussen;
 function schalk(p, text) { punkte += p; hud(); meldung(text + (p ? ` +${p}` : '')); }
 
 // ---------- Spielideen: jede in ihrer eigenen Datei. «spiel» ist alles, was sie vom Rest brauchen ----------
-const spiel = { scene, world, R, bau, katze, landkarte, aufgaben, tropfen, meldung, schalk, schaden, aergern };
+const spiel = { scene, world, R, bau, katze, landkarte, aufgaben, tropfen, meldung, schalk, schaden, aergern,
+  angefasst: d => sachen.angefasst(d), umgekippt: i => welt.aquariumUm(i) };
 const aquarium = new Aquarium(spiel, bau.aquarien), maul = new Maul(spiel), schwimmen = new Schwimmen(spiel, drauss), scherben = new Scherben(spiel);
 const strasse = new Strasse(spiel, verkehr, angefahren);
 
@@ -232,7 +234,7 @@ function pfote() {
   if (aquarium.pfote()) return;
   let bester = null, bestD = 0.55;
   for (const d of bau.dyn) {
-    if (d.weg) continue;
+    if (d.weg || d.traeger !== undefined) continue;
     const q = d.body.translation();
     const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z;
     const dist = Math.hypot(dx, dy * 0.7, dz);
@@ -244,6 +246,7 @@ function pfote() {
     const m = bester.body.mass(), k = 1.6 + Math.random() * 0.6;
     bester.body.applyImpulse({ x: fx * k * m, y: 0.9 * m, z: fz * k * m }, true);
     bester.body.applyTorqueImpulse({ x: (Math.random() - 0.5) * 0.02 * m, y: (Math.random() - 0.5) * 0.02 * m, z: (Math.random() - 0.5) * 0.02 * m }, true);
+    sachen.angefasst(bester);
     ton.hops();
     return;
   }
@@ -499,7 +502,10 @@ function unterwasserBild() {
 // ---------- Zusammen spielen: die Katzen der anderen Geräte ----------
 const zusammen = new Zusammen({ scene, katze, raum, garderobe, ton, meldung });
 raum.c.andereNah = nah => zusammen.nahDran(nah); raum.c.anBord = () => zusammen.anBord();
-welt = zusammen.welt = new Welt({ zusammen, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton, meldung, getroffen, gefangen: mausGefangen, mausRaus, hundBellt, pause: () => !laeuft });
+// Verschobene und getragene Sachen gehören beim Zusammenspielen allen
+const sachen = new Sachen({ dyn: bau.dyn, R, katze, maul, andere: zusammen.andere, nr: () => zusammen.nr,
+  stelle: (typ, x, y, z) => { bau.stelle({ typ, x, z, y: 0 }, y, -1); return bau.dyn.at(-1); }, sende: m => welt.sache(m) });
+welt = zusammen.welt = new Welt({ zusammen, sachen, aquarium, bewohner, maeuse, hunde, sauger, bau, scherben, aufgaben, katze, raum, ton, meldung, getroffen, gefangen: mausGefangen, mausRaus, hundBellt, pause: () => !laeuft });
 
 // ---------- Игровой цикл ----------
 let laeuft = false, uhr = performance.now() / 1000, rest = 0, zeit = 0;
@@ -511,6 +517,7 @@ function frame() {
   zeit += dt;
   const ein = steuer.holen();
   if (laeuft) zusammen.rakete(dt);
+  aquarium.uhr(dt);
   if (laeuft && raum.imFlug) {                       // im Weltall: eigene Szene
     raum.flugSchritt(dt, { ...ein, x: ein.x || ein.dreh, z: ein.z || ein.neig }, zeit);      // im All lenkt auch WASD
     if (welt.wirt) { welt.bewohnerSchritt(dt); welt.tiereSchritt(dt); world.step(); }       // zu Hause geht es weiter
@@ -611,6 +618,7 @@ function frame() {
   }
   unfall.schritt(katze);
   if (imKH && !unfall.aktiv('kh')) ausDemKrankenhaus();
+  if (welt.rolle) sachen.schritt(dt);
   // Bewegliche Sachen nachziehen + zerbrechen?
   for (const d of bau.dyn) {
     if (d.weg) continue;
@@ -618,7 +626,8 @@ function frame() {
     d.obj.position.set(p.x, p.y, p.z); d.obj.quaternion.set(q.x, q.y, q.z, q.w);
     const v = d.body.linvel(), sp = Math.hypot(v.x, v.y, v.z);
     if (d.startY === undefined) d.startY = p.y;
-    if (maul.haelt(d)) { d.prev = 0; continue; }
+    // im Maul (meinem oder fremdem) oder von jemand anderem bewegt: nichts zählen, nichts zerbrechen
+    if (maul.haelt(d) || d.traeger !== undefined || d.fremd) { d.prev = 0; continue; }
     if (d.prev > 2.3 && d.prev - sp > 1.6) {
       if (d.k.zerbrechlich) { zerbrechen(d); continue; }
       ton.plopp(d.prev / 4);
@@ -707,4 +716,4 @@ $('start').onclick = () => {
 };
 $('bEinstellTitel').onclick = e => { e.stopPropagation(); einstellZeigen(); };
 // Für Tests im Browser
-window.__km = { zusammen, raum, tasche, unfall, insKrankenhaus, drauss, sied, raeder, verkehr, menschen, kellner, klotz, landkarte, aquarium, maul, strasse, schwimmen, scherben, liste, kinder, sauger, hunde, aufgaben, maeuse, nachbild, renderer, sonne, scene, katze, bewohner, netz, bau, world, kamera, setBlick: (y, p) => { blickYaw = y; blickPitch = p; }, setIch: v => { ichSicht = v; } };
+window.__km = { welt, zusammen, raum, tasche, unfall, insKrankenhaus, drauss, sied, raeder, verkehr, menschen, kellner, klotz, landkarte, aquarium, maul, strasse, schwimmen, scherben, liste, kinder, sauger, hunde, aufgaben, maeuse, nachbild, renderer, sonne, scene, katze, bewohner, netz, bau, world, kamera, setBlick: (y, p) => { blickYaw = y; blickPitch = p; }, setIch: v => { ichSicht = v; } };

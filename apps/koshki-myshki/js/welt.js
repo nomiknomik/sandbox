@@ -19,14 +19,17 @@ export class Welt {
   get pause() { return !!this.c.pause?.(); }
   sende(m, nr) { this.c.zusammen.ereignis(m, nr); }
 
-  beginne(rolle) { this.rolle = rolle; }
+  beginne(rolle) { this.rolle = rolle; this.c.sachen.beginne(rolle); }
   ende() {
-    if (this.rolle) this.tiereZurueck();
+    if (this.rolle) { this.tiereZurueck(); this.c.sachen.ende(); }
     this.rolle = null; this.c.aufgaben.allein();
     for (const b of this.c.bewohner) { b.wen = 0; b.sagtGehoert = 0; }
   }
   // Ein Mitspieler ist da: ihm die Welt erzählen
-  dazu(nr) { this.sende({ e: 'welt', kaputt: [...this.kaputt], stand: this.c.aufgaben.stand }, nr); }
+  dazu(nr) { this.sende({ e: 'welt', kaputt: [...this.kaputt], sachen: this.c.sachen.stand(), aquarien: this.c.aquarium?.umgekippte(), stand: this.c.aufgaben.stand }, nr); }
+  // Eine Sache wurde bewegt (js/sachen.js)
+  sache(m) { if (this.rolle) this.sende(m); }
+  aquariumUm(i) { if (this.rolle) this.sende({ e: 'aquarium', i }); }
 
   // ---------- Zerbrochene Sachen ----------
   zerbrochen(d) { this.kaputt.add(d.id); this.sende({ e: 'scherbe', id: d.id }); }
@@ -196,6 +199,10 @@ export class Welt {
     const { aufgaben } = this.c;
     if (this.wirt) {
       if (m.e === 'scherbe') { this.zerstoere(m.id, true); for (const n of this.c.zusammen.andere.keys()) if (n !== nr) this.sende(m, n); }
+      else if (m.e === 'sache' || m.e === 'aquarium') {                  // bei mir zeigen und weitersagen
+        if (m.e === 'sache') this.c.sachen.hoere(m); else this.c.aquarium?.kippe(m.i);
+        for (const n of this.c.zusammen.andere.keys()) if (n !== nr) this.sende(m, n);
+      }
       else if (m.e === 'aufgabe' && ['melde', 'einmal'].includes(m.art)) aufgaben[m.art](...m.w);
       else if (m.e === 'aerger') this.aergern(m.wo, m.plus, m.laut, nr);
       else if (m.e === 'ruhig') this.ruhig(nr);
@@ -208,9 +215,13 @@ export class Welt {
       aufgaben.gemeinsam((art, ...w) => this.sende({ e: 'aufgabe', art, w }));
       aufgaben.uebernimm(m.stand);
       for (const id of m.kaputt) this.zerstoere(id, false);
+      this.c.sachen.uebernimm(m.sachen);
+      for (const a of m.aquarien || []) this.c.aquarium?.kippe(a.i, a.rest);
     }
     else if (m.e === 'stand') aufgaben.uebernimm(m.stand);
     else if (m.e === 'scherbe') this.zerstoere(m.id, true);
+    else if (m.e === 'sache') this.c.sachen.hoere(m);
+    else if (m.e === 'aquarium') this.c.aquarium?.kippe(m.i);
     else if (m.e === 'treffer') { if (this.c.raum.frei && this.c.raum.ort === 'erde') this.c.getroffen(this.c.bewohner[m.b]); }
     else if (m.e === 'stups') this.angestupst(m);
     else if (m.e === 'gefangen' || m.e === 'entwischt') this.erlebe(m);

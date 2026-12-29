@@ -56,6 +56,20 @@ const { starte } = require('./im-browser.cjs');
     assert(Math.hypot(jetzt[0] - frueher[0], jetzt[2] - frueher[2]) > 0.05, 'Staubsauger steht, solange der Gastgeber Pause macht');
     console.log('✓ macht der Gastgeber Pause, geht die Welt weiter');
 
+    // B trägt etwas fort und legt es ab, dann kippt A das Aquarium um
+    const sache = await in_(b, () => { const d = __km.bau.dyn.find(d => !d.weg && d.k.tragbar && !d.k.zerbrechlich), p = d.body.translation(); __km.katze.yaw = 0; __km.katze.teleport({ x: p.x, y: p.y - 0.1, z: p.z - 0.2 }); return d.id; });
+    await lauf(0.3); await in_(b, () => __km.maul.nehmen()); await lauf(0.5);
+    const lage = g => in_(g, id => { const d = __km.bau.dyn.find(d => d.id === id), p = d.body.translation(); return { p: [p.x, p.y, p.z], nr: d.traeger }; }, sache);
+    assert.equal(await in_(b, () => __km.maul.beute?.id), sache, 'B hat nichts im Maul');
+    for (const g of [wirt, a]) assert.equal((await lage(g)).nr, 2, 'hängt nicht bei B im Maul');
+    await in_(b, () => __km.maul.ablegen()); await lauf(3);
+    const [w, ...andere] = await Promise.all(geraete.map(lage));
+    for (const o of andere) w.p.forEach((v, i) => assert(Math.abs(v - o.p[i]) < 0.1, `abgelegt: ${w.p} ≠ ${o.p}`));
+    console.log(`✓ B trägt ${sache.split(':')[0]}, alle sehen es im Maul und danach am selben Platz`);
+    await in_(a, () => __km.welt.c.aquarium.kippe(0) ?? __km.welt.aquariumUm(0)); await lauf(0.5);
+    for (const g of geraete) assert.equal(await in_(g, () => __km.aquarium.umgekippte().length), 1, 'Aquarium');
+    console.log('✓ das umgekippte Aquarium sehen alle');
+
     for (const g of geraete) assert.deepEqual(g.fehler, []);
   } finally {
     for (const g of geraete) await g.ende();
