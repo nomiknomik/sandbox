@@ -1,0 +1,10 @@
+# Zusammen spielen: ein Gastgeber rechnet, Cloudflare hilft beim Verbinden
+
+Katz und Maus soll zu zweit oder dritt im selben WLAN und über das Internet flüssig laufen.
+Die Geräte reden direkt miteinander (WebRTC), der Gastgeber rechnet das Spiel (wie in Танчики).
+Cloudflare verbindet nur: kurzer Beitrittscode (Worker + Durable Object) und STUN/TURN.
+
+## Considered Options
+- Alle Spieldaten über einen Cloudflare-Server: einfacher, aber meist träger als der direkte Weg.
+- QR-Tausch ohne Server (vorhanden): geht nur im selben WLAN oder Hotspot.
+- GitHub als Ablage (vorhanden): Sekunden Verzögerung, zu langsam für ein Echtzeit-Spiel.

@@ -148,6 +148,16 @@ bzw. ein Werkzeug, das diese Datei schreibt.
    in jedem Aquarium kann man mehr als einmal angeln.
 13. ⏳ Katzen-Aufzug, Editor, zu zweit spielen
 
+## Zusammen spielen (geplant, beschlossen)
+- 2–3 Katzen, je ein Gerät, im WLAN und über das Internet. Knopf „Zusammen spielen“, Alleinspielen bleibt.
+- Beitreten mit kurzem Code; Dazukommen und Gehen jederzeit, ohne Gastgeber endet es.
+- Jede Katze läuft frei; die Rakete nimmt mit, wer drinsitzt.
+- Gemeinsam: Aufgaben, Pokale, kaputte Vasen. Je Katze: Herzen, Anzug, Getragenes.
+- Oma jagt die Katze, die den Unsinn gemacht hat. Katzen sehen, anmiauen und anstupsen sich (Tragen evtl. später).
+- Ohne Herzen wacht die Katze in der Geheimkammer auf, die anderen spielen weiter.
+- Reihenfolge: erst sehen sich die Katzen im Haus, dann Oma, Vasen, Rakete.
+- Technik: `docs/adr/0001-mehrspieler-gastgeber-und-cloudflare.md`.
+
 ## Steuerung
 - Computer: WASD laufen, Maus schauen (Klick = Zeiger fangen), Leertaste springen,
   E/Klick Pfote, Q miauen, R tragen, T Aufgaben, C Kamera, G Kind rufen, Shift rennen.
