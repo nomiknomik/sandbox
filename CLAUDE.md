@@ -79,3 +79,17 @@ das Kind entscheiden lassen. Nicht vorauseilend fertig bauen.
   gibt es nicht) – nur als Fast-Forward, nie mit Force:
   `git push origin HEAD:claude/clever-fermi-123ssk`.
 - Playwright: Chromium unter `/opt/pw-browsers`, `serviceWorkers:'block'`.
+
+## Agent skills
+
+### Issue tracker
+
+Aufgaben liegen als GitHub Issues in `nomiknomik/sandbox` (öffentlich sichtbar). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Die fünf Standard-Labels, unverändert. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: ein `GLOSSARY.md` und `docs/adr/` im Wurzelordner. See `docs/agents/domain.md`.
