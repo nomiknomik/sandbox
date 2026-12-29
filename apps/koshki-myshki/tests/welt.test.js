@@ -6,8 +6,7 @@ import { Fortschritt } from '../js/fortschritt.js';
 import { Maus } from '../js/tiere.js';
 import { Hund } from '../js/hund.js';
 import { Sauger } from '../js/sauger.js';
-import { Vector3 } from '../vendor/three.js';
-import { GLTFLoader } from '../vendor/three.js';
+import { GLTFLoader, Vector3 } from '../vendor/three.js';
 GLTFLoader.prototype.load = () => {};          // das Hundemodell braucht es hier nicht
 
 const DT = 1 / 60;
@@ -19,7 +18,7 @@ const szene = { add() {} };
 // Ein Kind ohne 3D-Bild: nur das, was zwischen den Geräten wandert
 const kindAttrappe = () => ({ pos: new Vector3(1, 0, 1), yaw: 0, tempo: 0, art: 'zuhause', ort: 'erde', winken: 0, fremd: false,
   m: { wurzel: { scale: { x: 1, setScalar(v) { this.x = v; } } } }, anzug: { an: false, setze(an) { this.an = an; } },
-  heimsetzen() { this.art = 'zuhause'; this.ort = 'erde'; this.pos.set(1, 0, 1); } });
+  heimsetzen() { this.art = 'zuhause'; this.ort = 'erde'; this.pos.set(1, 0, 1); this.anzug.setze(false); } });
 
 // Ein Gerät mit allem, was die Welt braucht
 function geraet(nr, x, z) {
@@ -194,4 +193,22 @@ test('nach dem gemeinsamen Spiel hat der Mitspieler wieder sein eigenes Kind zu 
   wirt.kind.ort = 'glibbon'; wirt.kind.art = 'wartet'; lauf();
   gast.welt.ende();
   assert.deepEqual([gast.kind.fremd, gast.kind.art, gast.kind.ort, gast.kind.anzug.an], [false, 'zuhause', 'erde', false]);
+});
+test('geht die Katze mit dem Kind an Bord, übernimmt eine, die auch in der Rakete sitzt', () => {
+  const { wirt, gast, lauf } = paar();
+  lauf(); gast.welt.kindUebernehmen(); gast.kind.art = 'bord'; lauf();
+  wirt.welt.c.raum.frei = false; wirt.zusammen.andere.clear(); wirt.welt.kindSchritt(DT);
+  assert.deepEqual([wirt.kind.fremd, wirt.kind.art], [false, 'bord']);
+});
+test('bleibt es auf einem Planeten allein zurück, ist es wieder groß und hat den Anzug an', () => {
+  const { wirt, gast, lauf } = paar();
+  lauf(); gast.welt.kindUebernehmen(); Object.assign(gast.kind, { art: 'rampe', ort: 'glibbon' }); gast.kind.m.wurzel.scale.setScalar(0.5); lauf();
+  wirt.zusammen.andere.clear(); wirt.welt.kindSchritt(DT);
+  assert.deepEqual([wirt.kind.art, wirt.kind.m.wurzel.scale.x, wirt.kind.anzug.an], ['wartet', 1, true]);
+});
+test('das Kind rettet nur die Katze, die selbst gejagt wird', () => {
+  const { wirt, gast, lauf } = paar();
+  const [a, b] = [oma(), oma()]; wirt.welt.c.bewohner.push(a); gast.welt.c.bewohner.push(b);
+  a.wen = 1; lauf();
+  assert.deepEqual([wirt.welt.meineJaeger().length, gast.welt.meineJaeger().length], [0, 1]);
 });

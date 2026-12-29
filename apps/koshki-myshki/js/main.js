@@ -559,7 +559,7 @@ function frame() {
     for (const kd of kinder) {
       if (kd.ort !== raum.ort) { kindDaheim(dt); raum.kindSchritt(dt, {}); continue; }
       // gerettet wird nur, wer selbst gejagt wird
-      const jaeger = geteilt() ? bewohner.filter(b => (b.wen || 0) === welt.nr) : leben.bewohner;
+      const jaeger = geteilt() ? welt.meineJaeger() : leben.bewohner;
       const e = kd.schritt(dt, katze, jaeger, ein.miau); raum.kindSchritt(dt, e);
       if (e.leckerli) {
         ton.mampf(); setTimeout(ton.schnurren, 600);

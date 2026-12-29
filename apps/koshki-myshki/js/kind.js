@@ -35,6 +35,7 @@ export class Kind extends Laeufer {
   // Weg zu einem Punkt: im Haus über die Treppen (netz), im Garten und bis zur Rakete über das Hof-Netz
   planen(z) {
     const p = this.pos;
+    if (!this.planet) this.hof ||= this.hofBauen();      // Wege im Garten: erst, wenn man sie braucht
     if (this.planet) return this.planet.netz.pfad(0, p.x, p.z, 0, z.x, z.z);
     const EG = this.haus.etagen.findIndex(e => e.id === 'eg'), ich = this.imHaus(p) ? this.etageVon(p.y) : EG, ziel = this.imHaus(z) ? this.etageVon(z.y) : EG;
     if (ich !== ziel || ich !== EG) {

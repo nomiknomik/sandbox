@@ -59,7 +59,7 @@ export class Welt {
     const k = this.c.kind; if (!k || !kd) return;
     const [x, y, z] = kd.p, weit = Math.hypot(x - k.pos.x, y - k.pos.y, z - k.pos.z) > 2, a = weit ? 1 : Math.min(1, dt * 15);
     k.pos.set(k.pos.x + (x - k.pos.x) * a, k.pos.y + (y - k.pos.y) * a, k.pos.z + (z - k.pos.z) * a);
-    Object.assign(k, { yaw: kd.y, tempo: kd.t, art: kd.a, ort: kd.o, winken: Math.max(k.winken, kd.w), weg: null });
+    Object.assign(k, { yaw: kd.y, tempo: kd.t, art: kd.a, ort: kd.o, winken: Math.max(k.winken, kd.w), weg: null, rampe: null });
     k.m.wurzel.scale.setScalar(kd.s); k.anzug.setze(kd.o !== 'erde');
   }
   // Jetzt rechnet Katze «wen» das Kind
@@ -76,18 +76,20 @@ export class Welt {
     if (!k || k.art === 'bord' || k.art === 'rampe' || k.ort !== o) return;
     const kd = this.kindStand();
     this.kindAnsagen(wen, kd);
-    if (!wen) this.kindFolgt();
+    if (!wen) this.kindMitnehmen();
   }
   kindAnsagen(wen, kd) { this.kindGehoert(wen, kd); this.sende({ e: 'kindwen', wen, kd }); }
   // Gerade gerufen: auch wenn es eben noch einer anderen Katze folgte
-  kindFolgt() { const k = this.c.kind; if (k.art === 'folgt') k.art = 'wartet'; this.c.kindRufen(); }
+  kindMitnehmen() { const k = this.c.kind; if (k.art === 'folgt') k.art = 'wartet'; this.c.kindRufen(); }
   // Einmal pro Bild
   kindSchritt(dt) {
     const k = this.c.kind; if (!k || !this.rolle) return;
     // Die Katze, der es folgte, ist gegangen
     if (this.wirt && this.kindWen && !this.c.zusammen.andere.has(this.kindWen)) {
-      if (k.ort === 'erde') k.heimsetzen(); else { k.art = 'wartet'; k.weg = null; }
-      return this.kindAnsagen(0, this.kindStand());
+      // Sitzt es in der Rakete, kümmert sich eine Katze, die auch drinsitzt
+      const neu = k.art === 'bord' || k.art === 'rampe' ? this.anBord() : undefined;
+      if (neu === undefined) { this.kindAbsetzen(); return this.kindAnsagen(0, this.kindStand()); }
+      return this.kindAnsagen(neu, { ...this.kindStand(), a: 'bord' });
     }
     if (k.fremd) return this.kindZeigen(this.c.zusammen.andere.get(this.kindWen)?.stand.kd, dt);
     // wieder zu Hause → der Gastgeber passt auf
@@ -96,11 +98,25 @@ export class Welt {
   // Das gemeinsame Spiel ist vorbei
   kindZurueck() {
     const k = this.c.kind; if (!k) return;
-    if (this.gast || (k.fremd && k.ort === 'erde')) k.heimsetzen(); else if (k.fremd) { k.art = 'wartet'; k.weg = null; }
-    k.anzug.setze(k.ort !== 'erde'); k.fremd = false; this.kindWen = 0;
+    // der Mitspieler bekommt sein eigenes Kind zurück; der Gastgeber behält es, wenn er mit ihm in der Rakete sitzt
+    if (this.gast) k.heimsetzen(); else if (k.fremd && !(k.art === 'bord' && !this.c.raum.frei)) this.kindAbsetzen();
+    k.fremd = false; this.kindWen = 0;
+  }
+  // Niemand kümmert sich mehr: auf der Erde geht es heim, auf einem Planeten wartet es
+  kindAbsetzen() {
+    const k = this.c.kind;
+    if (k.ort === 'erde') return k.heimsetzen();
+    k.art = 'wartet'; k.weg = null; k.pos.y = 0; k.m.wurzel.scale.setScalar(1); k.anzug.setze(true);
+  }
+  // Nummer einer Katze, die in der Rakete sitzt (der Gastgeber zuerst)
+  anBord() {
+    if (!this.c.raum.frei) return 0;
+    return [...this.c.zusammen.andere].find(([, k]) => !['frei', 'raus'].includes(k.stand.r?.z ?? 'frei'))?.[0];
   }
 
   // ---------- Oma und Opa ----------
+  // Wer jagt gerade meine Katze? (nur vor dem rettet mich das Kind)
+  meineJaeger() { return this.c.bewohner.filter(b => (b.wen || 0) === this.nr); }
   // Unsinn! «wer» = Nummer der Katze (0 = Gastgeber). Gejagt wird, wer es war.
   aergern(wo, plus, laut, wer = 0) {
     if (this.gast) return this.sende({ e: 'aerger', wo: { x: wo.x, y: wo.y, z: wo.z }, plus, laut });
@@ -282,7 +298,7 @@ export class Welt {
       for (const a of m.aquarien) this.c.aquarium.kippe(a.i, a.rest);
     }
     else if (m.e === 'stand') aufgaben.uebernimm(m.stand);
-    else if (m.e === 'kindwen') { this.kindGehoert(m.wen, m.kd); if (m.wen === this.nr) this.kindFolgt(); }
+    else if (m.e === 'kindwen') { this.kindGehoert(m.wen, m.kd); if (m.wen === this.nr) this.kindMitnehmen(); }
     else if (m.e === 'scherbe') this.zerstoere(m.id, true);
     else if (m.e === 'sache') this.c.sachen.hoere(m);
     else if (m.e === 'aquarium') this.c.aquarium.kippe(m.i);

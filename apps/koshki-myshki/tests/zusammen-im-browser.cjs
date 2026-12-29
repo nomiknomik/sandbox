@@ -97,6 +97,19 @@ const { starte } = require('./im-browser.cjs');
     console.log('✓ das Kind fliegt mit und steigt auf Glibbon aus');
     await b.bild('zusammen-kind');
 
+    // Der Gastgeber holt es dort ab (er hat es vorher nie gerufen) und bringt es heim
+    await in_(wirt, () => { __km.raum.starten(); }); await lauf(10);
+    await in_(wirt, () => __km.raum.landen('glibbon')); await lauf(9);
+    await in_(wirt, () => __km.raum.aussteigen()); await lauf(4);
+    await in_(wirt, () => { const k = __km.kinder[0]; __km.katze.teleport({ x: k.pos.x + 0.5, y: k.pos.y + 0.2, z: k.pos.z }); __km.raum.kindRufen(); });
+    await lauf(1); await in_(wirt, () => __km.raum.einsteigen()); await lauf(12);
+    assert.equal((await kindGleich('Gastgeber eingestiegen')).a, 'bord');
+    await in_(wirt, () => __km.raum.tun('start')); await lauf(10);
+    await in_(wirt, () => __km.raum.landen('erde')); await lauf(9);
+    await in_(wirt, () => __km.raum.aussteigen()); await lauf(6);
+    assert.equal((await kindGleich('wieder zu Hause')).o, 'erde');
+    console.log('✓ der Gastgeber holt es ab und bringt es heim');
+
     for (const g of geraete) assert.deepEqual(g.fehler, []);
   } finally {
     for (const g of geraete) await g.ende();
