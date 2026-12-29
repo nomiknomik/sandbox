@@ -91,9 +91,10 @@ body{background:var(--bg);font-family:Tahoma,"Segoe UI",system-ui,sans-serif;col
 <a id="portal" href="../../">🕹 Alle Spiele</a>
 <div id="version"></div>
 
+<script src="feld.js"></script>
 <script>
 // Bei jeder Änderung hochzählen (und CACHE in sw.js).
-const APP_VERSION = '1.5';
+const APP_VERSION = '1.6';
 // Version unten rechts antippen = nach Update suchen.
 const versionEl = document.getElementById('version');
 versionEl.textContent = 'v' + APP_VERSION;
@@ -116,39 +117,20 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 
 // --- Das Spiel ---
 (function(){
-var LV={b:[9,9,10],i:[16,16,40],e:[30,16,99]};
-var W,H,M,mine,num,open,flag,started,over,won,time,timer,left,boomAt,flagMode=false,fx={},boom=false;
-var grid=document.getElementById("grid"),face=document.getElementById("face");
+var F,time,timer,boomAt,flagMode=false,fx={},boom=false;
+var grid=document.getElementById("grid"),face=document.getElementById("face"),lvl=document.getElementById("lvl");
 function pad(n){n=Math.max(-99,Math.min(999,n));return n<0?"-"+("0"+(-n)).slice(-2):("00"+n).slice(-3)}
-function nb(i){var x=i%W,y=(i/W)|0,r=[];for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;var a=x+dx,b=y+dy;if(a>=0&&b>=0&&a<W&&b<H)r.push(b*W+a)}return r}
-function best(k,v){try{var o=JSON.parse(localStorage.getItem("ms-best")||"{}");if(v!=null){if(!o[k]||v<o[k]){o[k]=v;localStorage.setItem("ms-best",JSON.stringify(o));return true}return false}return o[k]}catch(e){return v!=null?false:null}}
 function init(){
-  var k=document.getElementById("lvl").value,c=LV[k];W=c[0];H=c[1];M=c[2];
-  var n=W*H;mine=new Array(n).fill(false);num=new Array(n).fill(0);open=new Array(n).fill(false);flag=new Array(n).fill(false);
-  started=false;over=false;won=false;time=0;left=M;boomAt=-1;clearInterval(timer);
-  grid.style.gridTemplateColumns="repeat("+W+",var(--cell))";
+  F=neuesFeld(lvl.value);time=0;boomAt=-1;clearInterval(timer);
+  grid.style.gridTemplateColumns="repeat("+F.W+",var(--cell))";
   face.textContent="🙂";face.classList.remove("hop");fx={};
-  var b=best(k);document.getElementById("info").textContent=b?"Bestzeit: "+b+" s":"Linksklick: aufdecken. Rechtsklick oder langes Drücken: Fahne.";
+  var b=bestzeit(localStorage,lvl.value);document.getElementById("info").textContent=b!=null?"Bestzeit: "+b+" s":"Linksklick: aufdecken. Rechtsklick oder langes Drücken: Fahne.";
   render();
 }
-function place(safe){
-  var ban={};ban[safe]=1;nb(safe).forEach(function(i){ban[i]=1});
-  var pool=[];for(var i=0;i<W*H;i++)if(!ban[i])pool.push(i);
-  for(var j=pool.length-1;j>0;j--){var r=Math.floor(Math.random()*(j+1)),t=pool[j];pool[j]=pool[r];pool[r]=t}
-  for(var m=0;m<M;m++)mine[pool[m]]=true;
-  for(var q=0;q<W*H;q++)num[q]=nb(q).filter(function(a){return mine[a]}).length;
-}
-function reveal(i){
-  // Breitensuche: Felder nah am Klick zuerst -> Welle
-  var q=[[i,0]];
-  while(q.length){var e=q.shift(),c=e[0];if(open[c]||flag[c])continue;open[c]=true;
-    fx[c]=["pop",Math.min(e[1],25)*25];
-    if(num[c]===0&&!mine[c])nb(c).forEach(function(a){if(!open[a])q.push([a,e[1]+1])})}
-}
-function lose(i){over=true;boomAt=i;clearInterval(timer);face.textContent="😵";document.getElementById("info").textContent="Boom! Versuch es nochmal.";
+function lose(i){boomAt=i;clearInterval(timer);face.textContent="😵";document.getElementById("info").textContent="Boom! Versuch es nochmal.";
   // Die anderen Minen tauchen nacheinander auf – je weiter weg, desto später
-  var bx=i%W,by=(i/W)|0;
-  for(var j=0;j<W*H;j++)if(mine[j]&&!flag[j]){var d=Math.hypot(j%W-bx,((j/W)|0)-by);fx[j]=["mn",j===i?0:200+d*60];if(j!==i)SND.puff((200+d*60)/1000)}
+  var bx=i%F.W,by=(i/F.W)|0;
+  for(var j=0;j<F.W*F.H;j++)if(F.mine[j]&&!F.flag[j]){var d=Math.hypot(j%F.W-bx,((j/F.W)|0)-by);fx[j]=["mn",j===i?0:200+d*60];if(j!==i)SND.puff((200+d*60)/1000)}
   boom=true}
 // --- Geräusche: alle werden im Code "gebaut", keine Sound-Dateien nötig ---
 var ac=null,tonAn=true;try{tonAn=localStorage.getItem("ms-ton")!=="aus"}catch(x){}
@@ -209,44 +191,41 @@ function explode(i){
   for(var m=0;m<14;m++){var g=90+Math.random()*80|0;
     puff("radial-gradient(rgba("+g+","+g+","+g+",.9),rgba("+g+","+g+","+g+",0) 70%)",cs*(1+Math.random()),(Math.random()-.5)*cs*4,-cs*(2+Math.random()*4),3+Math.random()*2,1400+Math.random()*900,150+m*60)}
 }
-function checkWin(){
-  var n=0;for(var i=0;i<W*H;i++)if(open[i])n++;
-  if(n===W*H-M){over=won=true;clearInterval(timer);face.textContent="😎";
-    for(var j=0;j<W*H;j++)if(mine[j]){flag[j]=true;fx[j]=["yay",(j%W+((j/W)|0))*40]}left=0;face.classList.add("hop");haptic(2,150);SND.sieg();konfetti();
-    var k=document.getElementById("lvl").value,nb_=best(k,time);
-    document.getElementById("info").textContent="Gewonnen in "+time+" s"+(nb_?" – neue Bestzeit!":".")}
+function gewonnen(){
+  clearInterval(timer);face.textContent="😎";
+  for(var j=0;j<F.W*F.H;j++)if(F.mine[j])fx[j]=["yay",(j%F.W+((j/F.W)|0))*40];face.classList.add("hop");haptic(2,150);SND.sieg();konfetti();
+  var neu=merkeZeit(localStorage,lvl.value,time);
+  document.getElementById("info").textContent="Gewonnen in "+time+" s"+(neu?" – neue Bestzeit!":".");
 }
 function act(i){
-  if(over||flag[i])return;
-  if(!started){started=true;place(i);timer=setInterval(function(){time=Math.min(999,time+1);document.getElementById("tm").textContent=pad(time)},1000)}
-  if(open[i]){ // Chord
-    if(num[i]===0)return;
-    var ns=nb(i),f=ns.filter(function(a){return flag[a]}).length;
-    if(f!==num[i])return;
-    ns.forEach(function(a){if(!flag[a]&&!open[a]){if(mine[a]){open[a]=true;lose(a)}else reveal(a)}});
-  }else if(mine[i]){open[i]=true;lose(i)}
-  else reveal(i);
-  if(!over){var neu=Object.keys(fx).length;if(neu)SND.klick(neu>1);checkWin()}
+  if(F.over||F.flag[i])return;
+  var erster=!F.started,neu=aufdecken(F,i);
+  if(erster)timer=setInterval(function(){if(document.hidden)return; // im Hintergrund steht die Uhr
+    time=Math.min(999,time+1);document.getElementById("tm").textContent=pad(time)},1000);
+  neu.forEach(function(e){fx[e[0]]=["pop",Math.min(e[1],25)*25]});
+  if(F.knall.length)lose(F.knall[0]);
+  else{if(neu.length)SND.klick(neu.length>1);if(F.won)gewonnen()}
   render();
 }
 function toggleFlag(i){
-  if(over||open[i])return;
-  flag[i]=!flag[i];left+=flag[i]?-1:1;if(flag[i])fx[i]=["fl",0];haptic(1);SND.fahne(flag[i]);render();
+  if(!fahne(F,i))return;
+  if(F.flag[i])fx[i]=["fl",0];haptic(1);SND.fahne(F.flag[i]);render();
 }
 function render(){
   var h="";
-  for(var i=0;i<W*H;i++){
+  var verloren=F.over&&!F.won;
+  for(var i=0;i<F.W*F.H;i++){
     var cls="c",t="";
-    if(over&&!won&&mine[i]&&!flag[i]){cls+=" o"+(i===boomAt?" boom":"");t="💣"}
-    else if(over&&!won&&flag[i]&&!mine[i]){cls+=" o";t="❌"}
-    else if(flag[i])t="🚩";
-    else if(open[i]){cls+=" o";if(num[i]){cls+=" n"+num[i];t=num[i]}}
+    if(verloren&&F.mine[i]&&!F.flag[i]){cls+=" o"+(F.knall.indexOf(i)>=0?" boom":"");t="💣"}
+    else if(verloren&&F.flag[i]&&!F.mine[i]){cls+=" o";t="❌"}
+    else if(F.flag[i])t="🚩";
+    else if(F.open[i]){cls+=" o";if(F.num[i]){cls+=" n"+F.num[i];t=F.num[i]}}
     var f=fx[i],st="";if(f){cls+=" "+f[0];if(f[1])st=' style="animation-delay:'+f[1]+'ms"'}
     h+='<div class="'+cls+'" data-i="'+i+'" role="gridcell"'+st+'>'+t+'</div>';
   }
   grid.innerHTML=h;fx={};
   if(boom){boom=false;explode(boomAt)}
-  document.getElementById("mc").textContent=pad(left);
+  document.getElementById("mc").textContent=pad(restMinen(F));
   document.getElementById("tm").textContent=pad(time);
 }
 // Eingabe
@@ -255,13 +234,13 @@ grid.addEventListener("pointerdown",function(e){audio(); // Ton freischalten (iP
   var c=e.target.closest(".c");if(!c)return;
   downI=+c.dataset.i;fired=false;
   if(e.button===2){fired=true;toggleFlag(downI);return}
-  if(e.button===0&&!over)face.textContent="😮";
+  if(e.button===0&&!F.over)face.textContent="😮";
   if(e.pointerType==="touch"){clearTimeout(lp);lp=setTimeout(function(){fired=true;toggleFlag(downI)},450)}
 });
-function end(){clearTimeout(lp);if(!over)face.textContent="🙂"}
+function end(){clearTimeout(lp);if(!F.over)face.textContent="🙂"}
 grid.addEventListener("pointerup",function(e){
   clearTimeout(lp);
-  var c=e.target.closest(".c");if(!over)face.textContent="🙂";
+  var c=e.target.closest(".c");if(!F.over)face.textContent="🙂";
   if(!c||fired||e.button!==0||+c.dataset.i!==downI)return;
   if(flagMode)toggleFlag(downI);else act(downI);
 });
@@ -269,7 +248,8 @@ grid.addEventListener("pointercancel",end);
 grid.addEventListener("pointerleave",end);
 grid.addEventListener("contextmenu",function(e){e.preventDefault()});
 face.onclick=init;
-document.getElementById("lvl").onchange=init;
+lvl.onchange=function(){try{localStorage.setItem("ms-stufe",lvl.value)}catch(x){}init()};
+lvl.value=liesStufe(localStorage);
 var sb=document.getElementById("snd");sb.textContent=tonAn?"🔊":"🔇";
 sb.onclick=function(){tonAn=!tonAn;this.textContent=tonAn?"🔊":"🔇";try{localStorage.setItem("ms-ton",tonAn?"an":"aus")}catch(x){}if(tonAn)SND.fahne(true)};
 document.getElementById("fm").onclick=function(){flagMode=!flagMode;this.setAttribute("aria-pressed",flagMode)};
