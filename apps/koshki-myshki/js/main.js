@@ -507,7 +507,7 @@ function unterwasserBild() {
 }
 
 // ---------- Zusammen spielen: die Katzen der anderen Geräte ----------
-const zusammen = new Zusammen({ scene, katze, raum, garderobe, ton, meldung });
+const zusammen = new Zusammen({ scene, katze, raum, garderobe, tasche, ton, meldung });
 raum.c.uebernehmen = () => welt.kindUebernehmen();
 raum.c.genommen = i => welt.schmuckGenommen(i);
 // Die Katze, der das Kind folgt: sitzt sie in der Rakete?

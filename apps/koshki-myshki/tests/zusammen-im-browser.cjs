@@ -16,9 +16,25 @@ const { starte } = require('./im-browser.cjs');
     const [wirt, a, b] = geraete, in_ = (g, f, x) => g.seite.evaluate(f, x);
     await in_(wirt, () => __km.zusammen.los(true));
     const code = await in_(wirt, () => __km.zusammen.leitung.code);
-    for (const g of [a, b]) await in_(g, c => { document.getElementById('zZahl').value = c; return __km.zusammen.los(false); }, code);
+    const mach_mit = g => in_(g, c => { document.getElementById('zZahl').value = c; return __km.zusammen.los(false); }, code);
     const lauf = async sek => { for (let t = 0; t < sek; t += 0.1) { for (const g of geraete) await g.lauf(0.1); await wirt.seite.waitForTimeout(60); } };
+    await mach_mit(a);
+
+    // Die Tasche der anderen: ausgesucht wird wie im Spiel, oben links unter 🎒
+    const waehle = (g, art) => in_(g, art => { document.getElementById('bTasche').click(); document.querySelector(`#tasche [data-art="${art}"]`).click(); document.getElementById('tasche').click(); }, art);
+    // welche Tasche sieht Gerät g an Katze nr? (nur was wirklich zu sehen ist)
+    const tasche = (g, nr) => in_(g, nr => { const m = __km.zusammen.andere.get(nr)?.modell; if (!m) return 'keine Katze';
+      const da = m.koerper.children.filter(o => o.name.startsWith('tasche:') && o.visible); return da.map(o => o.name.slice(7)).join('+') || 'ohne'; }, nr);
     await lauf(1);
+    await waehle(a, 'rucksack'); await lauf(0.5);
+    assert.equal(await tasche(wirt, 1), 'rucksack', 'Gastgeber sieht den Rucksack von A nicht');
+    await mach_mit(b); await lauf(1);                            // B kommt erst jetzt dazu
+    assert.equal(await tasche(b, 1), 'rucksack', 'B sieht den Rucksack von A nicht');
+    assert.equal(await tasche(b, 0), 'ohne');
+    await waehle(a, 'tragetasche'); await waehle(wirt, 'rucksack'); await lauf(0.5);
+    for (const g of [wirt, b]) assert.equal(await tasche(g, 1), 'tragetasche', 'nach dem Wechsel');
+    for (const g of [a, b]) assert.equal(await tasche(g, 0), 'rucksack', 'Tasche des Gastgebers');
+    console.log('✓ alle sehen die Taschen der anderen, auch später dazugekommen und nach einem Wechsel');
 
     const tiere = g => in_(g, () => ({ m: [__km.maeuse[0].zustand, ...__km.maeuse[0].pos.toArray()], h: __km.hunde[0].pos.toArray(), s: __km.sauger[0].pos.toArray() }));
     const gleich = async was => {
@@ -177,6 +193,11 @@ const { starte } = require('./im-browser.cjs');
     await beame(wirt, 'aurelia'); await lauf(0.5);
     assert.deepEqual(await schmuck(wirt), nach, 'Gastgeber landet später');
     console.log('✓ aufgehobener Schmuck verschwindet bei allen');
+    // Auf Aurelia tragen alle den Atemanzug, die Tasche bleibt darunter zu sehen wie bei der eigenen Katze
+    await waehle(a, 'rucksack'); await lauf(0.5);
+    assert.equal(await in_(b, () => __km.zusammen.andere.get(1).anzugAn), true, 'A hat keinen Atemanzug an');
+    assert.equal(await tasche(b, 1), 'rucksack', 'Tasche unter dem Atemanzug');
+    console.log('✓ auch unter dem Atemanzug sieht man die Tasche');
     await b.bild('zusammen-aurelia');
 
     for (const g of geraete) assert.deepEqual(g.fehler, []);

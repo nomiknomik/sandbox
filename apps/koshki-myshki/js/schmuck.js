@@ -30,16 +30,27 @@ export function baueSchmuck(id) {
 function bauTasche(art) {
   const g = new T.Group(), a = (geo, m, x, y, z) => { const k = new T.Mesh(geo, m); k.position.set(x, y, z); k.castShadow = k.receiveShadow = true; g.add(k); return k; };
   const stoff = mat(art === 'rucksack' ? '#2F6FD0' : '#C0392B', { r: 0.95, t: 'stoff' }), leder = mat('#7A4A24', { r: 0.6 }), messing = mat('#E3B54A', { r: 0.3, m: 0.8 });
-  if (art === 'rucksack') {                                       // sitzt hinten auf dem Rücken
-    a(new T.RoundedBoxGeometry(0.13, 0.095, 0.115, 4, 0.03), stoff, 0, 0.362, -0.155); a(new T.RoundedBoxGeometry(0.136, 0.03, 0.12, 4, 0.014), leder, 0, 0.402, -0.155);
-    a(new T.RoundedBoxGeometry(0.09, 0.05, 0.03, 3, 0.012), stoff, 0, 0.35, -0.222); a(new T.SphereGeometry(0.009, 10, 8), messing, 0, 0.362, -0.24);
-    a(new T.TorusGeometry(0.024, 0.005, 8, 18, Math.PI), leder, 0, 0.416, -0.155);
-    const r = a(new T.TorusGeometry(0.1, 0.0075, 8, 36), leder, 0, 0.245, -0.14); r.scale.set(0.95, 1.05, 1.6);
-  } else {                                                       // Tragetasche hängt links an der Seite
-    a(new T.RoundedBoxGeometry(0.045, 0.11, 0.15, 4, 0.02), stoff, 0.128, 0.225, -0.09); a(new T.RoundedBoxGeometry(0.052, 0.055, 0.154, 4, 0.016), leder, 0.13, 0.262, -0.09); a(new T.SphereGeometry(0.009, 10, 8), messing, 0.158, 0.24, -0.09);
-    const r = a(new T.TorusGeometry(0.108, 0.0075, 8, 36), leder, 0, 0.245, -0.09); r.scale.set(1.02, 1.04, 1.6);
+  // Riemen rund um den Bauch: so eng wie das Fell, sonst hängt er in der Luft (z: vorne/hinten am Körper)
+  const gurt = z => { const r = a(new T.TorusGeometry(0.077, 0.0065, 8, 40), leder, 0, 0.208, z); r.scale.set(1, 1, 1.7); };
+  if (art === 'rucksack') {                                       // flach auf dem Rücken, etwas ins Fell gedrückt
+    a(new T.RoundedBoxGeometry(0.118, 0.06, 0.15, 4, 0.028), stoff, 0, 0.298, -0.055); a(new T.RoundedBoxGeometry(0.124, 0.024, 0.155, 4, 0.011), leder, 0, 0.324, -0.055);
+    a(new T.RoundedBoxGeometry(0.08, 0.036, 0.028, 3, 0.011), stoff, 0, 0.296, -0.138); a(new T.SphereGeometry(0.008, 10, 8), messing, 0, 0.304, -0.153);
+    a(new T.TorusGeometry(0.02, 0.0045, 8, 18, Math.PI), leder, 0, 0.335, -0.055).rotation.y = Math.PI / 2;
+    gurt(-0.01); gurt(-0.09);
+  } else {                                                       // Tragetasche liegt links an der Seite an
+    a(new T.RoundedBoxGeometry(0.042, 0.1, 0.14, 4, 0.019), stoff, 0.092, 0.215, -0.045); a(new T.RoundedBoxGeometry(0.048, 0.048, 0.144, 4, 0.015), leder, 0.093, 0.25, -0.045); a(new T.SphereGeometry(0.008, 10, 8), messing, 0.119, 0.23, -0.045);
+    gurt(-0.045);
   }
+  g.name = 'tasche:' + art;
   return g;
+}
+
+// Einer Katze (der eigenen oder einer fremden) die Tasche umschnallen; «alt» wird vorher abgenommen.
+// Sie hängt am Körper und macht so jede Bewegung mit. Gibt die neue Tasche zurück (oder null).
+export function schnalleUm(modell, art, alt) {
+  alt?.removeFromParent();
+  if (art !== 'rucksack' && art !== 'tragetasche') return null;
+  const g = bauTasche(art); modell.koerper.add(g); return g;
 }
 
 export class Tasche {
@@ -58,7 +69,7 @@ export class Tasche {
   }
   speichern() { try { localStorage.setItem(SPEICHER, JSON.stringify(this.d)); } catch {} }
   zeig(an) { this.malen(); if (an) document.exitPointerLock?.(); this.liste.classList.toggle('zeig', an); }
-  umhaengen() { this.modell?.removeFromParent(); this.modell = null; if (!this.d.art) return; this.modell = bauTasche(this.d.art); this.katze.modell.koerper.add(this.modell); }
+  umhaengen() { this.modell = schnalleUm(this.katze.modell, this.d.art, this.modell); }
   malen() {
     const n = this.d.inhalt.length, wahl = [['tragetasche', '👜', 'Tragetasche'], ['rucksack', '🎒', 'Rucksack']];
     this.knopf.textContent = `${this.d.art === 'tragetasche' ? '👜' : '🎒'} ${n}/${PLATZ_IN_TASCHE}`;

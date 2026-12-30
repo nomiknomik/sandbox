@@ -4,6 +4,7 @@
 import { Katze } from './katze.js';
 import { baueFellkatze } from './fell.js';
 import { kleide } from './garderobe.js';
+import { schnalleUm } from './schmuck.js';
 import { eroeffnen, beitreten } from './netz.js';
 import { dreheZu } from './laeufer.js';
 import { katzenAnzug } from './anzug.js';
@@ -13,8 +14,8 @@ const SPEICHER = 'km-familie';          // Familien-Passwort, bleibt nur auf die
 const STILL = 3000;                     // so lange nichts gehört → Katze verstecken
 
 export class Zusammen {
-  constructor({ scene, katze, raum, garderobe, ton, meldung }) {
-    Object.assign(this, { scene, katze, raum, garderobe, ton, meldung });
+  constructor({ scene, katze, raum, garderobe, tasche, ton, meldung }) {
+    Object.assign(this, { scene, katze, raum, garderobe, tasche, ton, meldung });
     this.andere = new Map();            // Nummer → fremde Katze
     this.leitung = null; this.gastgeber = false; this.miaus = 0;
     this.baueFenster();
@@ -35,7 +36,7 @@ export class Zusammen {
   meine() {
     const k = this.katze, p = k.body.translation(), r = v => Math.round(v * 1000) / 1000;
     return { p: [r(p.x), r(p.y), r(p.z)], y: r(k.yaw), t: r(k.tempo), b: k.amBoden, w: k.wasser ? (k.unterWasser ? 2 : 1) : 0,
-      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar, bl: k.gesundheit.blinkt, g: this.welt.getragen(), kd: this.welt.kindMelden(),
+      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), ta: this.tasche.d.art, r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar, bl: k.gesundheit.blinkt, g: this.welt.getragen(), kd: this.welt.kindMelden(),
       ...this.huckepack.melden() };
   }
   senden() {
@@ -68,6 +69,8 @@ export class Zusammen {
     if (s.f && !k.stand?.f) k.pfoteZeit = 0.35;
     const aussehen = JSON.stringify(s.a);
     if (aussehen !== k.aussehen) { k.aussehen = aussehen; k.sache = kleide(k.modell, s.a, k.sache); }
+    // nur welche Tasche – was drin ist, bleibt auf dem Gerät dieser Katze
+    if (s.ta !== k.taArt) { k.taArt = s.ta; k.tasche = schnalleUm(k.modell, s.ta, k.tasche); }
     const anzug = s.s && s.o !== 'erde';
     if (anzug !== k.anzugAn) { k.anzugAn = anzug; k.anzug.setze(anzug); if (k.sache) k.sache.visible = !anzug; }
     k.gesundheit.blinkt = !!s.bl;
