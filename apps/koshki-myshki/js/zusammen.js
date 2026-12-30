@@ -35,7 +35,7 @@ export class Zusammen {
   meine() {
     const k = this.katze, p = k.body.translation(), r = v => Math.round(v * 1000) / 1000;
     return { p: [r(p.x), r(p.y), r(p.z)], y: r(k.yaw), t: r(k.tempo), b: k.amBoden, w: k.wasser ? (k.unterWasser ? 2 : 1) : 0,
-      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar, g: this.welt.getragen(), kd: this.welt.kindMelden(),
+      o: this.raum.ort, s: this.raum.frei, m: this.miaus, f: k.pfoteZeit > 0, a: this.garderobe.aussehen(), r: meineRakete(this.raum), v: k.versteckt, vw: k.gesundheit.verwundbar, bl: k.gesundheit.blinkt, g: this.welt.getragen(), kd: this.welt.kindMelden(),
       ...this.huckepack.melden() };
   }
   senden() {
@@ -59,7 +59,7 @@ export class Zusammen {
       const modell = baueFellkatze(); this.scene.add(modell.wurzel);
       // eine „Puppe“: sieht aus und bewegt die Beine wie die eigene Katze, hat aber keine Physik
       const pos = { x: s.p[0], y: s.p[1], z: s.p[2] };
-      k = { modell, pos, body: { translation: () => pos }, yaw: s.y, phase: 0, vy: 0, pfoteZeit: 0, miauZeit: 0, miaus: s.m, gesundheit: { verwundbar: true } };
+      k = { modell, pos, body: { translation: () => pos }, yaw: s.y, phase: 0, vy: 0, pfoteZeit: 0, miauZeit: 0, miaus: s.m, gesundheit: { blinkt: false } };
       k.anzug = katzenAnzug(modell);
       this.andere.set(nr, k);
     }
@@ -70,6 +70,7 @@ export class Zusammen {
     if (aussehen !== k.aussehen) { k.aussehen = aussehen; k.sache = kleide(k.modell, s.a, k.sache); }
     const anzug = s.s && s.o !== 'erde';
     if (anzug !== k.anzugAn) { k.anzugAn = anzug; k.anzug.setze(anzug); if (k.sache) k.sache.visible = !anzug; }
+    k.gesundheit.blinkt = !!s.bl;
     k.stand = s; k.gehoert = performance.now();
   }
 

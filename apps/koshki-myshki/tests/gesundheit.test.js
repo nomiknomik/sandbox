@@ -22,3 +22,13 @@ test('Heilen geht nie über das Maximum und meldet nur echte Änderungen', () =>
   g.heilen(); assert.equal(g.herzen, VOLL); assert.equal(n, 0);
   g.treffer(2); g.heilen(); assert.equal(g.herzen, VOLL - 1); assert.equal(n, 2);
 });
+test('nur ein Treffer lässt blinken, und zwar so lange wie die Schonzeit (#23)', () => {
+  const g = new Gesundheit(); assert.equal(g.blinkt, false);
+  g.treffer(); assert.equal(g.blinkt, true); warte(g, 2.4); assert.equal(g.blinkt, true);
+  warte(g, 0.2); assert.equal(g.blinkt, false);
+});
+test('nur geschützt (in der Rakete, nach dem Aufwachen) → kein Blinken (#23)', () => {
+  const g = new Gesundheit();
+  g.schonen(0.05); assert.equal(g.verwundbar, false); assert.equal(g.blinkt, false);
+  g.treffer(VOLL); warte(g, 2.6); g.treffer(VOLL); g.aufwachen(); assert.equal(g.verwundbar, false); assert.equal(g.blinkt, false);
+});

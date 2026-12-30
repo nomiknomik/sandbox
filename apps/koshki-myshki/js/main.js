@@ -619,6 +619,7 @@ function frame() {
     while (rest >= SCHRITT && n < 5) {
       if (huckepack.getragen) { huckepack.haenge(); katze.gesundheit.schritt(SCHRITT); }
       else if (schwimmen.rutscht) schwimmen.rutschen(SCHRITT); else if (raum.frei) katze.schritt(SCHRITT, { ...ein, springen, pitch: blickPitch }, blickYaw, ichSicht);
+      else katze.gesundheit.schritt(SCHRITT);     // in der Rakete läuft die Schonzeit weiter
       maul.schritt();
       springen = false;
       // Zusammen: Oma und Opa rechnet nur der Gastgeber – auch wenn er gerade auf einem Planeten ist

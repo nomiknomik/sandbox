@@ -1,6 +1,6 @@
 // Service Worker: macht die App offline-fähig.
 // WICHTIG: Bei jeder Änderung CACHE hochzählen (und APP_VERSION in index.html).
-const CACHE = 'koshki-myshki-v28';
+const CACHE = 'koshki-myshki-v29';
 const SHELL = ['./', './index.html', './plan.html', './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './js/main.js', './js/haus.js', './js/aquarium.js', './js/baukasten.js', './js/fortschritt.js', './js/gesundheit.js', './js/laeufer.js', './js/landkarte.js', './js/plan.js', './js/scherben.js', './js/schwimmen.js', './js/strasse.js', './js/tragen.js', './js/huckepack.js', './js/sachen.js', './js/netz.js', './js/zusammen.js', './js/mitfliegen.js', './js/welt.js', './js/steuerregeln.js', './js/einstellungen.js', './js/katalog.js', './js/modelle.js', './js/katze.js', './js/steuerung.js', './js/ton.js', './js/texturen.js', './js/bewohner.js', './js/wege.js', './js/tiere.js', './js/hund.js', './js/sauger.js', './js/kind.js', './js/aufgaben.js', './js/draussen.js', './js/verkehr.js', './js/leute.js', './js/kloetzchen.js', './js/siedlung.js', './js/gluecksrad.js', './js/garderobe.js', './js/unfall.js', './js/formen.js', './js/fell.js', './js/bild.js', './js/garten.js', './js/figur.js', './js/rakete.js', './js/anzug.js', './js/schmuck.js', './js/planeten.js', './js/weltall.js', './js/raumfahrt.js', './level/siedlung.json', './modelle/moebel.json', './modelle/hund.glb', './modelle/fische.json', './titelbild.webp', './logo.webp',
   './vendor/three.js', './vendor/rapier.js', './level/haus.json',

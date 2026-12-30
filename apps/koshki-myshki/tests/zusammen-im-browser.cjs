@@ -103,6 +103,21 @@ const { starte } = require('./im-browser.cjs');
     assert.deepEqual((await Promise.all(geraete.map(kind))).map(k => k.fremd), [true, true, false]);
     console.log('✓ B ruft das Kind, es folgt B und alle sehen es');
 
+    // Blinken: nur nach einem Treffer, bei der eigenen Katze wie bei den anderen
+    const sicht = async () => {      // [bei B selbst, beim Gastgeber] über eine halbe Sekunde
+      const alle = [[], []];
+      for (let i = 0; i < 6; i++) { await lauf(0.1); alle[0].push(await in_(b, () => __km.katze.modell.wurzel.visible)); alle[1].push(await in_(wirt, () => __km.zusammen.andere.get(2).modell.wurzel.visible)); }
+      return alle.map(a => a.includes(true) && a.includes(false) ? 'blinkt' : a[0] ? 'ruhig' : 'weg');
+    };
+    await in_(wirt, p => __km.katze.teleport(p), platz);
+    await in_(b, () => __km.katze.gesundheit.schonen(2));
+    assert.deepEqual(await sicht(), ['ruhig', 'ruhig'], 'geschützt, aber nicht getroffen');
+    await in_(b, () => __km.katze.gesundheit.treffer());
+    assert.deepEqual(await sicht(), ['blinkt', 'blinkt'], 'nach dem Treffer');
+    await lauf(2.5);
+    assert.deepEqual(await sicht(), ['ruhig', 'ruhig'], 'Schonzeit vorbei');
+    console.log('✓ die Katze blinkt nur nach einem Treffer, das sehen auch die anderen');
+
     // Mit der Rakete nach Glibbon
     await in_(b, () => __km.raum.druecken()); await lauf(8);
     await in_(b, () => { const p = __km.raum.punkt(2.2), k = __km.kinder[0]; k.pos.set(p.x + 0.6, 0, p.z); k.weg = null; __km.katze.teleport({ x: p.x - 0.6, y: 0.4, z: p.z }); });

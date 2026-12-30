@@ -119,7 +119,7 @@ export class Katze {
   // Bild aktualisieren (Beine, Schwanz …)
   zeichne(dt, zeit, sichtbar) {
     const md = this.modell, p = this.body.translation();
-    md.wurzel.visible = sichtbar && !(!this.gesundheit.verwundbar && Math.floor(zeit * 10) % 2);
+    md.wurzel.visible = sichtbar && !(this.gesundheit.blinkt && Math.floor(zeit * 10) % 2);
     md.wurzel.position.set(p.x, p.y - MITTE, p.z);
     md.wurzel.rotation.y = this.yaw;
     // platt wie ein Pfannkuchen (vom Auto) – zum Glück nur kurz, wie im Zeichentrick
