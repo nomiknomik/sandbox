@@ -41,7 +41,7 @@ import { landeLoch } from './rakete.js';
 import { Tasche } from './schmuck.js';
 import { Zusammen } from './zusammen.js';
 import { Welt, NIEMAND } from './welt.js';
-import { folgeBlick } from './steuerregeln.js';
+import { folgeBlick, FesteRichtung } from './steuerregeln.js';
 import { einstellungen, knopf as einstellKnopf, zeigen as einstellZeigen } from './einstellungen.js';
 
 const T = THREE, R = RAPIER;
@@ -368,6 +368,7 @@ function heilen(dt) {
 
 // ---------- Камера ----------
 let blickYaw = Math.PI, blickPitch = -0.2, ichSicht = false, ruhig = 0;
+const richtung = new FesteRichtung();
 const kamPos = new T.Vector3();
 function kameraSetzen(dt) {
   if (imKH) { unfall.kamera(kamera); return; }
@@ -544,9 +545,12 @@ function frame() {
     blickYaw -= ein.dx * empf + ein.dreh * 2.4 * einstellungen.tempo * dt; blickPitch -= ein.dy * empf - ein.neig * 1.6 * einstellungen.tempo * dt;
     // Beim Laufen schwenkt die Kamera von selbst hinter die Katze (einstellbar unter ⚙️)
     ruhig = ein.dx || ein.dy || ein.dreh || ein.neig ? 0 : ruhig + dt;
+    // von hier aus zählen die Pfeile; mit Katzenaugen, getragen oder sitzend immer von der Kamera aus
+    const sitzt = ichSicht || !raum.frei || aquarium.angelt || huckepack.getragen;
+    const laufBlick = richtung.lenken(sitzt ? 0 : ein.x, sitzt ? 0 : ein.z, blickYaw);
     if (!ichSicht && raum.frei && !aquarium.angelt) {
       const neu = folgeBlick({ blick: blickYaw, katze: katze.yaw, x: ein.x, z: ein.z, ruhig, stufe: einstellungen.folgen, dt });
-      if (neu !== blickYaw) { blickYaw = neu; blickPitch += (-0.2 - blickPitch) * Math.min(1, dt); }
+      if (neu !== blickYaw) { richtung.mitgedreht(neu - blickYaw); blickYaw = neu; blickPitch += (-0.2 - blickPitch) * Math.min(1, dt); }
     }
     blickPitch = Math.max(ichSicht ? -1.35 : -1.2, Math.min(ichSicht ? 1.35 : 0.7, blickPitch));
     if (ein.kamera) { ichSicht = !ichSicht; $('bKamera').textContent = ichSicht ? '🎥' : '👁️'; meldung(ichSicht ? '👁️ Mit Katzenaugen' : '🎥 Von hinten'); }
@@ -618,7 +622,7 @@ function frame() {
     let n = 0, springen = ein.springen;
     while (rest >= SCHRITT && n < 5) {
       if (huckepack.getragen) { huckepack.haenge(); katze.gesundheit.schritt(SCHRITT); }
-      else if (schwimmen.rutscht) schwimmen.rutschen(SCHRITT); else if (raum.frei) katze.schritt(SCHRITT, { ...ein, springen, pitch: blickPitch }, blickYaw, ichSicht);
+      else if (schwimmen.rutscht) schwimmen.rutschen(SCHRITT); else if (raum.frei) katze.schritt(SCHRITT, { ...ein, springen, pitch: blickPitch }, laufBlick, ichSicht);
       else katze.gesundheit.schritt(SCHRITT);     // in der Rakete läuft die Schonzeit weiter
       maul.schritt();
       springen = false;

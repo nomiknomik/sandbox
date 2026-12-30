@@ -4,9 +4,24 @@
 export const FOLGEN = { aus: null, langsam: { warte: 1.5, tempo: 1.2 }, schnell: { warte: 0.6, tempo: 3 } };
 export function folgeBlick({ blick, katze, x, z, ruhig, stufe, dt }) {
   const f = FOLGEN[stufe];
-  if (!f || ruhig < f.warte || Math.hypot(x, z) < 0.15 || z < -0.3) return blick;     // rückwärts: nicht herumschwenken
+  if (!f || ruhig < f.warte || Math.hypot(x, z) < 0.15) return blick;
   const diff = Math.atan2(Math.sin(katze - blick), Math.cos(katze - blick));
-  return blick + diff * Math.min(1, dt * f.tempo * (0.35 + Math.max(0, z)));          // seitwärts nur sachte
+  return blick + diff * Math.min(1, dt * f.tempo);
+}
+
+// Wie beim alten GTA: Solange Pfeil oder Joystick gleich bleiben, läuft die Katze geradeaus, auch wenn die
+// Kamera von selbst hinter sie schwenkt. Sonst würde sie bei «rückwärts» ewig im Kreis laufen.
+// Wer selbst die Kamera dreht, lenkt die Katze weiter mit.
+export class FesteRichtung {
+  x = 0; z = 0; gedreht = 0;                    // gemerkte Eingabe; so weit hat sich die Kamera seitdem selbst gedreht
+  // Gibt die Blickrichtung zurück, von der aus «vor, zurück, links, rechts» zählt
+  lenken(x, z, kamera) {
+    const laeuft = Math.hypot(x, z) >= 0.15, lief = Math.hypot(this.x, this.z) >= 0.15;
+    const neu = laeuft !== lief || laeuft && Math.abs(Math.atan2(x * this.z - z * this.x, x * this.x + z * this.z)) > 0.5;   // ein Joystick wackelt ein bisschen
+    if (neu) { this.x = x; this.z = z; this.gedreht = 0; }
+    return kamera - this.gedreht;
+  }
+  mitgedreht(wieViel) { this.gedreht += wieViel; }
 }
 
 // Welche Tasten laufen (x, z) und welche schauen (dreh, neig)
