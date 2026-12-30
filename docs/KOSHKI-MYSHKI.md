@@ -48,7 +48,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
   „Wo ist die Katze?“, Verstecke, Näpfe: `landkarte.js` · Laufen und Sehen aller Figuren: `laeufer.js` ·
   Häuser bauen: `baukasten.js` (genutzt von `haus.js`, `siedlung.js`, `draussen.js`, Planeten) · Maße draußen: `plan.js`.
   Jede Spielidee hat ihre Datei: `strasse.js`, `schwimmen.js`, `aquarium.js`, `tragen.js`, `scherben.js`, `huckepack.js`.
-  Zusammen spielen: Verbindung `netz.js` (Dienst: `server/verbinden/`) · Katzen der anderen `zusammen.js` ·
+  Zusammen spielen: Verbindung `netz.js` (Dienst: `server/verbinden/`) · Katzen der anderen und das Wiederverbinden `zusammen.js` · Wischgesten `wischen.js` ·
   gemeinsame Welt (Figuren, Vasen, Aufgaben, Kind) `welt.js` · Sachen `sachen.js` · Rakete `mitfliegen.js`.
   Weltraum: Ablauf `raumfahrt.js` · Rakete und Landeplatz `rakete.js` · Flug `weltall.js` · Planeten `planeten.js` ·
   Atemanzug `anzug.js` · Goldschmuck und Tasche `schmuck.js`.
@@ -172,6 +172,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 - ✅ v0.22: die Planeten für alle (#19). Der Gastgeber rechnet auch Aliens, Alienmäuse und Alienhunde (er baut Glibbon dafür, ohne hinzufliegen) und merkt sich den weggenommenen Goldschmuck (`js/welt.js`). Kommt wieder die erste Katze auf Aurelia, liegt überall neuer Schmuck.
 - ✅ v0.23: eine Katze trägt die andere (`js/huckepack.js`, #20; Test `tests/huckepack.test.js`). 👄 nimmt und setzt ab, Springen befreit. Jedes Gerät bewegt nur seine eigene Katze.
 - ✅ v0.23.3: Kamera folgt der Katze auch rückwärts; gehaltene Pfeile bleiben eine feste Richtung in der Welt (`js/steuerregeln.js`, #25).
+- ✅ v0.25: Wiederfinden nach einem Rauswurf (#27): Mitspieler verbinden sich 5 Minuten lang von selbst neu, `pagehide` meldet sauber ab, Wischgesten werden abgefangen (Test `tests/netz.test.js`).
 - Verbindungs-Dienst: `server/verbinden/` (Test `node test.mjs`, einrichten `bash server/verbinden/einrichten.sh`).
 
 ## Steuerung

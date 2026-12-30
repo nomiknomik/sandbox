@@ -1,18 +1,13 @@
 // Zusammen spielen mit drei Browsern gegen den Verbindungs-Dienst auf dem eigenen Rechner:
 //   node apps/koshki-myshki/tests/zusammen-im-browser.cjs       (lädt wrangler über npx)
-const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
-const { starte } = require('./im-browser.cjs');
+const { starte, starteDienst, DIENST } = require('./im-browser.cjs');
 
 (async () => {
-  const turn = require('node:http').createServer((q, a) => { a.writeHead(201, { 'Content-Type': 'application/json' }); a.end('{"iceServers":[]}'); }).listen(8798);
-  const dienst = spawn('npx', ['--yes', 'wrangler@4', 'dev', '--port', '8799', '--var', 'PASSWORT:geheim',
-    '--var', 'TURN_KEY_ID:a', '--var', 'TURN_KEY_API_TOKEN:b', '--var', 'TURN_API:http://127.0.0.1:8798'],
-    { cwd: `${__dirname}/../../../server/verbinden`, stdio: 'ignore', detached: true });
+  const dienstEnde = await starteDienst();
   const geraete = [];
   try {
-    for (let i = 0; ; i++) { try { await fetch('http://127.0.0.1:8799'); break; } catch { assert(i < 180, 'Dienst startet nicht'); await new Promise(r => setTimeout(r, 1000)); } }
-    for (let i = 0; i < 3; i++) geraete.push(await starte({ speicher: { 'km-dienst': 'http://127.0.0.1:8799', 'km-familie': 'geheim' } }));
+    for (let i = 0; i < 3; i++) geraete.push(await starte({ speicher: { 'km-dienst': DIENST, 'km-familie': 'geheim' } }));
     const [wirt, a, b] = geraete, in_ = (g, f, x) => g.seite.evaluate(f, x);
     // im Fenster tippen wie im Spiel (die Verbindung braucht einen Moment)
     const tippe = (g, id) => in_(g, id => { document.getElementById(id).click(); }, id);
@@ -213,14 +208,38 @@ const { starte } = require('./im-browser.cjs');
     await tippe(b, 'zErsetzen');
     await bis(b, () => __km.zusammen.leitung && __km.zusammen.gastgeber, 'Ersetzen klappt nicht');
     for (const g of [wirt, a]) await bis(g, () => !__km.zusammen.leitung, 'das alte Spiel läuft weiter');
-    await mach_mit(a); await lauf(1);
+    // A war beim alten Spiel und findet von selbst ins neue
+    await bis(a, () => __km.zusammen.leitung, 'A kommt nicht von selbst ins neue Spiel'); await lauf(1);
     assert.equal(await in_(b, () => __km.zusammen.andere.size), 1, 'A kommt nicht ins neue Spiel');
     console.log('✓ ein laufendes Spiel lässt sich nach Rückfrage ersetzen');
+
+    // Wiederfinden nach einem Rauswurf: B ist Gastgeber, A Mitspieler
+    const sehen = async was => { await lauf(1); for (const g of [b, a]) assert.equal(await in_(g, () => __km.zusammen.da().size), 1, was); };
+    const lade = async g => { await g.seite.reload(); await g.warte(() => window.__km && !document.getElementById('start').disabled, 100000);
+      await in_(g, () => { __km.nachbild.male = () => {}; document.getElementById('start').click(); }); };
+    await sehen('vor dem Rauswurf');
+    await lade(b);                                             // Gastgeber fliegt raus
+    await bis(a, () => !__km.zusammen.leitung && !document.getElementById('zInfo').textContent.includes('Katze'), 'A merkt nichts');
+    assert.match(await in_(a, () => document.getElementById('zInfo').textContent), /verbinde neu/);
+    await tippe(b, 'bZusammen'); await tippe(b, 'zNeu');
+    await bis(b, () => __km.zusammen.leitung, 'Gastgeber kann nicht neu eröffnen');
+    await bis(a, () => __km.zusammen.leitung, 'A kommt nicht von selbst wieder');
+    await sehen('nach dem Neuladen des Gastgebers');
+    console.log('✓ lädt der Gastgeber neu und eröffnet wieder, ist der Mitspieler von selbst zurück');
+    await in_(b, () => __km.welt.zerstoere(__km.bau.dyn.find(d => d.k.zerbrechlich && !d.weg).id, false));
+    await lade(a); await mach_mit(a); await sehen('nach dem Neuladen des Mitspielers');
+    assert.deepEqual(await in_(a, () => [...__km.welt.kaputt]), await in_(b, () => [...__km.welt.kaputt]), 'Welt ist nicht gleich');
+    console.log('✓ lädt der Mitspieler neu, sieht er wieder die gemeinsame Welt');
+    // „Zurück“ gewischt: man bleibt im Spiel
+    await a.seite.mouse.click(400, 200);
+    await in_(a, () => { window.__nochDa = true; history.back(); });
+    await a.seite.waitForTimeout(1000);
+    assert.equal(await in_(a, () => window.__nochDa && !!__km.zusammen.leitung), true, '„Zurück“ wirft aus dem Spiel');
+    console.log('✓ „Zurück“ wirft nicht aus dem Spiel');
 
     for (const g of geraete) assert.deepEqual(g.fehler, []);
   } finally {
     for (const g of geraete) await g.ende();
-    try { process.kill(-dienst.pid); } catch {}
-    turn.close();
+    dienstEnde();
   }
 })().catch(e => { console.error(e.message); process.exitCode = 1; });

@@ -40,6 +40,7 @@ import { Raumfahrt } from './raumfahrt.js';
 import { landeLoch } from './rakete.js';
 import { Tasche } from './schmuck.js';
 import { Zusammen } from './zusammen.js';
+import { wischschutz } from './wischen.js';
 import { Welt, NIEMAND } from './welt.js';
 import { folgeBlick, FesteRichtung } from './steuerregeln.js';
 import { einstellungen, knopf as einstellKnopf, zeigen as einstellZeigen } from './einstellungen.js';
@@ -516,6 +517,7 @@ raum.c.kindSteigtEin = () => !['frei', 'raus'].includes(zusammen.raketeVon(welt.
 raum.c.kindParkt = () => zusammen.raketeVon(welt.kindWen) === 'drin';
 raum.c.andereNah = nah => zusammen.nahDran(nah); raum.c.anBord = () => zusammen.anBord();
 // Eine Katze trägt die andere
+wischschutz(renderer.domElement, () => $('titel').style.display === 'none', meldung);
 const huckepack = zusammen.huckepack = new Huckepack({ katze, andere: () => zusammen.da(), nr: () => zusammen.nr, ort: () => raum.ort, frei: () => raum.frei,
   tragbar: () => laeuft && !unfall.aktiv('kh') && !aquarium.angelt && !schwimmen.rutscht, meldung });
 // Verschobene und getragene Sachen gehören beim Zusammenspielen allen

@@ -35,12 +35,27 @@ const KANAL = { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 };
 // Für Ereignisse (Vase kaputt, Treffer …): darf nichts verloren gehen
 const SICHER = { negotiated: true, id: 1 };
 
+// Nach einem Abbruch: in Ruhe immer wieder probieren, aber nicht ewig. aus() = jemand will nicht mehr
+export async function nochmal(versuch, { pause = 3000, dauer = 5 * 60000, aus = () => false } = {}) {
+  const ende = Date.now() + dauer;
+  let fehler;
+  do {
+    await new Promise(r => setTimeout(r, pause));
+    if (aus()) return;
+    try { return await versuch(); }
+    catch (e) { fehler = e; }
+  } while (!fehler.passwort && !aus() && Date.now() < ende);
+  throw fehler;
+}
+
 // Gastgeber: eröffnet das Spiel. onDa(nr) / onNachricht(nr, m) / onWeg(nr) / onErsetzt()
+// onStand('weg' | 'belegt' | 'da') = wie es um die Leitung zum Dienst steht (sie kommt von selbst wieder)
 // Läuft schon eins, kommt ein Fehler mit „belegt“; mit «ersetzen» wird das alte beendet.
-export async function eroeffnen(passwort, { ersetzen, onDa, onNachricht, onWeg, onErsetzt }) {
+export async function eroeffnen(passwort, { ersetzen, onDa, onNachricht, onWeg, onErsetzt, onStand = () => {} }) {
   const wege = await holeWege(passwort);
   const gaeste = new Map();          // nr → { pc, kanal }  (eigene Nummer, nicht die vom Dienst)
-  let ws, zu = false, naechste = 1;
+  let ws, zu = false, naechste = 1, stand = 'da';
+  const melde = neu => { if (neu !== stand) onStand(stand = neu); };
   const weg = nr => { const g = gaeste.get(nr); if (!g) return; gaeste.delete(nr); g.pc.close(); onWeg(nr); };
 
   async function neuerGast(platz, plaetze) {
@@ -66,11 +81,18 @@ export async function eroeffnen(passwort, { ersetzen, onDa, onNachricht, onWeg, 
     }, grund => {
       if (!offen) return nein(grund);
       if (grund === 4008) return onErsetzt();      // ein anderes Gerät hat das Spiel übernommen
-      if (!zu) setTimeout(() => verbinde().catch(() => {}), 2000);     // z. B. nach dem Bildschirm-Aus
+      if (!zu) { melde(grund === 4009 ? 'belegt' : 'weg'); wieder(); }     // z. B. nach dem Bildschirm-Aus
     });
     // Der Dienst schließt sofort wieder, wenn er nein sagt – kurz abwarten
     ws.onopen = () => setTimeout(() => { if (ws.readyState === 1) { offen = true; ok(); } }, 600);
   });
+
+  // Nie mit „ersetzen“: sonst würden wir beim Wieder-Verbinden andere hinauswerfen
+  const wieder = () => setTimeout(() => {
+    if (zu) return;
+    // 4009 = der Platz ist besetzt: vom eigenen hängengebliebenen Gerät oder einem neuen Spiel
+    verbinde().then(() => { if (ws.readyState === 1) melde('da'); }, grund => { melde(grund === 4009 ? 'belegt' : stand); wieder(); });
+  }, 2000);
 
   // ersetzen nur beim ersten Mal – beim Wieder-Verbinden würden wir sonst andere hinauswerfen
   try { await verbinde(ersetzen ? 'rolle=wirt&ersetzen=1' : 'rolle=wirt'); }

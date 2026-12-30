@@ -5,23 +5,37 @@ import { Katze } from './katze.js';
 import { baueFellkatze } from './fell.js';
 import { kleide } from './garderobe.js';
 import { schnalleUm } from './schmuck.js';
-import { eroeffnen, beitreten } from './netz.js';
+import { eroeffnen, beitreten, nochmal } from './netz.js';
 import { dreheZu } from './laeufer.js';
 import { katzenAnzug } from './anzug.js';
 import { meineRakete, raketeSchritt } from './mitfliegen.js';
 
 const SPEICHER = 'km-familie';          // Familien-Passwort, bleibt nur auf diesem Gerät
 const STILL = 3000;                     // so lange nichts gehört → Katze verstecken
+const STAND = { weg: '📡 Verbindung weg – ich verbinde neu …', belegt: '📡 Der Gastgeber-Platz ist besetzt. Neue Katzen können nicht dazu – ich versuche es weiter.', da: '📡 Wieder verbunden!' };
 
 export class Zusammen {
   constructor({ scene, katze, raum, garderobe, tasche, ton, meldung }) {
     Object.assign(this, { scene, katze, raum, garderobe, tasche, ton, meldung });
     this.andere = new Map();            // Nummer → fremde Katze
     this.leitung = null; this.gastgeber = false; this.miaus = 0;
+    this.stoerung = null;               // 'weg' | 'belegt', solange etwas mit der Verbindung nicht stimmt
+    this.anlauf = 0;                     // zählt hoch, wenn etwas Älteres nicht mehr gelten soll
     this.baueFenster();
     setInterval(() => this.senden(), 50);
     this.welt = null;                    // setzt main.js (js/welt.js)
     this.huckepack = null;               // setzt main.js (js/huckepack.js)
+    // Seite verlassen (z. B. weggewischt): ordentlich abmelden, damit der Platz sofort frei ist …
+    addEventListener('pagehide', () => {
+      if (!this.leitung && !this.stoerung) return;
+      this.vorher = this.gastgeber; this.beenden();
+    });
+    // … und wenn dieselbe Seite wiederkommt, von selbst weitermachen
+    addEventListener('pageshow', e => {
+      const gastgeber = this.vorher; this.vorher = undefined;
+      if (!e.persisted || gastgeber === undefined) return;
+      if (gastgeber) this.los(true); else this.wiederkommen();
+    });
   }
   // Etwas Wichtiges weitersagen. Mitspieler → Gastgeber, Gastgeber → «nr» oder alle
   ereignis(m, nr) {
@@ -145,6 +159,7 @@ export class Zusammen {
         <button id="zErsetzen">🔁 Das alte ersetzen<small>Das alte Spiel ist dann zu Ende.</small></button></section>
       <section id="zsHost"><div>✅ Dein Spiel ist offen. Die anderen tippen auf „Mitmachen“.</div></section>
       <section id="zsDa"><div>✅ Verbunden!</div></section>
+      <section id="zsNeuVerbinden"><div>📡 Die Verbindung ist weg. Ich verbinde neu …</div></section>
       <div id="zStatus"></div>
       <button id="zLos">▶ Spielen</button>
       <button class="leise" id="zZurueck">← Zurück</button>
@@ -155,7 +170,7 @@ export class Zusammen {
     const info = document.createElement('div'); info.id = 'zInfo'; info.className = 'hud'; document.body.append(info);
     $('bZusammen').onclick = () => {
       f.classList.add('zeig');
-      this.seite(this.leitung ? (this.gastgeber ? 'zsHost' : 'zsDa') : $('zPasswort').value ? 'zsWahl' : 'zsPasswort');
+      this.seite(this.leitung ? (this.gastgeber ? 'zsHost' : 'zsDa') : this.stoerung ? 'zsNeuVerbinden' : $('zPasswort').value ? 'zsWahl' : 'zsPasswort');
     };
     $('zWeiter').onclick = () => { if ($('zPasswort').value.trim()) this.seite('zsWahl'); };
     $('zAendern').onclick = () => this.seite('zsPasswort');
@@ -179,37 +194,62 @@ export class Zusammen {
     const sperren = zu => { for (const id of ['zNeu', 'zDazuWahl', 'zMit', 'zErsetzen']) $(id).disabled = zu; };
     this.beenden(); sperren(true); sag('Verbinde …');
     try {
-      if (gastgeber) {
-        this.leitung = await eroeffnen(pw, {
-          ersetzen,
-          onErsetzt: () => this.vorbei('📡 Ein anderes Gerät hat das Spiel übernommen.', 'Du kannst dort mitmachen.'),
-          onDa: nr => { this.meldung('🐱 Eine Katze ist dazugekommen!'); setTimeout(() => { this.welt.dazu(nr); this.anzeigen(); }, 100); },
-          onNachricht: (nr, m) => { if (m.e) return this.welt.hoere(nr, m); if (m.s) { const neu = !this.andere.has(nr); this.hoere(nr, m.s); if (neu) this.anzeigen(); } },
-          onWeg: nr => this.weg(nr),
-        });
-      } else {
-        this.leitung = await beitreten(pw, {
-          onNachricht: m => {
-            if (m.e) return this.welt.hoere(0, m);
-            if (!m.alle) return;
-            this.nr = m.du; this.welt.figurenHoeren(m.figuren);
-            for (const [name, s] of Object.entries(m.alle)) { const nr = Number(name), neu = !this.andere.has(nr); this.hoere(nr, s); if (neu) this.anzeigen(); }
-            for (const nr of [...this.andere.keys()]) if (!(nr in m.alle)) this.weg(nr);
-          },
-          onZu: () => this.vorbei('📡 Das gemeinsame Spiel ist zu Ende.', 'Verbindung weg. Du kannst nochmal mitmachen.'),
-        });
-      }
-      this.gastgeber = gastgeber; if (gastgeber) this.nr = 0;
-      this.welt.beginne(gastgeber ? 'wirt' : 'gast');
+      await this.verbinde(pw, gastgeber, ersetzen);
       try { localStorage.setItem(SPEICHER, pw); } catch {}
       this.seite(gastgeber ? 'zsHost' : 'zsDa');
-      this.anzeigen();
     } catch (e) {
       if (e.passwort) this.seite('zsPasswort');
       if (e.belegt) this.seite('zsBelegt');
       sag(e.message);
     }
     sperren(false);
+  }
+
+  async verbinde(pw, gastgeber, ersetzen) {
+    const anlauf = this.anlauf;
+    let leitung;
+    if (gastgeber) {
+      leitung = await eroeffnen(pw, {
+        ersetzen,
+        onErsetzt: () => this.vorbei('📡 Ein anderes Gerät hat das Spiel übernommen.', 'Du kannst dort mitmachen.'),
+        onStand: stand => { this.stoerung = stand === 'da' ? null : stand; this.meldung(STAND[stand]); this.anzeigen(); },
+        onDa: nr => { this.meldung('🐱 Eine Katze ist dazugekommen!'); setTimeout(() => { this.welt.dazu(nr); this.anzeigen(); }, 100); },
+        onNachricht: (nr, m) => { if (m.e) return this.welt.hoere(nr, m); if (m.s) { const neu = !this.andere.has(nr); this.hoere(nr, m.s); if (neu) this.anzeigen(); } },
+        onWeg: nr => this.weg(nr),
+      });
+    } else {
+      leitung = await beitreten(pw, {
+        onNachricht: m => {
+          if (m.e) return this.welt.hoere(0, m);
+          if (!m.alle) return;
+          this.nr = m.du; this.welt.figurenHoeren(m.figuren);
+          for (const [name, s] of Object.entries(m.alle)) { const nr = Number(name), neu = !this.andere.has(nr); this.hoere(nr, s); if (neu) this.anzeigen(); }
+          for (const nr of [...this.andere.keys()]) if (!(nr in m.alle)) this.weg(nr);
+        },
+        onZu: () => this.wiederkommen(),
+      });
+    }
+    // inzwischen hat jemand abgebrochen oder etwas anderes gewählt
+    if (anlauf !== this.anlauf) return leitung.schliessen();
+    this.leitung = leitung; this.stoerung = null;
+    this.gastgeber = gastgeber; if (gastgeber) this.nr = 0;
+    this.welt.beginne(gastgeber ? 'wirt' : 'gast');
+    this.anzeigen();
+  }
+
+  // Als Mitspieler rausgeflogen: von selbst wieder mitmachen, sobald der Gastgeber da ist
+  async wiederkommen() {
+    this.beenden(); this.stoerung = 'weg'; this.gastgeber = false;
+    const anlauf = this.anlauf, pw = document.getElementById('zPasswort').value.trim();
+    const offen = () => document.getElementById('zusammen').classList.contains('zeig');
+    this.meldung(STAND.weg); this.anzeigen(); if (offen()) this.seite('zsNeuVerbinden');
+    try {
+      await nochmal(() => this.verbinde(pw, false), { aus: () => anlauf !== this.anlauf });
+      if (anlauf !== this.anlauf) return;
+      this.meldung(STAND.da); if (offen()) this.seite('zsDa');
+    } catch {
+      if (anlauf === this.anlauf) this.vorbei('📡 Das gemeinsame Spiel ist zu Ende.', 'Verbindung weg. Du kannst nochmal mitmachen.');
+    }
   }
 
   // Das gemeinsame Spiel endet, ohne dass dieses Gerät es wollte
@@ -219,6 +259,7 @@ export class Zusammen {
   }
 
   beenden() {
+    this.anlauf++; this.stoerung = null;
     this.leitung?.schliessen(); this.leitung = null; this.welt.ende(); this.huckepack.ende();
     for (const k of this.andere.values()) k.modell.wurzel.removeFromParent();
     this.andere.clear();
@@ -227,7 +268,7 @@ export class Zusammen {
 
   anzeigen() {
     const i = document.getElementById('zInfo'), n = this.andere.size + 1;
-    i.style.display = this.leitung ? 'block' : 'none';
-    i.textContent = `👥 ${n} Katze${n > 1 ? 'n' : ''}`;
+    i.style.display = this.leitung || this.stoerung ? 'block' : 'none';
+    i.textContent = this.stoerung === 'weg' ? '📡 verbinde neu …' : this.stoerung ? '📡 Platz besetzt' : `👥 ${n} Katze${n > 1 ? 'n' : ''}`;
   }
 }
