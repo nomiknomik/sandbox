@@ -25,11 +25,11 @@ const ruhe = () => new Promise(r => setImmediate(r));
 const spule = async (t, ms) => { for (let i = 0; i < ms; i += 100) { await ruhe(); t.mock.timers.tick(100); } await ruhe(); };
 
 async function gastgeber(t) {
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
   antworten = []; leitungen = [];
   const stand = [];
   let leitung;
-  eroeffnen('geheim', { onDa() {}, onNachricht() {}, onWeg() {}, onErsetzt: () => stand.push('ersetzt'), onStand: s => stand.push(s) }).then(l => leitung = l);
+  eroeffnen('geheim', { onDa() {}, onNachricht() {}, onWeg() {}, onErsetzt: () => stand.push('ersetzt'), onAus: () => stand.push('aus'), onStand: s => stand.push(s) }).then(l => leitung = l);
   await spule(t, 1000);
   return { leitung, stand };
 }
@@ -62,6 +62,27 @@ test('Gastgeber: wer selbst aufhört, verbindet nicht neu', async t => {
   leitung.schliessen();
   await spule(t, 10000);
   assert.equal(leitungen.length, 1);
+});
+
+test('Gastgeber: nach 5 Minuten ohne Verbindung gibt er auf und holt sich den Raum nicht zurück', async t => {
+  const { stand } = await gastgeber(t);
+  antworten = Array(1000).fill(4009);
+  leitungen[0].zu(1006);
+  await spule(t, 320000);
+  const n = leitungen.length;
+  antworten = [];                                   // der Platz wäre jetzt frei
+  await spule(t, 20000);
+  assert.equal(leitungen.length, n);
+  assert.equal(stand.at(-1), 'aus');
+});
+
+test('Gastgeber: war das Gerät lange aus, versucht er es gar nicht erst', async t => {
+  const { stand } = await gastgeber(t);
+  t.mock.timers.setTime(Date.now() + 20 * 60000);   // Bildschirm aus: keine Uhr lief mit
+  leitungen[0].zu(1006);
+  await spule(t, 10000);
+  assert.equal(leitungen.length, 1);
+  assert.deepEqual(stand, ['weg', 'aus']);
 });
 
 test('nochmal: probiert, bis es klappt', async t => {

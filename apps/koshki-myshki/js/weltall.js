@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.js';
 import { mat } from './modelle.js';
 import { STERNE_GLSL } from './planeten.js';
 import { UMLAUF, neuerUmlauf, umlaufRegel, kreisen } from './umlauf.js';
+import { TOTE_ZONE } from './steuerregeln.js';
 const T = THREE;
 
 // art: 0 = Land und Meer, 1 = Streifen (Gasplanet), 2 = Gold
@@ -82,13 +83,13 @@ export class Weltall {
   // Abheben von einem Planeten: ein Stück darüber, Nase zur Mitte des Sonnensystems
   beginne(id) {
     const o = this.orte.find(q => q.id === id), weg = new T.Vector3(8, 6, -75).sub(o.p).setY(0).normalize();
-    this.pos.copy(o.p).addScaledVector(weg, o.r + 13).add(new T.Vector3(0, 6, 0)); this.gier = Math.atan2(weg.x, weg.z); this.nick = 0; this.roll = 0; this.ziel = null; this.tempo = 12; this.von = id; this.weg = false; this.umlauf = neuerUmlauf(id); this.oben = new T.Vector3(0, 1, 0); this.kreis = 0;
+    this.pos.copy(o.p).addScaledVector(weg, o.r + 13).add(new T.Vector3(0, 6, 0)); this.gier = Math.atan2(weg.x, weg.z); this.nick = 0; this.roll = 0; this.ziel = null; this.tempo = 12; this.von = id; this.weg = false; this.umlauf = neuerUmlauf(id); this.oben = new T.Vector3(0, 1, 0); this.bahnBlick = 0;
     this.halter.add(this.rakete.wurzel); this.rakete.wurzel.position.set(0, -2.3, 0); this.rakete.wurzel.visible = true; this.rakete.soll = 0; this.rakete.feuerAn = 0.7; this.groesse(); this.kSprung = true;
   }
   vorn() { return new T.Vector3(Math.sin(this.gier) * Math.cos(this.nick), Math.sin(this.nick), Math.cos(this.gier) * Math.cos(this.nick)); }
   // Gibt { nah: Planet zum Landen, text } zurück
   schritt(dt, ein, zeit) {
-    const aus = { nah: null, text: null }, hand = Math.hypot(ein.x, ein.z) > 0.15;
+    const aus = { nah: null, text: null }, hand = Math.hypot(ein.x, ein.z) > TOTE_ZONE;
     let dg = -ein.x * 1.15, dn = ein.z * 0.8, turbo = ein.hoch;
     // Umlaufbahn (js/umlauf.js) – beim Mitfliegen entscheidet der Pilot
     if (!ein.mit) {
@@ -127,8 +128,8 @@ export class Weltall {
     }
     if (this.pos.length() > 480) { this.ziel = 'erde'; aus.text = '🛰️ Zu weit draußen! Der Autopilot fliegt zurück Richtung Erde.'; }
     // In der Umlaufbahn ist „oben“ weg vom Planeten, sonst wie gewohnt. Weich umschalten.
-    const o = bahn ? this.pos.clone().sub(bahn.p).normalize() : new T.Vector3(0, 1, 0);
-    this.oben.lerp(o, Math.min(1, dt * 2)).normalize(); this.kreis += ((bahn ? 1 : 0) - this.kreis) * Math.min(1, dt * 1.2);
+    const hinauf = bahn ? this.pos.clone().sub(bahn.p).normalize() : new T.Vector3(0, 1, 0);
+    this.oben.lerp(hinauf, Math.min(1, dt * 2)).normalize(); this.bahnBlick += ((bahn ? 1 : 0) - this.bahnBlick) * Math.min(1, dt * 1.2);
     // Rakete ausrichten: Nase nach vorn, Bullaugen nach oben zur Kamera
     const seite = this.oben.clone().cross(f).normalize(), oben = f.clone().cross(seite).applyAxisAngle(f, -this.roll);
     this.halter.position.copy(this.pos); this.halter.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(oben, f, oben.clone().cross(f)));
@@ -136,7 +137,7 @@ export class Weltall {
     if (this.kSprung) { this.kPos.copy(k); this.kSprung = false; } else this.kPos.lerp(k, Math.min(1, dt * 5));
     if (this.kPos.distanceTo(this.pos) > 13) this.kPos.sub(this.pos).setLength(13).add(this.pos);
     // beim Kreisen schaut die Kamera tiefer: dann liegt der Planet mit rundem Horizont unter uns
-    this.kamera.position.copy(this.kPos); this.kamera.up.copy(w); this.kamera.lookAt(this.pos.clone().addScaledVector(f, 9 - 2 * this.kreis).addScaledVector(w, 1 - 4 * this.kreis)); this.kamera.updateMatrixWorld();
+    this.kamera.position.copy(this.kPos); this.kamera.up.copy(w); this.kamera.lookAt(this.pos.clone().addScaledVector(f, 9 - 2 * this.bahnBlick).addScaledVector(w, 1 - 4 * this.bahnBlick)); this.kamera.updateMatrixWorld();
     this.staubM.uniforms.uM.value.copy(this.kPos);
     return aus;
   }

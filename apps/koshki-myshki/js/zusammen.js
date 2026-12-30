@@ -212,6 +212,7 @@ export class Zusammen {
       leitung = await eroeffnen(pw, {
         ersetzen,
         onErsetzt: () => this.vorbei('📡 Ein anderes Gerät hat das Spiel übernommen.', 'Du kannst dort mitmachen.'),
+        onAus: () => this.vorbei('📡 Das gemeinsame Spiel ist zu Ende.', 'Die Verbindung war zu lange weg. Du kannst ein neues Spiel öffnen.'),
         onStand: stand => { this.stoerung = stand === 'da' ? null : stand; this.meldung(STAND[stand]); this.anzeigen(); },
         onDa: nr => { this.meldung('🐱 Eine Katze ist dazugekommen!'); setTimeout(() => { this.welt.dazu(nr); this.anzeigen(); }, 100); },
         onNachricht: (nr, m) => { if (m.e) return this.welt.hoere(nr, m); if (m.s) { const neu = !this.andere.has(nr); this.hoere(nr, m.s); if (neu) this.anzeigen(); } },

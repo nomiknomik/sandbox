@@ -25,8 +25,19 @@ function zettel(wunsch, passwort, onZettel, onZu) {
   const ws = new WebSocket(`${dienst().replace(/^http/, 'ws')}/raum/${RAUM}?${wunsch}`, ['km', b64(passwort)]);
   let reihe = Promise.resolve();
   ws.onmessage = e => { reihe = reihe.then(() => onZettel(JSON.parse(e.data))).catch(() => {}); };
-  const wach = setInterval(() => { if (ws.readyState === 1) ws.send('{}'); }, 30000);
-  ws.onclose = e => { clearInterval(wach); onZu(e.code); };
+  // Wann war das Gerät zuletzt wach? Nach dem Bildschirm-Aus kommt «zu» erst beim Aufwachen an.
+  let tick = Date.now(), davor = 0, seitWach = 0;
+  const wach = setInterval(() => {
+    const jetzt = Date.now();
+    if (jetzt - tick > 60000) { davor = tick; seitWach = jetzt; }
+    tick = jetzt;
+    if (ws.readyState === 1) ws.send('{}');
+  }, 30000);
+  ws.onclose = e => {
+    clearInterval(wach);
+    const jetzt = Date.now();
+    onZu(e.code, jetzt - tick > 60000 ? tick : jetzt - seitWach < 30000 ? davor : jetzt);   // 2. Wert: seit wann weg
+  };
   return ws;
 }
 const sende = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
@@ -35,8 +46,9 @@ const KANAL = { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 };
 // Für Ereignisse (Vase kaputt, Treffer …): darf nichts verloren gehen
 const SICHER = { negotiated: true, id: 1 };
 
+const WARTEN = 5 * 60000;     // so lange wartet man nach einem Abbruch aufeinander
 // Nach einem Abbruch: in Ruhe immer wieder probieren, aber nicht ewig. aus() = jemand will nicht mehr
-export async function nochmal(versuch, { pause = 3000, dauer = 5 * 60000, aus = () => false } = {}) {
+export async function nochmal(versuch, { pause = 3000, dauer = WARTEN, aus = () => false } = {}) {
   const ende = Date.now() + dauer;
   let fehler;
   do {
@@ -49,12 +61,13 @@ export async function nochmal(versuch, { pause = 3000, dauer = 5 * 60000, aus = 
 }
 
 // Gastgeber: eröffnet das Spiel. onDa(nr) / onNachricht(nr, m) / onWeg(nr) / onErsetzt()
+// onAus() = zu lange weg und niemand mehr da: nicht heimlich mit der alten Welt zurückkommen
 // onStand('weg' | 'belegt' | 'da') = wie es um die Leitung zum Dienst steht (sie kommt von selbst wieder)
 // Läuft schon eins, kommt ein Fehler mit „belegt“; mit «ersetzen» wird das alte beendet.
-export async function eroeffnen(passwort, { ersetzen, onDa, onNachricht, onWeg, onErsetzt, onStand = () => {} }) {
+export async function eroeffnen(passwort, { ersetzen, onDa, onNachricht, onWeg, onErsetzt, onAus = () => {}, onStand = () => {} }) {
   const wege = await holeWege(passwort);
   const gaeste = new Map();          // nr → { pc, kanal }  (eigene Nummer, nicht die vom Dienst)
-  let ws, zu = false, naechste = 1, stand = 'da';
+  let ws, zu = false, naechste = 1, stand = 'da', wegSeit = 0;
   const melde = neu => { if (neu !== stand) onStand(stand = neu); };
   const weg = nr => { const g = gaeste.get(nr); if (!g) return; gaeste.delete(nr); g.pc.close(); onWeg(nr); };
 
@@ -78,10 +91,10 @@ export async function eroeffnen(passwort, { ersetzen, onDa, onNachricht, onWeg, 
       if (m.t === 'da') return neuerGast(m.nr, plaetze);
       const pc = plaetze.get(m.von); if (!pc || !m.d) return;
       if (m.d.sdp) await pc.setRemoteDescription(m.d.sdp); else if (m.d.ice) await pc.addIceCandidate(m.d.ice);
-    }, grund => {
+    }, (grund, seit) => {
       if (!offen) return nein(grund);
       if (grund === 4008) return onErsetzt();      // ein anderes Gerät hat das Spiel übernommen
-      if (!zu) { melde(grund === 4009 ? 'belegt' : 'weg'); wieder(); }     // z. B. nach dem Bildschirm-Aus
+      if (!zu) { wegSeit = seit; melde(grund === 4009 ? 'belegt' : 'weg'); wieder(); }     // z. B. nach dem Bildschirm-Aus
     });
     // Der Dienst schließt sofort wieder, wenn er nein sagt – kurz abwarten
     ws.onopen = () => setTimeout(() => { if (ws.readyState === 1) { offen = true; ok(); } }, 600);
@@ -90,6 +103,8 @@ export async function eroeffnen(passwort, { ersetzen, onDa, onNachricht, onWeg, 
   // Nie mit „ersetzen“: sonst würden wir beim Wieder-Verbinden andere hinauswerfen
   const wieder = () => setTimeout(() => {
     if (zu) return;
+    // Wer noch direkt verbunden ist, spielt weiter mit uns – dann ist nichts veraltet
+    if (Date.now() - wegSeit > WARTEN && ![...gaeste.values()].some(g => g.kanal.readyState === 'open')) { zu = true; return onAus(); }
     // 4009 = der Platz ist besetzt: vom eigenen hängengebliebenen Gerät oder einem neuen Spiel
     verbinde().then(() => { if (ws.readyState === 1) melde('da'); }, grund => { melde(grund === 4009 ? 'belegt' : stand); wieder(); });
   }, 2000);

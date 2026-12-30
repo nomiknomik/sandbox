@@ -156,7 +156,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 
 ## Zusammen spielen (geplant, beschlossen)
 - 2–3 Katzen, je ein Gerät, im WLAN und über das Internet. Knopf „Zusammen spielen“, Alleinspielen bleibt.
-- Beitreten nur mit dem Familien-Passwort (ein **Familien-Raum**); Dazukommen und Gehen jederzeit, ohne Gastgeber endet es.
+- Beitreten nur mit dem Familien-Passwort (ein **Familien-Raum**); Dazukommen und Gehen jederzeit; bleibt der Gastgeber 5 Minuten weg, endet es.
 - Jede Katze läuft frei; die Rakete nimmt mit, wer drinsitzt.
 - Gemeinsam: Aufgaben, Pokale, kaputte Vasen. Je Katze: Herzen, Anzug, Getragenes.
 - Oma jagt die Katze, die den Unsinn gemacht hat. Katzen sehen, anmiauen und anstupsen sich und tragen sich.
@@ -173,6 +173,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 - ✅ v0.23: eine Katze trägt die andere (`js/huckepack.js`, #20; Test `tests/huckepack.test.js`). 👄 nimmt und setzt ab, Springen befreit. Jedes Gerät bewegt nur seine eigene Katze.
 - ✅ v0.23.3: Kamera folgt der Katze auch rückwärts; gehaltene Pfeile bleiben eine feste Richtung in der Welt (`js/steuerregeln.js`, #25).
 - ✅ v0.25: Wiederfinden nach einem Rauswurf (#27): Mitspieler verbinden sich 5 Minuten lang von selbst neu, `pagehide` meldet sauber ab, Wischgesten werden abgefangen (Test `tests/netz.test.js`).
+- ✅ v0.26: Rakete kreist um landbare Planeten (`js/umlauf.js`, #28), bis man landet, lenkt, Turbo drückt oder ein anderes Ziel antippt. Ein Gastgeber, der 5 Minuten ohne Verbindung war (und niemanden mehr dran hat), gibt auf, statt mit der alten Welt zurückzukommen.
 - Verbindungs-Dienst: `server/verbinden/` (Test `node test.mjs`, einrichten `bash server/verbinden/einrichten.sh`).
 
 ## Steuerung

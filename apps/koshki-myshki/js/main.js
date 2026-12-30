@@ -516,8 +516,8 @@ raum.c.genommen = i => welt.schmuckGenommen(i);
 raum.c.kindSteigtEin = () => !['frei', 'raus'].includes(zusammen.raketeVon(welt.kindWen));
 raum.c.kindParkt = () => zusammen.raketeVon(welt.kindWen) === 'drin';
 raum.c.andereNah = nah => zusammen.nahDran(nah); raum.c.anBord = () => zusammen.anBord();
-// Eine Katze trägt die andere
 wischschutz(renderer.domElement, () => $('titel').style.display === 'none', meldung);
+// Eine Katze trägt die andere
 const huckepack = zusammen.huckepack = new Huckepack({ katze, andere: () => zusammen.da(), nr: () => zusammen.nr, ort: () => raum.ort, frei: () => raum.frei,
   tragbar: () => laeuft && !unfall.aktiv('kh') && !aquarium.angelt && !schwimmen.rutscht, meldung });
 // Verschobene und getragene Sachen gehören beim Zusammenspielen allen

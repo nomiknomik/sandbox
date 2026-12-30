@@ -23,8 +23,8 @@ export function katzenAnzug(modell) {
   const kugel = teil(kopf, new T.SphereGeometry(0.142, 36, 26), glasMat(0.04), 0, 0.022, 0.012); kugel.castShadow = false; kugel.renderOrder = 4;
   const kragen = teil(kopf, new T.TorusGeometry(0.078, 0.014, 12, 36), silber(), 0, -0.088, -0.035); kragen.rotation.x = Math.PI / 2 - 0.55;
   teil(kopf, new T.CylinderGeometry(0.017, 0.02, 0.022, 14), rot(), 0, 0.045, -0.128).rotation.x = Math.PI / 2 - 0.2;
-  for (const s of [-1, 1]) flasche(koerper, s * 0.031, 0.352, -0.035, 0.027, 0.075, true);
-  schlauch(koerper, [[0, 0.405, 0.055], [0.015, 0.45, 0.03], [0.055, 0.45, -0.03], [0.06, 0.4, -0.085], [0.034, 0.36, -0.09]], 0.0095);
+  for (const s of [-1, 1]) flasche(koerper, s * 0.031, 0.376, -0.035, 0.027, 0.075, true);
+  schlauch(koerper, [[0, 0.405, 0.055], [0.015, 0.45, 0.03], [0.055, 0.45, -0.03], [0.06, 0.415, -0.085], [0.034, 0.384, -0.09]], 0.0095);
   for (const z of [0.02, -0.075]) { const r = teil(koerper, new T.TorusGeometry(0.098, 0.0085, 8, 36), rot(), 0, 0.24, z); r.scale.set(0.93, 1.04, 1.5); }
   const g = { an: false, setze(an) { g.an = an; kopf.visible = koerper.visible = an; } }; g.setze(false); return g;
 }
