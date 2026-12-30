@@ -53,6 +53,8 @@ das Kind entscheiden lassen. Nicht vorauseilend fertig bauen.
   Commit `bash tools/veroeffentlichen.sh` (Timeout 600000 ms: bei Katz und Maus mit Mehrspieler-Test gut 3 Minuten). Es prüft, lädt auf den Standard-Branch
   `claude/clever-fermi-123ssk` (GitHub Pages, ein `main` gibt es nicht) und wartet auf GitHub.
   Schlägt es fehl: Ursache beheben und erneut starten, nicht von Hand hochladen.
+  Endet es mit 2 („NICHT online“), ist alles hochgeladen und nur GitHub noch nicht fertig: später
+  `bash tools/veroeffentlichen.sh --status`, und bis dahin nicht als online melden.
   Niemand liest den Code gegen, darum sind diese Prüfungen das einzige Netz: Für jeden behobenen
   Spielregel-Fehler kommt ein kleiner Test dazu, wo es ohne Browser geht (`apps/<name>/tests/*.test.js`).
 - **Katz und Maus ändern:** zuerst „Wo gehört was hin?“ in `docs/KOSHKI-MYSHKI.md` lesen, dann nur die passenden Dateien.
