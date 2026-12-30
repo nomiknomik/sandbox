@@ -7,7 +7,7 @@ const REISE = ['start', 'flug', 'landung'];
 export function meineRakete(raum) {
   const w = raum.imFlug && raum.weltall;
   return { z: raum.zustand, t: raum.zustand === 'start' ? raum.t : 0, mit: raum.mit !== null, ziel: raum.zielId,
-    kn: raum.knopf, fl: w ? [w.pos.x, w.pos.y, w.pos.z, w.gier, w.nick, w.roll, w.tempo] : null };
+    kn: raum.knopf, fl: w ? [w.pos.x, w.pos.y, w.pos.z, w.gier, w.nick, w.roll, w.tempo, w.umlauf.id] : null };
 }
 
 // andere: Map Nummer → { stand, da }   (da = vor kurzem gehört)
@@ -31,8 +31,8 @@ export function raketeSchritt(raum, andere, dt, gastgeber, meineNr) {
   if (s.z === 'landung') raum.landen(s.ziel);
   else if (s.z !== 'start' && s.z !== 'flug') raum.landen(pilot.stand.o);
   else if (s.fl) {
-    const [x, y, z, gier, nick, roll, tempo] = s.fl, a = Math.min(1, dt * 8);
+    const [x, y, z, gier, nick, roll, tempo, id = null] = s.fl, a = Math.min(1, dt * 8);
     w.pos.set(w.pos.x + (x - w.pos.x) * a, w.pos.y + (y - w.pos.y) * a, w.pos.z + (z - w.pos.z) * a);
-    Object.assign(w, { gier, nick, roll, tempo, weg: true, ziel: null });
+    Object.assign(w, { gier, nick, roll, tempo, weg: true, ziel: null }); w.umlauf.id = id;
   }
 }

@@ -9,6 +9,7 @@ So heißen die Dinge in „Katz und Maus“ (`apps/koshki-myshki`). Dieselben W�
 - **Landkarte**: Weiß für jeden Punkt der Welt, wo man ist, und kennt Verstecke, Geheimgänge und Näpfe.
 - **Ort**: Antwort der Landkarte: Name, Raum, Haus, drinnen oder draußen. Nicht verwechseln mit **Raum** (ein Zimmer).
 - **Daheim**: In Omas Haus. Souvenirs zählen nur in einem Geheimraum daheim.
+- **Umlaufbahn**: Die Rakete kreist von selbst langsam um einen landbaren Planeten, bis man landet, lenkt oder Turbo drückt.
 - **Spielidee**: Eine Sache, die man machen kann (Schwimmen, Angeln, über die Straße gehen, tragen). Jede hat ihre eigene Datei.
 - **Wegläufer**: Gemeinsames Können aller Figuren, die einem Weg folgen (Hund, Maus, Kind, Fußgänger, Kellner).
 - **Baukasten**: Werkzeug, mit dem alle Häuser gebaut werden: Kisten, Wände, Öffnungen, Treppen, Dächer, Möbel.

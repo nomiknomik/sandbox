@@ -254,7 +254,7 @@ export class Raumfahrt {
   // ---------- Der Flug ----------
   flugSchritt(dt, ein, zeit) {
     const w = this.weltall; this.rakete.schritt(dt, zeit); this.zahl('');
-    if (this.mit !== null) ein = { x: 0, z: 0 };           // Mitfliegen: der Pilot lenkt
+    if (this.mit !== null) ein = { x: 0, z: 0, mit: true };   // Mitfliegen: der Pilot lenkt
     if (ein.pfote && this.nah) { this.landen(this.nah.id); return; }
     const e = w.schritt(dt, ein, zeit); if (this.mit !== null) e.nah = null; if (e.text) this.c.meldung(e.text); if (e.auto) this.c.meldung('🕹️ Autopilot aus – du lenkst selbst.');
     if (e.nah && !this.nah) ton.pieps(990, 0.2); this.nah = e.nah; if (this.nah?.id === w.ziel) w.tempoZiel = 4;
