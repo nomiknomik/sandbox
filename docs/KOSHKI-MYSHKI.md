@@ -156,7 +156,7 @@ bzw. ein Werkzeug, das diese Datei schreibt.
 
 ## Zusammen spielen (geplant, beschlossen)
 - 2–3 Katzen, je ein Gerät, im WLAN und über das Internet. Knopf „Zusammen spielen“, Alleinspielen bleibt.
-- Beitreten mit kurzem Code; Dazukommen und Gehen jederzeit, ohne Gastgeber endet es.
+- Beitreten nur mit dem Familien-Passwort (ein **Familien-Raum**); Dazukommen und Gehen jederzeit, ohne Gastgeber endet es.
 - Jede Katze läuft frei; die Rakete nimmt mit, wer drinsitzt.
 - Gemeinsam: Aufgaben, Pokale, kaputte Vasen. Je Katze: Herzen, Anzug, Getragenes.
 - Oma jagt die Katze, die den Unsinn gemacht hat. Katzen sehen, anmiauen und anstupsen sich und tragen sich.

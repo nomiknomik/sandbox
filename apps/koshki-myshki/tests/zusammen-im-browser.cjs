@@ -14,9 +14,14 @@ const { starte } = require('./im-browser.cjs');
     for (let i = 0; ; i++) { try { await fetch('http://127.0.0.1:8799'); break; } catch { assert(i < 180, 'Dienst startet nicht'); await new Promise(r => setTimeout(r, 1000)); } }
     for (let i = 0; i < 3; i++) geraete.push(await starte({ speicher: { 'km-dienst': 'http://127.0.0.1:8799', 'km-familie': 'geheim' } }));
     const [wirt, a, b] = geraete, in_ = (g, f, x) => g.seite.evaluate(f, x);
-    await in_(wirt, () => __km.zusammen.los(true));
-    const code = await in_(wirt, () => __km.zusammen.leitung.code);
-    const mach_mit = g => in_(g, c => { document.getElementById('zZahl').value = c; return __km.zusammen.los(false); }, code);
+    // im Fenster tippen wie im Spiel (die Verbindung braucht einen Moment)
+    const tippe = (g, id) => in_(g, id => { document.getElementById(id).click(); }, id);
+    const bis = (g, f, was) => g.seite.waitForFunction(f, null, { timeout: 30000, polling: 100 }).catch(async () => assert.fail(was + ' – Status: ' + await g.seite.evaluate(() => document.getElementById('zStatus').textContent)));
+    const mach_mit = async g => { await tippe(g, 'bZusammen'); await tippe(g, 'zDazuWahl'); await bis(g, () => __km.zusammen.leitung, 'Mitmachen klappt nicht'); };
+    await tippe(a, 'bZusammen'); await tippe(a, 'zDazuWahl');
+    await bis(a, () => document.getElementById('zStatus').textContent.includes('Es läuft noch kein Spiel'), 'keine Meldung ohne Gastgeber');
+    await tippe(wirt, 'bZusammen'); await tippe(wirt, 'zNeu');
+    await bis(wirt, () => __km.zusammen.leitung, 'Neues Spiel klappt nicht');
     const lauf = async sek => { for (let t = 0; t < sek; t += 0.1) { for (const g of geraete) await g.lauf(0.1); await wirt.seite.waitForTimeout(60); } };
     await mach_mit(a);
 
@@ -199,6 +204,18 @@ const { starte } = require('./im-browser.cjs');
     assert.equal(await tasche(b, 1), 'rucksack', 'Tasche unter dem Atemanzug');
     console.log('✓ auch unter dem Atemanzug sieht man die Tasche');
     await b.bild('zusammen-aurelia');
+
+    // B steigt aus und tippt „Neues Spiel“: es läuft schon eins → mitmachen oder ersetzen
+    await in_(b, () => __km.zusammen.beenden());
+    await tippe(b, 'bZusammen'); await tippe(b, 'zNeu');
+    await bis(b, () => document.getElementById('zsBelegt').classList.contains('zeig'), 'keine Rückfrage');
+    assert.equal(await in_(b, () => !!__km.zusammen.leitung), false);
+    await tippe(b, 'zErsetzen');
+    await bis(b, () => __km.zusammen.leitung && __km.zusammen.gastgeber, 'Ersetzen klappt nicht');
+    for (const g of [wirt, a]) await bis(g, () => !__km.zusammen.leitung, 'das alte Spiel läuft weiter');
+    await mach_mit(a); await lauf(1);
+    assert.equal(await in_(b, () => __km.zusammen.andere.size), 1, 'A kommt nicht ins neue Spiel');
+    console.log('✓ ein laufendes Spiel lässt sich nach Rückfrage ersetzen');
 
     for (const g of geraete) assert.deepEqual(g.fehler, []);
   } finally {

@@ -17,5 +17,5 @@ So heißen die Dinge in „Katz und Maus“ (`apps/koshki-myshki`). Dieselben W�
 - **Zusammen spielen**: Zwei oder drei Katzen auf eigenen Geräten im selben Spiel.
 - **Huckepack**: Eine Katze trägt eine andere im Maul (**Trägerin** und getragene Katze). Sachen im Maul tragen ist etwas anderes.
 - **Gastgeber**: Das Gerät, das **Zusammen spielen** eröffnet. Sein Fortschritt zählt; geht es, endet das gemeinsame Spiel.
-- **Mitspieler**: Ein Gerät, das mit dem **Beitrittscode** dazukommt. Sein Fortschritt vom Alleinspielen bleibt unverändert.
-- **Beitrittscode**: Kurzes Wort oder Zahl, die der Gastgeber zeigt und die Mitspieler eintippen.
+- **Mitspieler**: Ein Gerät, das bei **Mitmachen** dazukommt. Sein Fortschritt vom Alleinspielen bleibt unverändert.
+- **Familien-Raum**: Der eine Treffpunkt beim Verbindungs-Dienst. Wer das Familien-Passwort hat, findet sich dort.

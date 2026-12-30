@@ -127,7 +127,6 @@ export class Zusammen {
       #zusammen button:disabled{opacity:.5}
       #zusammen button.leise{background:none;color:#8a5a36;font-size:15px;font-weight:400;padding:6px}
       #zusammen input{font:inherit;font-size:20px;padding:11px;border-radius:12px;border:2px solid #d9b896;background:#fff;color:#4a2a12;text-align:center;width:100%;-webkit-user-select:text;user-select:text}
-      #zCode{font-size:54px;font-weight:800;letter-spacing:10px;line-height:1.1;color:#C2581B}
       #zStatus{font-size:15px;font-weight:700;min-height:1.3em;color:#a3341a}
       #zusammen .klein{font-size:12px;opacity:.7}
       #zInfo{position:fixed;bottom:calc(22px + env(safe-area-inset-bottom));left:8px;font-size:13px;background:#0004;padding:4px 10px;border-radius:12px;display:none}`;
@@ -138,13 +137,13 @@ export class Zusammen {
         <input id="zPasswort" type="password" placeholder="Familien-Passwort" autocomplete="current-password">
         <button id="zWeiter">Weiter</button></section>
       <section id="zsWahl">
-        <button id="zNeu">🏠 Neues Spiel<small>Du bekommst 4 Zahlen für die anderen.</small></button>
-        <button id="zDazuWahl">🐾 Mitmachen<small>Jemand hat dir 4 Zahlen gesagt.</small></button>
+        <button id="zNeu">🏠 Neues Spiel<small>Die anderen tippen dann auf „Mitmachen“.</small></button>
+        <button id="zDazuWahl">🐾 Mitmachen<small>Ein anderes Gerät hat schon ein Spiel.</small></button>
         <button class="leise" id="zAendern">Passwort ändern</button></section>
-      <section id="zsGast"><div>Welche 4 Zahlen stehen beim anderen Gerät?</div>
-        <input id="zZahl" inputmode="numeric" maxlength="4" placeholder="0000">
-        <button id="zDazu">Verbinden</button></section>
-      <section id="zsHost"><div>Diese Zahlen sagst du den anderen:</div><div id="zCode"></div></section>
+      <section id="zsBelegt"><div>Es läuft schon ein Spiel.</div>
+        <button id="zMit">🐾 Mitmachen</button>
+        <button id="zErsetzen">🔁 Das alte ersetzen<small>Das alte Spiel ist dann zu Ende.</small></button></section>
+      <section id="zsHost"><div>✅ Dein Spiel ist offen. Die anderen tippen auf „Mitmachen“.</div></section>
       <section id="zsDa"><div>✅ Verbunden!</div></section>
       <div id="zStatus"></div>
       <button id="zLos">▶ Spielen</button>
@@ -160,9 +159,9 @@ export class Zusammen {
     };
     $('zWeiter').onclick = () => { if ($('zPasswort').value.trim()) this.seite('zsWahl'); };
     $('zAendern').onclick = () => this.seite('zsPasswort');
-    $('zDazuWahl').onclick = () => { this.seite('zsGast'); $('zZahl').focus(); };
     $('zNeu').onclick = () => this.los(true);
-    $('zDazu').onclick = () => this.los(false);
+    $('zDazuWahl').onclick = $('zMit').onclick = () => this.los(false);
+    $('zErsetzen').onclick = () => this.los(true, true);
     $('zLos').onclick = () => { f.classList.remove('zeig'); $('start').click(); };
     // Zurück bricht eine bestehende Verbindung ab
     $('zZurueck').onclick = () => { if (this.seiteJetzt === 'zsWahl' || this.seiteJetzt === 'zsPasswort') return f.classList.remove('zeig'); this.beenden(); this.seite('zsWahl'); };
@@ -174,20 +173,22 @@ export class Zusammen {
     $('zLos').style.display = (id === 'zsHost' || id === 'zsDa') && this.leitung ? '' : 'none';
   }
 
-  async los(gastgeber) {
+  async los(gastgeber, ersetzen) {
     const $ = id => document.getElementById(id), sag = t => { $('zStatus').textContent = t; };
-    const pw = $('zPasswort').value.trim(), code = $('zZahl').value.trim();
-    if (!gastgeber && !/^\d{4}$/.test(code)) return sag('Das sind vier Zahlen.');
-    this.beenden(); $('zNeu').disabled = $('zDazu').disabled = true; sag('Verbinde …');
+    const pw = $('zPasswort').value.trim();
+    const sperren = zu => { for (const id of ['zNeu', 'zDazuWahl', 'zMit', 'zErsetzen']) $(id).disabled = zu; };
+    this.beenden(); sperren(true); sag('Verbinde …');
     try {
       if (gastgeber) {
         this.leitung = await eroeffnen(pw, {
+          ersetzen,
+          onErsetzt: () => this.vorbei('📡 Ein anderes Gerät hat das Spiel übernommen.', 'Du kannst dort mitmachen.'),
           onDa: nr => { this.meldung('🐱 Eine Katze ist dazugekommen!'); setTimeout(() => { this.welt.dazu(nr); this.anzeigen(); }, 100); },
           onNachricht: (nr, m) => { if (m.e) return this.welt.hoere(nr, m); if (m.s) { const neu = !this.andere.has(nr); this.hoere(nr, m.s); if (neu) this.anzeigen(); } },
           onWeg: nr => this.weg(nr),
         });
       } else {
-        this.leitung = await beitreten(code, pw, {
+        this.leitung = await beitreten(pw, {
           onNachricht: m => {
             if (m.e) return this.welt.hoere(0, m);
             if (!m.alle) return;
@@ -195,33 +196,38 @@ export class Zusammen {
             for (const [name, s] of Object.entries(m.alle)) { const nr = Number(name), neu = !this.andere.has(nr); this.hoere(nr, s); if (neu) this.anzeigen(); }
             for (const nr of [...this.andere.keys()]) if (!(nr in m.alle)) this.weg(nr);
           },
-          onZu: () => { this.beenden(); this.meldung('📡 Das gemeinsame Spiel ist zu Ende.'); this.seite('zsWahl'); sag('Verbindung weg. Du kannst nochmal mitmachen.'); },
+          onZu: () => this.vorbei('📡 Das gemeinsame Spiel ist zu Ende.', 'Verbindung weg. Du kannst nochmal mitmachen.'),
         });
       }
       this.gastgeber = gastgeber; if (gastgeber) this.nr = 0;
       this.welt.beginne(gastgeber ? 'wirt' : 'gast');
       try { localStorage.setItem(SPEICHER, pw); } catch {}
       this.seite(gastgeber ? 'zsHost' : 'zsDa');
-      $('zCode').textContent = gastgeber ? this.leitung.code : '';
       this.anzeigen();
     } catch (e) {
       if (e.passwort) this.seite('zsPasswort');
+      if (e.belegt) this.seite('zsBelegt');
       sag(e.message);
     }
-    $('zNeu').disabled = $('zDazu').disabled = false;
+    sperren(false);
+  }
+
+  // Das gemeinsame Spiel endet, ohne dass dieses Gerät es wollte
+  vorbei(meldung, hinweis) {
+    this.beenden(); this.meldung(meldung); this.seite('zsWahl');
+    document.getElementById('zStatus').textContent = hinweis;
   }
 
   beenden() {
     this.leitung?.schliessen(); this.leitung = null; this.welt.ende(); this.huckepack.ende();
     for (const k of this.andere.values()) k.modell.wurzel.removeFromParent();
     this.andere.clear();
-    document.getElementById('zCode').textContent = '';
     this.anzeigen();
   }
 
   anzeigen() {
     const i = document.getElementById('zInfo'), n = this.andere.size + 1;
     i.style.display = this.leitung ? 'block' : 'none';
-    i.textContent = (this.gastgeber ? `👥 Code ${this.leitung?.code} · ` : '👥 ') + `${n} Katze${n > 1 ? 'n' : ''}`;
+    i.textContent = `👥 ${n} Katze${n > 1 ? 'n' : ''}`;
   }
 }

@@ -1,6 +1,8 @@
 // Verbindungs-Dienst: bringt die Geräte zusammen. Das Spiel selbst läuft danach direkt.
 //   POST /ice            {"passwort":"…"}  → Wege, auf denen sich Geräte finden (STUN/TURN)
-//   WebSocket /raum/1234?rolle=wirt|gast   → Zettel hin und her reichen, bis die Geräte verbunden sind
+//   WebSocket /raum/0000?rolle=wirt|gast   → Zettel hin und her reichen, bis die Geräte verbunden sind
+//              &ersetzen=1  (nur wirt)     → ein laufendes Spiel beenden und selbst Gastgeber sein
+// Das Spiel nimmt immer den Familien-Raum 0000; andere vier Zahlen nutzen nur noch alte Fassungen.
 // Geheim (bei Cloudflare gespeichert, nie im Repo): PASSWORT, TURN_KEY_ID, TURN_KEY_API_TOKEN
 import { DurableObject } from 'cloudflare:workers';
 
@@ -61,7 +63,7 @@ function ablehnen(code, grund) {
   return new Response(null, { status: 101, webSocket: client, headers: { 'Sec-WebSocket-Protocol': 'km' } });
 }
 
-/* Ein Raum pro Beitrittscode. Gastgeber = „wirt“ (Nummer 0), Mitspieler = 1 und 2.
+/* Ein Raum pro Nummer. Gastgeber = „wirt“ (Nummer 0), Mitspieler = 1 und 2.
    Wirt schickt {an: 1, d: …}, Gast schickt {d: …} und der Wirt bekommt {von: 1, d: …}. */
 export class Raum extends DurableObject {
   nummer(ws) { return ws.deserializeAttachment().nr; }
@@ -70,10 +72,14 @@ export class Raum extends DurableObject {
   async fetch(anfrage) {
     const wirt = this.finde(0);
     let nr = 0;
-    if (new URL(anfrage.url).searchParams.get('rolle') === 'wirt') {
-      if (wirt) return ablehnen(4009, 'Code schon vergeben');
+    const wunsch = new URL(anfrage.url).searchParams;
+    if (wunsch.get('rolle') === 'wirt') {
+      if (wirt) {
+        if (!wunsch.has('ersetzen')) return ablehnen(4009, 'es läuft schon ein Spiel');
+        this.raeumen();
+      }
     } else {
-      if (!wirt) return ablehnen(4004, 'kein Spiel mit diesem Code');
+      if (!wirt) return ablehnen(4004, 'es läuft kein Spiel');
       while (++nr <= MAX_GAESTE && this.finde(nr));
       if (nr > MAX_GAESTE) return ablehnen(4003, 'Spiel ist voll');
     }
@@ -89,8 +95,19 @@ export class Raum extends DurableObject {
     let m; try { m = JSON.parse(text); } catch { return; }
     if (!m) return;
     const nr = this.nummer(ws);
+    if (nr < 0) return;                        // ersetzt: hat nichts mehr zu sagen
     if (nr) this.finde(0)?.send(JSON.stringify({ von: nr, d: m.d }));
     else if (m.an > 0) this.finde(m.an)?.send(JSON.stringify({ von: 0, d: m.d }));
+  }
+
+  // Das alte Spiel beenden. Die Nummer -1 sorgt dafür, dass die alten Leitungen das neue nicht stören.
+  raeumen() {
+    for (const ws of this.ctx.getWebSockets()) {
+      const nr = this.nummer(ws);
+      if (nr < 0) continue;
+      ws.serializeAttachment({ nr: -1 });
+      try { ws.close(nr ? 4000 : 4008, nr ? 'Gastgeber ist weg' : 'ersetzt'); } catch {}
+    }
   }
 
   webSocketClose(ws) { this.gegangen(ws); }
@@ -98,7 +115,8 @@ export class Raum extends DurableObject {
   gegangen(ws) {
     const nr = this.nummer(ws);
     try { ws.close(1000); } catch {}
+    if (nr < 0) return;
     if (nr) this.finde(0)?.send(JSON.stringify({ t: 'weg', nr }));
-    else for (const gast of this.ctx.getWebSockets()) if (this.nummer(gast)) try { gast.close(4000, 'Gastgeber ist weg'); } catch {}
+    else for (const gast of this.ctx.getWebSockets()) if (this.nummer(gast) > 0) try { gast.close(4000, 'Gastgeber ist weg'); } catch {}
   }
 }
